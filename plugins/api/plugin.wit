@@ -1,0 +1,156 @@
+// What a plugin and Mapache say to each other. Experimental: another
+// version of it may come with a later Mapache, which then says that a
+// plugin was made for this one instead of running it.
+package mapache:plugin@0.1.0;
+
+interface types {
+  // An object: "n123", "w-5", "r7". A negative number is an object not
+  // uploaded yet: it changes on uploading, so it isn't to be kept.
+  // In edits also "new:1", "new:2"…: an object the same edits make.
+  type id = string;
+
+  // Degrees.
+  record place { lat: f64, lon: f64 }
+
+  record tag { key: string, value: string }
+
+  record member { id: id, role: string }
+
+  record object {
+    id: id,
+    tags: list<tag>,
+    // A way's nodes, in order. Empty for the others.
+    nodes: list<id>,
+    // Where each of `nodes` is, or a node itself (one place). None: not
+    // downloaded. A relation has none: ask for its members.
+    places: list<option<place>>,
+    members: list<member>,
+    // Changed since it was downloaded, or new.
+    edited: bool,
+    // Known only by its id: not downloaded.
+    incomplete: bool,
+  }
+
+  variant edit {
+    // The object, the key, and its value (none takes the tag off).
+    set-tag(tuple<id, string, option<string>>),
+    // A "new:…" id of your choice, where, and its tags.
+    add-node(tuple<id, place, list<tag>>),
+  }
+
+  record outcome {
+    edits: list<edit>,
+    // What is selected afterwards ("new:…" too). Empty: as it was.
+    select: list<id>,
+  }
+
+  // Never an error: those stop an upload, which is Mapache's to say.
+  enum severity { warning, info }
+
+  record fix {
+    // Said on its button: "Change to Main Street".
+    label: string,
+    // Only of the issue's objects, and new ones.
+    edits: list<edit>,
+  }
+
+  // Its title is its check's, in `plugin.json`.
+  record issue {
+    severity: severity,
+    // What is particular to this one.
+    detail: string,
+    // The objects it is about, at least one.
+    ids: list<id>,
+    // The tag it is about, shown under its field.
+    key: option<string>,
+    fix: option<fix>,
+  }
+
+  // A part of the map, in degrees.
+  record area { south: f64, west: f64, north: f64, east: f64 }
+
+  // Something an action found, a row of its list. It needs objects, a
+  // place, or both: a click on it goes there.
+  record finding {
+    title: string,
+    detail: string,
+    severity: severity,
+    ids: list<id>,
+    at: option<place>,
+    // A page about it, on one of the plugin's sites.
+    link: option<string>,
+  }
+}
+
+interface host {
+  use types.{id, object, place};
+
+  enum level { info, warning, error }
+
+  // Said to whoever writes the plugin.
+  log: func(level: level, text: string);
+
+  // The objects with these ids. Those not there are left out. More than
+  // the 64 MB a plugin has, at once, stops it.
+  get: func(ids: list<id>) -> list<object>;
+
+  // What the keys are worth, each value once and in order, on the points,
+  // ways and relations that match a search and are within so many metres
+  // (1000 at most) of a place. The search as in Mapache's, and the keys
+  // too: "name:*" is every key that starts so; 100 at most. In a check, only what
+  // `around` asks for in `plugin.json` is there to be found.
+  values: func(query: string, keys: list<string>, near: place, metres: f64) -> result<list<string>, string>;
+
+  // Whether all of what is that near was downloaded. If it wasn't, what
+  // isn't there may still exist. Never beyond 1000 metres.
+  loaded: func(near: place, metres: f64) -> bool;
+
+  // The interface's language: "en", "es", "pt-BR".
+  language: func() -> string;
+
+  // Metres between two places, on the ellipsoid. Not a number (NaN) when
+  // one isn't on Earth.
+  distance: func(a: place, b: place) -> f64;
+
+  // The place so many metres along a line, or its nearer end when that
+  // is off it. None for a line without places.
+  along: func(%line: list<place>, metres: f64) -> option<place>;
+}
+
+// Only for actions: a tool or a check that asks is refused.
+interface net {
+  // The text at an https address of one of the sites in "network" of
+  // `plugin.json`. The error is for the user.
+  fetch: func(url: string) -> result<string, string>;
+}
+
+world tool-plugin {
+  import host;
+  use types.{id, outcome};
+
+  // Run one of the tools `plugin.json` lists on the selection. `params`
+  // is a JSON object with a value for every parameter it lists. The error
+  // is shown to the user.
+  export run: func(tool: string, selection: list<id>, params: string) -> result<outcome, string>;
+}
+
+world check-plugin {
+  import host;
+  use types.{object, issue};
+
+  // Run one of the checks `plugin.json` lists on some of the objects it
+  // asks for. Called again until all were seen, away from the interface.
+  export check: func(check: string, objects: list<object>) -> result<list<issue>, string>;
+}
+
+world action-plugin {
+  import host;
+  import net;
+  use types.{area, finding};
+
+  // Run one of the actions `plugin.json` lists on the part of the map in
+  // view, away from the interface. It isn't given the open data: `get` and
+  // `values` find nothing. What it finds is shown as a list. The error is
+  // shown to the user.
+  export act: func(action: string, area: area) -> result<list<finding>, string>;
+}

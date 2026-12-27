@@ -65,6 +65,7 @@ pub struct ChangesetHints {
 
 pub struct Remote {
     rx: Receiver<Command>,
+    arrived: Vec<Command>,
     enabled: Arc<AtomicBool>,
 }
 
@@ -85,15 +86,21 @@ impl Remote {
                 });
             }
         });
-        Ok(Remote { rx, enabled })
+        Ok(Remote { rx, arrived: Vec::new(), enabled })
     }
 
     pub fn set_enabled(&self, on: bool) {
         self.enabled.store(on, Ordering::Relaxed);
     }
 
-    pub fn take(&self) -> Vec<Command> {
-        self.rx.try_iter().collect()
+    pub fn take(&mut self) -> Vec<Command> {
+        self.arrived.extend(self.rx.try_iter());
+        std::mem::take(&mut self.arrived)
+    }
+
+    pub fn is_waiting(&mut self) -> bool {
+        self.arrived.extend(self.rx.try_iter());
+        !self.arrived.is_empty()
     }
 }
 
@@ -434,6 +441,18 @@ mod tests {
         assert!(Slot::take(&busy, 2).is_none());
         drop(a);
         assert!(Slot::take(&busy, 2).is_some());
+    }
+
+    #[test]
+    fn looking_whether_one_waits_doesnt_take_it() {
+        let (tx, rx) = channel();
+        let mut r = Remote { rx, arrived: Vec::new(), enabled: Arc::default() };
+        assert!(!r.is_waiting());
+        tx.send(Command::ImageryId { id: "a".into() }).unwrap();
+        assert!(r.is_waiting() && r.is_waiting());
+        tx.send(Command::ImageryId { id: "b".into() }).unwrap();
+        assert_eq!(r.take().len(), 2);
+        assert!(!r.is_waiting() && r.take().is_empty());
     }
 
     #[test]

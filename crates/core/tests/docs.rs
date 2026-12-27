@@ -39,7 +39,7 @@ fn normal(p: &str) -> String {
 }
 
 fn docs(root: &Path) -> Vec<String> {
-    let mut out = vec!["README.md".to_string(), "README.es.md".to_string(), "CONTRIBUTING.md".to_string()];
+    let mut out = vec!["README.md".to_string(), "README.es.md".to_string(), "CONTRIBUTING.md".to_string(), "plugins/README.md".to_string(), "plugins/REFERENCE.md".to_string()];
     let mut stack = vec![root.join("docs")];
     while let Some(dir) = stack.pop() {
         for e in std::fs::read_dir(&dir).unwrap().flatten() {

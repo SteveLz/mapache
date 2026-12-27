@@ -1,0 +1,23 @@
+[package]
+name = "tree-row"
+description = "A Mapache plugin: evenly spaced trees along a line"
+version = "0.1.0"
+edition = "2024"
+license = "CC0-1.0"
+publish = false
+
+# A project of its own. To start one, `mapache-cli plugin new --rust`.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+mapache-plugin = { path = "../../sdk" }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = "debuginfo"

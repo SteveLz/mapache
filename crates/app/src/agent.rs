@@ -41,7 +41,10 @@ pub enum Waiting {
     Task(Call),
     Thread(Receiver<()>),
     Then(Receiver<Result<Value, String>>, Call, String, Grants),
+    Checks { call: Call, client: String, grants: Grants, of: Option<(u64, u64)>, since: std::time::Instant },
 }
+
+pub const CHECKS_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct Call {
     pub conn: u64,
@@ -169,6 +172,12 @@ impl Agents {
                 c.answer(Err(why.into()));
             }
         }
+    }
+
+    pub fn is_waiting(&mut self) -> bool {
+        self.poll();
+        let asked = self.held.is_some() || self.wants.is_some();
+        self.waiting.is_some() || (!asked && self.sessions.iter().any(|s| !s.queue.is_empty()))
     }
 
     pub fn set_off(&mut self, off: bool) {
@@ -356,6 +365,10 @@ mod tests {
         say(json!({ "id": 1, "action": "app.subscribe", "params": { "on": true } }));
         say(json!({ "id": 2, "action": "data.info", "params": {} }));
         let t0 = Instant::now();
+        while !a.is_waiting() {
+            assert!(t0.elapsed() < Duration::from_secs(2), "the calls arrive");
+        }
+        let t0 = Instant::now();
         while a.asking().is_none() && t0.elapsed() < Duration::from_secs(2) {
             a.poll();
         }
@@ -372,6 +385,7 @@ mod tests {
             assert!(t0.elapsed() < Duration::from_secs(2), "the call arrives");
         };
         assert_eq!((client.as_str(), call.action.as_str()), ("bot", "data.info"));
+        assert!(!a.is_waiting(), "none left to run");
         call.answer(Ok(json!(42)));
         assert_eq!(hear(), json!({ "id": 1, "ok": null }));
         assert_eq!(hear(), json!({ "id": 2, "ok": 42 }));

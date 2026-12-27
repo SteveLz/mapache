@@ -3968,6 +3968,14 @@ impl MapView {
                 Prim::Relation(_) => {}
             }
         }
+        let in_lines: FxHashSet<NodeIdx> = lists.values().flatten().copied().collect();
+        for n in made.iter().filter_map(|p| p.node()).filter(|n| !in_lines.contains(n)) {
+            let c = self.to_screen(coords.remove(&n).unwrap_or_else(|| ds.coord(n).project()));
+            if self.rect.expand(5.0).contains(c) {
+                shapes.push(Shape::circle_filled(c, 5.0, Color32::from_black_alpha(200)));
+                shapes.push(Shape::circle_filled(c, 4.0, cyan));
+            }
+        }
         self.ghost(shapes, ds, &coords, &lists, cyan);
     }
 }
@@ -4515,6 +4523,26 @@ mod slide_tests {
         assert!(m.sync_prefer(&other, 2));
         assert!(m.prefer.contains(&Prim::Way(WayIdx(3))) && !m.prefer.contains(&Prim::Node(NodeIdx(500))));
         assert!(m.sync_prefer(&[], 3) && m.prefer.is_empty());
+    }
+
+    #[test]
+    fn a_preview_shows_new_points() {
+        let m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 800.0)), scale: 1.0, center: EastNorth::default(), ..Default::default() };
+        let mut ds = DataSet::new();
+        let mut cmd = Command::new("x");
+        let mut add = |cmd: &mut Command, lon: f64| cmd.add_node(&mut ds, LatLon::from_degrees(0.0, lon));
+        let tree = add(&mut cmd, 0.001);
+        let gone = add(&mut cmd, 0.002);
+        add(&mut cmd, 1.0);
+        let line = vec![add(&mut cmd, 0.0), add(&mut cmd, 0.003)];
+        cmd.add_way(&mut ds, line);
+        cmd.push(ds.delete_edit(Prim::Node(gone)));
+        let mut shapes = Vec::new();
+        m.preview(&mut shapes, &ds, &cmd);
+        let mut marks: Vec<Pos2> = shapes.iter().filter_map(|s| if let Shape::Circle(c) = s { Some(c.center) } else { None }).collect();
+        marks.dedup();
+        assert_eq!(marks, [m.screen(&ds, tree)]);
+        assert!(shapes.iter().any(|s| matches!(s, Shape::Path(_) | Shape::LineSegment { .. })), "the line too");
     }
 
     #[test]

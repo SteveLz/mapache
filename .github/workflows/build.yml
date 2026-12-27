@@ -110,6 +110,16 @@ jobs:
           PROPTEST_RNG_SEED: 1
         run: cargo test --workspace -- --skip loopback_roundtrip
 
+      # The example plugins, each a project of its own.
+      - name: Test the example plugins
+        if: inputs.tests && matrix.target == ''
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          (cd plugins/examples/tree-row && cargo build --release --locked --target wasm32-unknown-unknown)
+          cargo test -p mapache-plugins --test examples -- --ignored
+          cargo test -p mapache-cli --test plugin -- --ignored
+
       # The builds handed out use Cargo.toml's dist profile: optimized
       # across crates, no debug info (release keeps line tables for
       # profiling locally, which on Linux go inside the executable), symbols

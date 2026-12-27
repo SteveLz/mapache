@@ -100,14 +100,21 @@ pub fn install_file<T, E: From<String>>(path: &Path, dir: &Path, named: impl Fn(
     made
 }
 
+fn beside(dir: &Path, name: &str) -> Option<(PathBuf, PathBuf)> {
+    let rel = Path::new(name.trim_start_matches("./"));
+    let inside = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    let file = dir.join(rel);
+    (inside && std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() < MAX_IMAGE)).then(|| (rel.to_path_buf(), file))
+}
+
+pub fn images_beside(dir: &Path, named: &[String]) -> Vec<(String, Vec<u8>)> {
+    let found = named.iter().filter_map(|n| beside(dir, n));
+    found.filter_map(|(rel, file)| Some((rel.to_string_lossy().replace('\\', "/"), std::fs::read(file).ok()?))).collect()
+}
+
 fn copy_images(from: &Path, to: &Path, named: &[String]) {
     for name in named {
-        let rel = Path::new(name.trim_start_matches("./"));
-        let inside = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
-        let source = from.join(rel);
-        if !inside || !std::fs::metadata(&source).is_ok_and(|m| m.is_file() && m.len() < MAX_IMAGE) {
-            continue;
-        }
+        let Some((rel, source)) = beside(from, name) else { continue };
         let dest = to.join(rel);
         if let Some(p) = dest.parent() {
             let _ = std::fs::create_dir_all(p);
@@ -216,6 +223,7 @@ mod tests {
         let named = |_: &str| ["./icons/a.svg", "gone.png", "../secret.png"].map(String::from).to_vec();
         let check = |t: &str| if t.contains("bad") { Err("refused".to_string()) } else { Ok(t.len()) };
         std::fs::write(&file, "way {}").unwrap();
+        assert_eq!(images_beside(&from, &named("")), [("icons/a.svg".to_string(), b"x".to_vec())]);
         assert_eq!(install_file(&file, &dir, named, check), Ok(6));
         assert!(dir.join("icons/a.svg").exists() && !dir.join("other.png").exists());
         assert!(!base.join("styles/secret.png").exists(), "nothing from outside its folder");

@@ -522,8 +522,10 @@ pub fn join(lanes: &[Turns]) -> Option<String> {
     Some(lanes.iter().map(|l| if l.is_empty() { "none".to_string() } else { l.join(";") }).collect::<Vec<_>>().join("|"))
 }
 
+pub(crate) const MOST: usize = 50;
+
 pub(crate) fn count(ds: &DataSet, p: Prim, key: &str) -> Option<usize> {
-    ds.tag(p, key).and_then(|v| v.trim().parse().ok())
+    ds.tag(p, key).and_then(|v| v.trim().parse().ok()).filter(|n| *n <= MOST)
 }
 
 struct Said<'a> {
@@ -536,7 +538,8 @@ struct Said<'a> {
 
 impl<'a> Said<'a> {
     fn new(ds: &'a DataSet, p: Prim, dirs: &[&str], bus_key: &'static str) -> Said<'a> {
-        let keys = lane_keys(ds, p, dirs);
+        let mut keys = lane_keys(ds, p, dirs);
+        keys.retain(|(_, k)| ds.tag(p, k).is_none_or(|v| lanes_in(v) <= MOST));
         let n = keys.iter().filter(|(q, _)| by_lane(q)).map(|(_, k)| lanes_in(ds.tag(p, k).unwrap_or(""))).max().unwrap_or(0);
         let mut said = Said { ds, p, bus_key, keys, lanes: vec![Lane::default(); n] };
         said.fill(|_, v, _| v == n);

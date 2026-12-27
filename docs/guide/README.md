@@ -15,6 +15,8 @@ English · [Español](es/README.md)
   and uploading, accounts, changesets, packs and rules of your own.
 - [Modules](modules/README.md): lanes, sidewalks, buildings, 3D view and
   more, each off until turned on.
+- [Plugins](plugins.md): tools, checks and actions made by other people,
+  and how to make your own (experimental).
 - [Remote control](remote-control.md): "Edit in JOSM" links and the
   Tasking Manager open in Mapache.
 - [Automation](automation.md): AI agents (MCP), lists of actions and

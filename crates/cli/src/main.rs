@@ -1,3 +1,5 @@
+mod plugin;
+
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -23,6 +25,23 @@ const USAGE: &str = "usage:
                                            for AI agents: on the open app when it
                                            runs, else a session of its own (with
                                            only the access listed; never uploads)
+  mapache-cli plugin new <folder> [--rust]
+                                           start a plugin, in JavaScript or Rust
+                                           (plugins are experimental)
+  mapache-cli plugin check <folder>        load a plugin and say what it brings
+  mapache-cli plugin test <folder> [--accept]
+                                           run its tests; --accept takes what
+                                           comes out as what they expect
+  mapache-cli plugin issues <folder> <file>
+                                           what its checks say of all the data
+                                           in a file, as JSON
+  mapache-cli plugin act <folder> <action> <min_lat,min_lon,max_lat,max_lon>
+                                           what one of its actions finds there,
+                                           as JSON; it connects to its sites
+  mapache-cli plugin run <folder> <tool> <file> <ids> [json]
+                                           run its tool on objects of a file
+                                           (\"w12,w34\") and print what it changes;
+                                           the file isn't written
   mapache-cli stats <file>...              measure file loading
   mapache-cli login [--notes] | logout [<user>] | whoami
                                            OSM accounts (shared with the app):
@@ -62,6 +81,7 @@ fn main() -> ExitCode {
             Some("--allow") => args.get(2).map_or(Err(USAGE.into()), |list| Grants::parse(list).and_then(mcp)),
             Some(_) => Err(USAGE.into()),
         },
+        Some("plugin") => plugin::command(&args[1..], editor, USAGE),
         Some("login") => login(),
         Some("logout") => logout(args.get(1).map(String::as_str)),
         Some("whoami") => whoami(),
@@ -337,6 +357,12 @@ fn editor() -> Editor {
     let mut ed = Editor::for_user("en");
     let settings = mapache_editor::config::Settings::load();
     mapache_modules::register(&mut ed, &settings, |_| true);
+    ed.check_wait = std::time::Duration::from_secs(60);
+    for e in mapache_plugins::Plugins::start(&mut ed, mapache_plugins::folder(), None).entries() {
+        if let mapache_plugins::State::Broken(why) = &e.state {
+            eprintln!("plugin {}: {why}", e.accepted.id);
+        }
+    }
     if let Some(dir) = mapache_editor::config::cache_dir() {
         mapache_mod_brands::load_lazily_from(dir);
     }

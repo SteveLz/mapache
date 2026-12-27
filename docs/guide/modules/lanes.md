@@ -140,6 +140,7 @@ The Lanes module checks for:
   More than `lanes` is fine when the extra ones are lanes no car uses
   (bike or motorcycle lanes).
 - Forward and backward lane counts that don't add up to `lanes`.
+- More than 50 lanes: such a number isn't read.
 - Unknown turn arrow values.
 - Directional lane keys used on a one-way road, or bare `turn:lanes` on
   a two-way road.

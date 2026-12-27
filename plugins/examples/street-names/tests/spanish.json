@@ -1,0 +1,55 @@
+{
+  "data": "town.osm",
+  "language": "es",
+  "check": "unknown-street",
+  "expect": {
+    "issues": [
+      {
+        "detail": "Calle Mayro",
+        "fix": {
+          "edits": [
+            {
+              "id": "n12",
+              "tags": {
+                "addr:street": "Calle Mayor"
+              }
+            }
+          ],
+          "label": "Cambiar a «Calle Mayor»"
+        },
+        "ids": [
+          "n12"
+        ],
+        "key": "addr:street",
+        "severity": "warning"
+      },
+      {
+        "detail": "Calle Mayer",
+        "fix": {
+          "edits": [
+            {
+              "id": "r1",
+              "tags": {
+                "addr:street": "Calle Mayor"
+              }
+            }
+          ],
+          "label": "Cambiar a «Calle Mayor»"
+        },
+        "ids": [
+          "r1"
+        ],
+        "key": "addr:street",
+        "severity": "warning"
+      },
+      {
+        "detail": "Calle Real",
+        "ids": [
+          "n13"
+        ],
+        "key": "addr:street",
+        "severity": "info"
+      }
+    ]
+  }
+}

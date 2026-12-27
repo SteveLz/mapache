@@ -75,6 +75,11 @@ make good data that follows the community's practices.
   tools open in Mapache. [How it works](https://oxcar.github.io/mapache/guide/remote-control).
 - **Automate the boring stuff.** Every operation is an action you can run
   from a CLI (mapache-cli) or your own macros.
+- **Extend it with plugins (experimental).** Add tools, checks of the data, or
+  lists from a website, written by you or by others in JavaScript or Rust. They
+  run within limits: a plugin can't open your files or upload, and what it
+  edits can be undone. [Write one](plugins/README.md), or [see how to add
+  one](https://oxcar.github.io/mapache/guide/plugins).
 - **Map side by side with an AI agent.** Mapache has an MCP server. Once
   you connect your own AI agent, it sees what you see — the map, your selection, and
   its issues. Ask it why the selected bus route has gaps, what's wrong
@@ -116,6 +121,9 @@ started](https://oxcar.github.io/mapache/guide/getting-started) has the first st
 - [User guide](https://oxcar.github.io/mapache/guide/): getting started, editing, presets,
   the map, checking and uploading, modules, automation, and a reference of
   every action and MCP tool.
+- [Writing a plugin](plugins/README.md): what one can do, three examples
+  explained, and a [reference](plugins/REFERENCE.md) of every field and limit.
+- [Writing a pack](packs/README.md): presets, fields and rules, with no code.
 
 ## Issues and pull requests
 
@@ -179,5 +187,6 @@ Mapache is free software: you can redistribute it and/or modify it under
 the terms of the [GNU General Public License](LICENSE), version 3 or (at
 your option) any later version. Fonts, icons, presets and what is fetched
 from other services keep their own licenses: see
-[THIRD_PARTY.md](THIRD_PARTY.md). Map data © OpenStreetMap
+[THIRD_PARTY.md](THIRD_PARTY.md). What is in [`plugins/`](plugins/README.md),
+to write a plugin from, is in the public domain (CC0). Map data © OpenStreetMap
 contributors (ODbL).

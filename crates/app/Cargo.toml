@@ -15,6 +15,7 @@ path = "src/main.rs"
 mapache-core.workspace = true
 mapache-editor.workspace = true
 mapache-modules.workspace = true
+mapache-plugins.workspace = true
 mapache-mcp.workspace = true
 getrandom = "0.3"
 # The system clipboard read for tags copied in other programs (egui

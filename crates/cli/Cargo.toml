@@ -11,6 +11,7 @@ publish.workspace = true
 mapache-core.workspace = true
 mapache-editor.workspace = true
 mapache-modules.workspace = true
+mapache-plugins.workspace = true
 mapache-io.workspace = true
 mapache-mod-transit.workspace = true
 mapache-mod-turns.workspace = true

@@ -75,6 +75,7 @@ pub(crate) const QUICK_FILTERS: &[(&str, &str, &str, bool)] = &[
 ];
 
 pub struct Outliner {
+    pub plugin_lists: crate::plugin_lists::Lists,
     levels: Option<((u64, u64), Vec<i32>)>,
     row_editable: bool,
     row_check: Option<String>,
@@ -181,6 +182,7 @@ struct RelRow {
 impl Default for Outliner {
     fn default() -> Self {
         Outliner {
+            plugin_lists: Default::default(),
             levels: None,
             row_editable: false,
             row_check: None,
@@ -346,7 +348,7 @@ impl Outliner {
         match self.tab {
             Tab::Layers => self.layers_tab(ui, editor, imagery, overlays, &mut calls, &mut cmds),
             Tab::View => self.view_tab(ui, editor, &mut calls, &mut cmds),
-            Tab::Issues => issues_tab(ui, editor, &mut calls, &mut cmds),
+            Tab::Issues => issues_tab(ui, editor, &mut self.plugin_lists, &mut calls, &mut cmds),
             Tab::History => {
                 let o = crate::history_list::ui(ui, editor, &mut calls);
                 if !o.hover.is_empty() {
@@ -1500,18 +1502,27 @@ fn section_header(ui: &mut egui::Ui, id: &str, title: &str, add_tip: &str, count
     })
 }
 
-fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
+fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plugin_lists::Lists, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
     crate::theme::panel_title(ui, tr("Issues"), |ui| {
         crate::theme::info(ui, tr("Problems in what you created or changed, and in the relations that contain it. Analysis checks all the loaded data."));
     });
     let packs = mapache_packs::manage::enabled();
     let n: usize = packs.iter().map(|c| c.pack.rules.len() + c.pack.mapcss.iter().map(|m| m.rules.len()).sum::<usize>()).sum();
     ui.label(crate::theme::hint(if n == 0 { tr("Built-in checks").to_string() } else { crate::i18n::trn("Built-in + {n} rule of the packs", "Built-in + {n} rules of the packs", n) }));
+    plugin_lists.ui(ui, editor, calls);
     let Some(l) = editor.layer() else {
         crate::ui::empty_state(ui, tr("No data"));
         return;
     };
     let issues = editor.issues();
+    if let Some(t) = editor.checking_for() {
+        let soon = std::time::Duration::from_millis(500);
+        if t >= soon {
+            ui.label(crate::theme::hint(tr("Plugins are still checking…")));
+        } else {
+            ui.ctx().request_repaint_after(soon - t);
+        }
+    }
     let ignored_line = |ui: &mut egui::Ui, calls: &mut Vec<ActionCall>| {
         if editor.ignored.is_empty() {
             return;
@@ -1548,7 +1559,7 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
         Pack(String),
     }
     enum Entry {
-        Head { id: String, title: String, source: Option<String>, idxs: Vec<usize>, group: Group },
+        Head { id: String, title: String, source: Option<String>, plugin: bool, idxs: Vec<usize>, group: Group },
         Row(usize),
         Loose(usize),
     }
@@ -1578,12 +1589,12 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             continue;
         }
         let rows = idxs.iter().map(|&i| Entry::Row(i)).collect::<Vec<_>>();
-        order.push(Entry::Head { id: format!("issues.kind.{code}.{message}"), title: crate::i18n::tr_msg(message), source: source_of(code), idxs, group: Group::Kind });
+        order.push(Entry::Head { id: format!("issues.kind.{code}.{message}"), title: if mapache_validator::plugin_of(code).is_some() { message.to_string() } else { crate::i18n::tr_msg(message) }, source: source_of(code), plugin: mapache_validator::plugin_of(code).is_some(), idxs, group: Group::Kind });
         order.extend(rows);
     }
     for (pack, idxs) in packs {
         let rows = idxs.iter().map(|&i| Entry::Row(i)).collect::<Vec<_>>();
-        order.push(Entry::Head { id: format!("issues.pack.{pack}"), title: pack.clone(), source: None, idxs, group: Group::Pack(pack) });
+        order.push(Entry::Head { id: format!("issues.pack.{pack}"), title: pack.clone(), source: None, plugin: false, idxs, group: Group::Pack(pack) });
         order.extend(rows);
     }
     crate::theme::scroll(ui, |ui| {
@@ -1591,14 +1602,20 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
         let mut open = true;
         for entry in order {
             let idx = match entry {
-                Entry::Head { id, title, source, idxs, group: g } => {
+                Entry::Head { id, title, source, plugin, idxs, group: g } => {
                     let packed = matches!(g, Group::Pack(_));
                     open = crate::theme::collapsible_with(ui, &id, title, Some(idxs.len()), packed, |ui| {
                         if crate::theme::icon_button(ui, "scan").on_hover_text(tr("Select them all")).clicked() {
                             go_to_issues(&l.ds, &idxs.iter().map(|&i| &issues[i]).collect::<Vec<_>>(), calls, cmds);
                         }
-                        if let Some(s) = &source {
-                            ui.label(crate::theme::hint(s));
+                        match &source {
+                            Some(s) if plugin => {
+                                ui.label(crate::theme::hint(icons::icon("plug"))).on_hover_text(trf("From the plugin {plugin}", &[("plugin", s)]));
+                            }
+                            Some(s) => {
+                                ui.label(crate::theme::hint(s));
+                            }
+                            None => {}
                         }
                     });
                     group = Some(g);
@@ -1616,9 +1633,8 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 }
             };
             let issue = &issues[idx];
-            let live: Vec<mapache_core::Prim> = issue.at_fault().iter().copied().filter(|&p| l.ds.is_live(p)).collect();
-            let on = !live.is_empty() && live.iter().all(|p| selected.contains(p));
-            let ids: Vec<String> = l.ds.id_strings(issue.prims.iter().copied());
+            let of_plugin = mapache_validator::plugin_of(issue.code).is_some();
+            let said = |text: &str| if of_plugin { text.to_string() } else { crate::i18n::tr_msg(text) };
             let fix_text = match &issue.fix {
                 Some(f) if f.action == mapache_validator::CHOOSE_TYPE => tr(&f.label).to_string(),
                 _ => tr("Fix").to_string(),
@@ -1631,7 +1647,15 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             let ignore_w = if can_ignore { crate::theme::ROW } else { 0.0 };
             let room = ui.available_width() - 28.0 - 4.0;
             let beside = issue.fix.is_none() || room - fix_w - ignore_w >= 100.0;
-            let (rect, resp) = crate::theme::row_sized(ui, Vec2::new(ui.available_width(), if beside { 38.0 } else { 48.0 }), on, true);
+            let size = Vec2::new(ui.available_width(), if beside { 38.0 } else { 48.0 });
+            if !ui.is_rect_visible(egui::Rect::from_min_size(ui.cursor().min, size)) {
+                ui.allocate_space(size);
+                continue;
+            }
+            let live: Vec<mapache_core::Prim> = issue.at_fault().iter().copied().filter(|&p| l.ds.is_live(p)).collect();
+            let on = !live.is_empty() && live.iter().all(|p| selected.contains(p));
+            let ids: Vec<String> = l.ds.id_strings(issue.prims.iter().copied());
+            let (rect, resp) = crate::theme::row_sized(ui, size, on, true);
             let painter = ui.painter_at(rect);
             let (sev_icon, color) = crate::theme::severity(ui, issue.severity);
             let first_y = rect.top() + 3.0;
@@ -1650,8 +1674,8 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 job.wrap = egui::text::TextWrapping::truncate_at_width(width);
                 ui.fonts_mut(|f| f.layout_job(job))
             };
-            let message = crate::i18n::tr_msg(&issue.message);
-            let detail = crate::i18n::tr_msg(&issue.detail);
+            let message = said(&issue.message);
+            let detail = said(&issue.detail);
             let within = (issue.context > 0).then(|| in_context(&l.ds, issue));
             let (message, what) = match &group {
                 Some(Group::Pack(pack)) => (message.strip_prefix(&format!("{pack}: ")).map(str::to_string).unwrap_or(message), None),
@@ -1677,24 +1701,29 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 let b = egui::Rect::from_min_size(at, Vec2::new(ignore_w - 2.0, 22.0));
                 let r = ui.put(b, egui::Button::new(RichText::new(icons::icon("eye-off")).weak()).frame(false)).on_hover_text(tr("Ignore this one (right-click for every one like it)"));
                 if r.clicked() {
-                    calls.push(ActionCall::new("issue.ignore", json!({ "index": idx })));
+                    calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                     fixed = true;
                 }
                 if r.secondary_clicked() {
-                    calls.push(ActionCall::new("issue.ignore", json!({ "index": idx, "all": true })));
+                    calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue), "all": true })));
                     fixed = true;
                 }
             }
             if let Some(fix) = &issue.fix {
                 let b = egui::Rect::from_min_size(egui::pos2(rect.right() - fix_w, fix_mid - 11.0), Vec2::new(fix_w - 4.0, 22.0));
-                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(crate::i18n::tr_msg(&fix.label));
+                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(said(&fix.label));
                 if r.clicked() {
-                    calls.push(ActionCall::new("issue.fix", json!({ "index": idx })));
+                    calls.push(ActionCall::new("issue.fix", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                     fixed = true;
                 }
             }
-            let full = crate::i18n::tr_msg(&issue.message);
+            let full = said(&issue.message);
             let mut tip = if issue.detail.is_empty() { full } else { format!("{full}\n{detail}") };
+            if of_plugin
+                && let Some(name) = source_of(issue.code)
+            {
+                tip = format!("{tip}\n{}", trf("From the plugin {plugin}", &[("plugin", &name)]));
+            }
             if within.is_some() {
                 tip = format!("{tip}\n{}", ids.join(", "));
             }
@@ -1707,11 +1736,11 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 if can_ignore {
                     ui.separator();
                     if ui.button(icons::with("eye-off", tr("Ignore this one"))).clicked() {
-                        calls.push(ActionCall::new("issue.ignore", json!({ "index": idx })));
+                        calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                         ui.close();
                     }
                     if ui.button(icons::with("eye-off", tr("Ignore every one like it"))).clicked() {
-                        calls.push(ActionCall::new("issue.ignore", json!({ "index": idx, "all": true })));
+                        calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue), "all": true })));
                         ui.close();
                     }
                     match &issue.source {

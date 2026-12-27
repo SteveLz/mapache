@@ -1,0 +1,22 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.1",
+  "id": "street-names",
+  "name": { "en": "Street names in addresses", "es": "Nombres de calle en las direcciones" },
+  "description": {
+    "en": "Checks that the street of an address is one there is nearby, and offers the closest name when it looks misspelt",
+    "es": "Comprueba que la calle de una dirección existe cerca, y ofrece el nombre más parecido cuando parece mal escrita"
+  },
+  "version": "0.1.0",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "file": "plugin.js",
+  "checks": [
+    {
+      "id": "unknown-street",
+      "title": { "en": "No street nearby has this name", "es": "Ninguna calle cercana se llama así" },
+      "objects": "addr:street",
+      "around": { "query": "highway name | place=square name", "metres": 300 }
+    }
+  ]
+}

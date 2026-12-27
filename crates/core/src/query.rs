@@ -1,6 +1,36 @@
 use crate::value::Unit;
 use crate::{DataSet, OsmId, OsmType, Prim};
 
+const DEEPEST: usize = 8;
+const FOREIGN_LENGTH: usize = 2000;
+const FOREIGN_REGEX: usize = 256 << 10;
+
+#[derive(Clone, Copy)]
+struct Reading {
+    deep: usize,
+    regex: Option<usize>,
+}
+
+impl Reading {
+    const OWN: Reading = Reading { deep: 0, regex: None };
+    const FOREIGN: Reading = Reading { deep: 0, regex: Some(FOREIGN_REGEX) };
+
+    fn compile(self, re: &str) -> Result<regex::Regex, String> {
+        let mut b = regex::RegexBuilder::new(re);
+        if let Some(most) = self.regex {
+            b.size_limit(most);
+        }
+        b.build().map_err(|e| match e {
+            regex::Error::CompiledTooBig(_) => "it is too large: repeat fewer times, or use [0-9] and [a-z] for \\d and \\w".to_string(),
+            e => e.to_string(),
+        })
+    }
+}
+
+fn check_length(s: &str) -> Result<(), String> {
+    if s.len() > FOREIGN_LENGTH { Err(format!("it has {} characters, over {FOREIGN_LENGTH}", s.len())) } else { Ok(()) }
+}
+
 #[derive(Clone, Debug)]
 pub struct Pattern {
     pub written: String,
@@ -51,11 +81,20 @@ impl KeyPattern {
 
 impl Key {
     pub fn parse(w: &str) -> Result<Key, String> {
+        Key::read(w, Reading::OWN)
+    }
+
+    pub fn parse_foreign(w: &str) -> Result<Key, String> {
+        check_length(w)?;
+        Key::read(w, Reading::FOREIGN)
+    }
+
+    fn read(w: &str, how: Reading) -> Result<Key, String> {
         if w.contains('"') || !w.contains('*') {
             return Ok(Key::Exact(unquote(w)));
         }
         let body = w.split('*').map(regex_literal).collect::<Vec<_>>().join(".*");
-        let re = regex::Regex::new(&format!("^{body}$")).map_err(|e| format!("bad key {w:?}: {e}"))?;
+        let re = how.compile(&format!("^{body}$")).map_err(|e| format!("bad key {w:?}: {e}"))?;
         let ends = match w.split_once('*') {
             Some((start, "")) if !start.contains('*') => Ends::Start(start.to_string()),
             Some(("", end)) if !end.contains('*') => Ends::End(end.to_string()),
@@ -279,7 +318,15 @@ fn find_outside(s: &str, pat: &[char]) -> Option<usize> {
 
 impl Term {
     pub fn parse(word: &str) -> Result<Term, String> {
+        Term::read(word, Reading::OWN)
+    }
+
+    fn read(word: &str, how: Reading) -> Result<Term, String> {
         let w = word.trim();
+        if how.deep > DEEPEST {
+            return Err(format!("more than {DEEPEST} conditions inside another"));
+        }
+        let inside = Reading { deep: how.deep + 1, ..how };
         if w.is_empty() {
             return Err("empty condition".into());
         }
@@ -323,7 +370,7 @@ impl Term {
             let within = match r {
                 "way" => Within::Way,
                 "relation" => Within::Relation,
-                r => Within::RelationWhere(Box::new(Term::parse(r)?)),
+                r => Within::RelationWhere(Box::new(Term::read(r, inside)?)),
             };
             return Ok(Term::In { within, negated });
         }
@@ -345,7 +392,7 @@ impl Term {
                 return Err(empty_key());
             }
             let (value, unit) = crate::value::threshold(&unquote(n)).ok_or_else(|| format!("not a number in condition {w:?}"))?;
-            return Ok(Term::Compare { key: Key::parse(k)?, abs, op, value, unit });
+            return Ok(Term::Compare { key: Key::read(k, how)?, abs, op, value, unit });
         }
         if let Some(i) = w.find("!=") {
             let (k, v) = (&w[..i], &w[i + 2..]);
@@ -353,7 +400,7 @@ impl Term {
                 return Err(empty_key());
             }
             let vs: Vec<String> = if v.starts_with('"') { vec![unquote(v)] } else { v.split('|').map(|x| x.trim().to_string()).collect() };
-            return if vs.iter().any(String::is_empty) && vs.len() > 1 { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Ne(Key::parse(k)?, vs)) };
+            return if vs.iter().any(String::is_empty) && vs.len() > 1 { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Ne(Key::read(k, how)?, vs)) };
         }
         if let Some(i) = find_outside(w, &['~']) {
             let negated = i > 0 && w[..i].ends_with('!');
@@ -362,7 +409,7 @@ impl Term {
                 return Err(empty_key());
             }
             if negated {
-                return match Term::parse(&format!("{k}~{v}"))? {
+                return match Term::read(&format!("{k}~{v}"), inside)? {
                     Term::Regex(k, pat) => Ok(Term::NotRegex(k, pat)),
                     Term::Contains(k, v) => Ok(Term::NotContains(k, v)),
                     _ => Err(format!("bad condition {w:?}")),
@@ -374,10 +421,10 @@ impl Term {
                     (_, Some(b)) => (b, false),
                     _ => return Err(format!("a regular expression ends with / in {w:?}")),
                 };
-                let re = regex::Regex::new(&if any_case { format!("(?i){body}") } else { body.to_string() }).map_err(|e| format!("bad regular expression in {w:?}: {e}"))?;
-                return Ok(Term::Regex(Key::parse(k)?, Pattern { written: v.to_string(), re }));
+                let re = how.compile(&if any_case { format!("(?i){body}") } else { body.to_string() }).map_err(|e| format!("bad regular expression in {w:?}: {e}"))?;
+                return Ok(Term::Regex(Key::read(k, how)?, Pattern { written: v.to_string(), re }));
             }
-            return Ok(Term::Contains(Key::parse(k)?, unquote(v).to_lowercase()));
+            return Ok(Term::Contains(Key::read(k, how)?, unquote(v).to_lowercase()));
         }
         if let Some(i) = find_outside(w, &['=']) {
             let (k, v) = (&w[..i], &w[i + 1..]);
@@ -388,16 +435,16 @@ impl Term {
                 return Err(format!("bad condition {w:?}"));
             }
             if v == "*" {
-                return Ok(Term::Has(Key::parse(k)?));
+                return Ok(Term::Has(Key::read(k, how)?));
             }
             let vs: Vec<String> = if v.starts_with('"') { vec![unquote(v)] } else { v.split('|').map(|x| x.trim().to_string()).collect() };
-            return if vs.iter().any(String::is_empty) { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Eq(Key::parse(k)?, vs)) };
+            return if vs.iter().any(String::is_empty) { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Eq(Key::read(k, how)?, vs)) };
         }
         if let Some(k) = w.strip_prefix('-') {
             let k = k.trim();
-            return if unquote(k).is_empty() { Err(format!("bad condition {w:?}")) } else { Ok(Term::Lacks(Key::parse(k)?)) };
+            return if unquote(k).is_empty() { Err(format!("bad condition {w:?}")) } else { Ok(Term::Lacks(Key::read(k, how)?)) };
         }
-        Ok(Term::Has(Key::parse(w)?))
+        Ok(Term::Has(Key::read(w, how)?))
     }
 
     pub fn on_key(&self) -> Option<&Key> {
@@ -556,13 +603,22 @@ pub struct Query {
 
 impl Query {
     pub fn parse(s: &str) -> Result<Query, String> {
+        Query::read(s, Reading::OWN)
+    }
+
+    pub fn parse_foreign(s: &str) -> Result<Query, String> {
+        check_length(s)?;
+        Query::read(s, Reading::FOREIGN)
+    }
+
+    fn read(s: &str, how: Reading) -> Result<Query, String> {
         let mut groups = vec![Vec::new()];
         for t in raw_words(s) {
             if t == "|" || t == "OR" {
                 groups.push(Vec::new());
                 continue;
             }
-            groups.last_mut().unwrap().push(Term::parse(&t)?);
+            groups.last_mut().unwrap().push(Term::read(&t, how)?);
         }
         if groups.iter().any(Vec::is_empty) {
             return Err(if groups.len() == 1 { "empty query".into() } else { "empty alternative around |".into() });
@@ -1175,5 +1231,28 @@ mod props {
                 let _ = q.to_overpass("{{bbox}}");
             }
         }
+    }
+
+    #[test]
+    fn conditions_inside_others_have_an_end() {
+        for good in ["in:in:type=route_master", "-in:in:relation"] {
+            assert_eq!(Term::parse(good).unwrap().to_string(), good);
+        }
+        for bad in ["in:".repeat(200_000) + "type=route", "-in:".repeat(200_000), format!("a{}~b", "!".repeat(200_000))] {
+            assert!(Term::parse(&bad).is_err() && Query::parse(&bad).is_err());
+        }
+    }
+
+    #[test]
+    fn a_foreign_search_is_small() {
+        for good in ["addr:street", r"phone~/^\+?[\d ()-]{6,20}$/", r"name~/\b(street|road|calle)\b/i -name:* | name:*=x"] {
+            assert_eq!(Query::parse_foreign(good).unwrap(), Query::parse(good).unwrap());
+        }
+        let large = r"name~/(\w{10}){10}/";
+        Query::parse(large).unwrap();
+        assert!(Query::parse_foreign(large).unwrap_err().contains("too large"));
+        assert!(Query::parse_foreign(&"building ".repeat(1000)).unwrap_err().contains("over 2000"));
+        assert!(Key::parse_foreign(&"a*".repeat(2000)).is_err());
+        assert!(Key::parse_foreign("name:*").unwrap().matches("name:es"));
     }
 }

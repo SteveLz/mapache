@@ -152,6 +152,7 @@ El módulo de carriles comprueba:
   haber más que en `lanes` si los que sobran son carriles que no usan
   los coches (carriles bici o de motos).
 - Sumas de carriles por sentido que no coinciden con `lanes`.
+- Más de 50 carriles: un número así no se lee.
 - Valores desconocidos en flechas de giro.
 - Claves direccionales usadas en vías de sentido único, o `turn:lanes`
   sin dirección en vías de doble sentido.

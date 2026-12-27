@@ -54,6 +54,27 @@ Taiwan and Hong Kong), ready to translate.
 
 A pull request with the translated file is welcome.
 
+## Plugins
+
+You can add to Mapache without changing its code, and without waiting for
+anyone: a **plugin** brings tools, checks of the data, or lists from a website.
+It can be a single JavaScript file, or be written in Rust.
+
+- [Writing a Mapache plugin](plugins/README.md) says what one can do and where
+  it shows, and explains three examples. The [reference](plugins/REFERENCE.md)
+  has every field and limit.
+- **It lives in your own repository**, under your name. No pull request is
+  needed, and plugins aren't added to this one.
+- **Plugins are experimental**, and what they can do is still being decided. If
+  something you need is missing, open an issue and say what you want to make:
+  that helps more than the name of a function.
+- **If one closes or freezes Mapache**, or changes something it shouldn't, that
+  is a bug of Mapache, not only of the plugin. Please open an issue, with the
+  plugin if you can share it.
+
+For presets, form fields, or rules about tags you don't need a plugin: write a
+[pack](packs/README.md), with no code.
+
 ## Pull requests
 
 For anything other than translations, I can't promise to review the pull

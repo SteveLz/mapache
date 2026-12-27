@@ -4050,16 +4050,17 @@ fn warned(issues: &[mapache_validator::Issue], keys: &[&str]) -> bool {
 
 pub(crate) fn key_issues(ui: &mut egui::Ui, issues: &[mapache_validator::Issue], keys: &[&str], out: &mut Vec<ActionCall>) {
     for issue in issues.iter().filter(|i| i.key.as_deref().is_some_and(|k| keys.contains(&k))) {
+        let said = |text: &str| if mapache_validator::plugin_of(issue.code).is_some() { text.to_string() } else { crate::i18n::tr_msg(text) };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = crate::theme::space::S;
             let (icon, color) = crate::theme::severity(ui, issue.severity);
-            let message = crate::i18n::tr_msg(&issue.message);
+            let message = said(&issue.message);
             let r = ui.label(RichText::new(icons::with(icon, &message)).color(color).size(crate::theme::size::SMALL));
             if !issue.detail.is_empty() {
-                r.on_hover_text(crate::i18n::tr_msg(&issue.detail));
+                r.on_hover_text(said(&issue.detail));
             }
             if let Some(fix) = issue.fix.as_ref().filter(|f| f.action != mapache_validator::CHOOSE_TYPE)
-                && ui.button(crate::i18n::tr_msg(&fix.label)).clicked()
+                && ui.button(said(&fix.label)).clicked()
             {
                 out.push(ActionCall::new(fix.action.clone(), fix.params.clone()));
             }

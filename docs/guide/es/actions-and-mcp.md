@@ -118,6 +118,7 @@ acciones especializadas que aportan los módulos activados.
 | Vista previa de buscar y reemplazar | `tag.replace_preview` | `find` `replace` |  |
 | Cambiar las etiquetas de cada uno | `edit.set_tags_each` | `changes` [`name`] |  |
 | Renombrar una clave | `edit.rename_key` | `from` `to` [`ids`] |  |
+| Aplicar ediciones | `edit.apply` | `edits` [`name`] [`select`] |  |
 | Cambiar etiquetas | `edit.set_tags` | `tags` [`ids`] |  |
 | Mover nodos a coordenadas | `edit.set_coords` | `coords` |  |
 | Revertir | `edit.revert` | [`ids`] |  |
@@ -215,7 +216,7 @@ acciones especializadas que aportan los módulos activados.
 | Actualizar selección | `osm.update` | [`ids`] | red |
 | Actualizar datos | `osm.update_areas` |  | red |
 | Descargar vías y relaciones que lo usan | `osm.download_referrers` | [`ids`] | red |
-| Ignorar un problema | `issue.ignore` | `index` [`all`] |  |
+| Ignorar un problema | `issue.ignore` | [`id`] [`index`] [`all`] |  |
 | Volver a mostrar los problemas ignorados | `issue.unignore` | [`key`] |  |
 | Comprobaciones y reglas del validador | `validator.catalog` | [`pack`] |  |
 | Activar o desactivar una comprobación o regla | `validator.set_enabled` | [`id`] [`pack`] [`rule`] `enabled` | archivos |
@@ -235,7 +236,7 @@ acciones especializadas que aportan los módulos activados.
 | Consultar una etiqueta en la wiki de OSM | `tag.wiki` | `key` [`value`] [`lang`] | red |
 | Revisar cambios | `data.review` |  |  |
 | Validar | `data.validate` | [`scope`] |  |
-| Corregir problema | `issue.fix` | `index` |  |
+| Corregir problema | `issue.fix` | [`id`] [`index`] |  |
 | Resumen de los datos | `data.info` |  |  |
 
 ### Preajustes

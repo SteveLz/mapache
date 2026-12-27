@@ -81,6 +81,12 @@ comunidad.
   funciona](https://oxcar.github.io/mapache/guide/es/remote-control).
 - **Automatiza lo aburrido.** Cada operación es una acción que puedes
   lanzar desde la línea de comandos (mapache-cli) o desde tus propias macros.
+- **Amplíalo con complementos (experimental).** Añade herramientas,
+  comprobaciones de los datos o listas de un sitio web, hechas por ti o por
+  otras personas en JavaScript o Rust. Funcionan con límites: un complemento no
+  puede abrir tus archivos ni subir cambios, y lo que edita se puede deshacer.
+  [Escribe uno](plugins/README.md) (en inglés) o [mira cómo añadir
+  uno](https://oxcar.github.io/mapache/guide/es/plugins).
 - **Mapea codo con codo con un agente de IA.** Mapache tiene un servidor MCP.
   En cuanto conectes tu propio agente de IA, ve lo mismo que tú: el mapa,
   tu selección y sus problemas. Pregúntale por qué la ruta de autobús
@@ -127,6 +133,11 @@ encontrarás los primeros pasos.
   editar, los preajustes, el mapa, cómo revisar y subir cambios, los módulos
   y la automatización, e incluye una referencia de todas las acciones y
   herramientas MCP.
+- [Escribir un complemento](plugins/README.md) (en inglés) explica qué puede
+  hacer uno, con tres ejemplos comentados y una
+  [referencia](plugins/REFERENCE.md) de cada campo y cada límite.
+- [Escribir un paquete](packs/README.md) (en inglés) explica cómo añadir
+  preajustes, campos y reglas sin programar.
 
 ## Issues y pull requests
 
@@ -191,5 +202,7 @@ Mapache es software libre. Puedes redistribuirlo y/o modificarlo bajo los
 términos de la [Licencia Pública General de GNU](LICENSE), versión 3 o (a tu
 elección) cualquier versión posterior. Las tipografías, los iconos, los
 preajustes y lo que se descarga de otros servicios tienen sus propias
-licencias, que encontrarás en [THIRD_PARTY.md](THIRD_PARTY.md). Datos del mapa ©
+licencias, que encontrarás en [THIRD_PARTY.md](THIRD_PARTY.md). Lo que hay en
+[`plugins/`](plugins/README.md), para partir de ello al escribir un
+complemento, es de dominio público (CC0). Datos del mapa ©
 colaboradores de OpenStreetMap (ODbL).

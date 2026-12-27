@@ -1,0 +1,43 @@
+{
+  "action": "issues",
+  "area": [
+    40,
+    0,
+    40.001,
+    0.002
+  ],
+  "answers": {
+    "https://osmose.openstreetmap.fr/api/0.3/issues?bbox=0.00000,40.00000,0.00200,40.00100&full=true&limit=500": "answer.json"
+  },
+  "expect": {
+    "findings": [
+      {
+        "at": [
+          40.0005,
+          0.0011
+        ],
+        "detail": "",
+        "ids": [
+          "r7",
+          "w5"
+        ],
+        "link": "https://osmose.openstreetmap.fr/en/issue/11111111-2222-3333-4444-555555555555",
+        "severity": "warning",
+        "title": "Missing outer way"
+      },
+      {
+        "at": [
+          40.0007,
+          0.0014
+        ],
+        "detail": "highway=raod",
+        "ids": [
+          "n9"
+        ],
+        "link": "https://osmose.openstreetmap.fr/en/issue/66666666-7777-8888-9999-000000000000",
+        "severity": "info",
+        "title": "Bad value"
+      }
+    ]
+  }
+}

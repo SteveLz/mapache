@@ -88,6 +88,7 @@ fn severity_with(id: &str, settings: &BTreeMap<String, CheckSetting>) -> Option<
 
 pub const BUILTIN: &[(&str, &str)] = &[
     ("deprecated_tags", "Outdated tags"),
+    ("tag_too_long", "Tag longer than OSM takes"),
     ("fixme", "Marked fixme"),
     ("mismatched_geometry", "Tags that don't fit the geometry"),
     ("wiki_geometry", "Tags the OSM wiki documents for other geometries"),
@@ -141,7 +142,7 @@ pub fn set_wiki_geometry(f: Option<TagGeometry>) {
     }
 }
 
-use mapache_core::{plane, BBox, DataSet, LatLon, NodeIdx, Prim, WayIdx};
+use mapache_core::{plane, BBox, DataSet, LatLon, NodeIdx, Prim, WayIdx, LONGEST_TAG};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -247,7 +248,11 @@ pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
 
 pub fn validate_since(ds: &DataSet, scope: Scope, before: Option<&mapache_core::History>) -> Vec<Issue> {
     let originals = before.filter(|h| h.can_undo()).map(mapache_core::History::originals).filter(|o| !o.is_empty());
-    let objects: Vec<Prim> = match scope {
+    run(ds, objects_in(ds, scope), scope, false, originals.as_ref())
+}
+
+pub fn objects_in(ds: &DataSet, scope: Scope) -> Vec<Prim> {
+    match scope {
         Scope::Changes => {
             let c = ds.changes();
             let mut v: Vec<Prim> = c.created.into_iter().chain(c.modified).filter(|&p| ds.is_live(p)).collect();
@@ -280,8 +285,7 @@ pub fn validate_since(ds: &DataSet, scope: Scope, before: Option<&mapache_core::
             .chain(ds.relation_indices().map(Prim::Relation))
             .filter(|&p| ds.is_live(p))
             .collect(),
-    };
-    run(ds, objects, scope, false, originals.as_ref())
+    }
 }
 
 pub fn validate_objects(ds: &DataSet, objects: &[Prim]) -> Vec<Issue> {
@@ -481,6 +485,13 @@ fn tag_checks(ds: &DataSet, p: Prim, active: &Active, issues: &mut Vec<Issue>) {
         return;
     }
     let tags: BTreeMap<&str, &str> = ds.tag_pairs(p).collect();
+    for (k, v) in &tags {
+        let longest = [k, v].into_iter().filter(|s| s.len() > LONGEST_TAG).map(|s| s.chars().count()).max().unwrap_or(0);
+        if longest > LONGEST_TAG {
+            let key: String = k.chars().take(40).collect();
+            issues.push(issue(Severity::Error, "tag_too_long", "Tag longer than OSM takes", format!("{key}: {longest} characters, at most {LONGEST_TAG}"), vec![p], None).on_key(k));
+        }
+    }
     if let Some(Upgrade { removed, added, changes }) = upgrade_with(&active.deprecations, &tags) {
         let detail = match (removed.is_empty(), added.is_empty()) {
             (false, false) => format!("{} → {}", removed.join(", "), added.join(", ")),
@@ -1276,6 +1287,19 @@ fn crossings_grid(ds: &DataSet, list: &[WayIdx], issues: &mut Vec<Issue>) {
     issues.extend(pairs.into_iter().filter_map(|(a, b)| crossing_issue(a, info[&a].0, b, info[&b].0)));
 }
 
+pub fn issue_id(ds: &DataSet, i: &Issue) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    (i.code, &i.message, &i.detail, &i.key, ds.id_strings(i.prims.iter().copied())).hash(&mut h);
+    i.source.as_ref().map(|s| (&s.pack, &s.rule)).hash(&mut h);
+    i.fix.as_ref().map(|f| (&f.action, f.params.to_string())).hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+pub fn plugin_of(code: &str) -> Option<&str> {
+    code.split_once('/').map(|(plugin, _)| plugin)
+}
+
 pub fn to_json(ds: &DataSet, issues: &[Issue]) -> Value {
     Value::Array(
         issues
@@ -1283,6 +1307,10 @@ pub fn to_json(ds: &DataSet, issues: &[Issue]) -> Value {
             .map(|i| {
                 let mut v = serde_json::to_value(i).unwrap_or(Value::Null);
                 v["ids"] = ids(ds, &i.prims);
+                v["id"] = json!(issue_id(ds, i));
+                if let Some(p) = plugin_of(i.code) {
+                    v["plugin"] = json!(p);
+                }
                 v
             })
             .collect(),
@@ -1378,6 +1406,17 @@ mod tests {
         cmd.push(ds.delete_edit(Prim::Way(w3)));
         h.commit(&mut ds, cmd);
         assert!(broken(&ds, &h).is_empty());
+    }
+
+    #[test]
+    fn a_tag_longer_than_osm_takes() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let (fits, long) = ("ñ".repeat(LONGEST_TAG), "ñ".repeat(LONGEST_TAG + 1));
+        b.node(0.0, 0.0, &[("amenity", "bench"), ("note", &fits)]);
+        b.node(0.0, 1.0, &[("amenity", "bench"), ("note", &long)]);
+        let ds = b.done();
+        let found: Vec<Issue> = validate(&ds, Scope::All).into_iter().filter(|i| i.code == "tag_too_long").collect();
+        assert!(matches!(&found[..], [i] if i.severity == Severity::Error && i.key.as_deref() == Some("note") && i.detail == "note: 256 characters, at most 255"), "{found:?}");
     }
 
     #[test]

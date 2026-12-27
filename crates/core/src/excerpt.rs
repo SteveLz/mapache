@@ -1,6 +1,120 @@
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{BBox, DataSet, Member, Prim, RelIdx, WayIdx};
+use crate::{BBox, DataSet, Member, NodeIdx, Prim, RelIdx, WayIdx};
+
+pub type Keep<'a> = &'a dyn Fn(&DataSet, Prim) -> bool;
+
+pub fn copy_with_surroundings(ds: &DataSet, objects: &[Prim], around: Option<(f64, Keep)>) -> DataSet {
+    let mut wanted = with_members(ds, objects);
+    if let Some((metres, keep)) = around {
+        let mut asked: FxHashMap<Prim, bool> = FxHashMap::default();
+        let mut keeps = |p: Prim| *asked.entry(p).or_insert_with(|| ds.is_live(p) && !ds.meta(p).is_incomplete() && keep(ds, p));
+        let mut found: FxHashSet<Prim> = FxHashSet::default();
+        for b in squares_around(ds, &wanted, metres) {
+            for n in ds.points_in(&b) {
+                if keeps(Prim::Node(n)) {
+                    found.insert(Prim::Node(n));
+                }
+            }
+            for w in ds.ways_in(&b) {
+                let way = Prim::Way(w);
+                let mut take = keeps(way);
+                for &r in ds.relations_of(way) {
+                    if keeps(Prim::Relation(r)) {
+                        found.insert(Prim::Relation(r));
+                        take = true;
+                    }
+                }
+                if take {
+                    found.insert(way);
+                }
+            }
+        }
+        wanted.extend(found);
+    }
+    copy(ds, wanted)
+}
+
+fn with_members(ds: &DataSet, objects: &[Prim]) -> FxHashSet<Prim> {
+    let mut all: FxHashSet<Prim> = FxHashSet::default();
+    let mut left: Vec<Prim> = objects.iter().copied().filter(|&p| ds.is_live(p)).collect();
+    while let Some(p) = left.pop() {
+        if all.insert(p)
+            && let Prim::Relation(r) = p
+        {
+            left.extend(ds.relation(r).members.iter().map(|m| m.prim).filter(|&m| ds.is_live(m) && !ds.meta(m).is_incomplete()));
+        }
+    }
+    all
+}
+
+fn squares_around(ds: &DataSet, objects: &FxHashSet<Prim>, metres: f64) -> Vec<BBox> {
+    const DEGREE: f64 = 110_000.0;
+    let tall = metres / DEGREE;
+    let wide = |row: i64| {
+        let edge = ((row as f64).abs() + 2.0) * tall;
+        tall / edge.min(89.0).to_radians().cos()
+    };
+    let mut seen: FxHashSet<(i64, i64)> = FxHashSet::default();
+    let mut out = Vec::new();
+    let mut add = |n: NodeIdx| {
+        if ds.meta(Prim::Node(n)).is_incomplete() {
+            return;
+        }
+        let at = ds.coord(n);
+        let row = (at.lat() / tall).floor() as i64;
+        let column = (at.lon() / wide(row)).floor() as i64;
+        if seen.insert((row, column)) {
+            let (south, west) = (row as f64 * tall, column as f64 * wide(row));
+            out.push(BBox::from_degrees(south - tall, west - wide(row), south + 2.0 * tall, west + 2.0 * wide(row)));
+        }
+    };
+    for &p in objects {
+        match p {
+            Prim::Node(n) => add(n),
+            Prim::Way(w) => ds.way(w).nodes.iter().copied().for_each(&mut add),
+            Prim::Relation(_) => {}
+        }
+    }
+    out
+}
+
+fn copy(ds: &DataSet, wanted: FxHashSet<Prim>) -> DataSet {
+    let mut all: Vec<Prim> = wanted.into_iter().collect();
+    let nodes: Vec<Prim> = all.iter().filter_map(|p| p.way()).flat_map(|w| ds.way(w).nodes.iter().map(|&n| Prim::Node(n))).collect();
+    all.extend(nodes);
+    all.sort_unstable();
+    all.dedup();
+    let mut sub = DataSet::new();
+    let mut nodes: FxHashMap<NodeIdx, NodeIdx> = FxHashMap::default();
+    for p in all {
+        let (meta, tags) = (ds.meta(p), sub.make_tags(ds.tag_pairs(p)));
+        match p {
+            Prim::Node(n) => {
+                nodes.insert(n, sub.load_node(meta, tags, ds.coord(n)));
+            }
+            Prim::Way(w) => {
+                sub.load_way(meta, tags, ds.way(w).nodes.iter().map(|n| nodes[n]).collect());
+            }
+            Prim::Relation(r) => {
+                let members = ds.relation(r).members.iter().map(|m| {
+                    let id = ds.meta(m.prim).id;
+                    let prim = match m.prim {
+                        Prim::Node(_) => Prim::Node(sub.load_node_ref(id)),
+                        Prim::Way(_) => Prim::Way(sub.load_way_ref(id)),
+                        Prim::Relation(_) => Prim::Relation(sub.load_relation_ref(id)),
+                    };
+                    Member { prim, role: sub.intern(ds.str(m.role)) }
+                });
+                let members = members.collect();
+                sub.load_relation(meta, tags, members);
+            }
+        }
+    }
+    sub.finish_load();
+    sub.bounds = ds.bounds.clone();
+    sub
+}
 
 pub struct Excerpt {
     pub ds: DataSet,
@@ -141,6 +255,52 @@ mod tests {
         assert_eq!(rels, [Prim::Relation(lake)]);
         let ways: Vec<Prim> = e.ds.way_indices().map(|w| e.original(Prim::Way(w))).collect();
         assert!(ways.contains(&Prim::Way(first)) && ways.contains(&Prim::Way(next)));
+    }
+
+    #[test]
+    fn objects_with_what_is_around_them() {
+        let mut ds = DataSet::new();
+        let m = |id| Meta { id, version: 1, ..Default::default() };
+        let node = |ds: &mut DataSet, id: i64, lon: f64, tags: &[(&str, &str)]| {
+            let t = ds.make_tags(tags.iter().copied());
+            ds.load_node(m(id), t, LatLon::from_degrees(60.0, lon))
+        };
+        let house = node(&mut ds, 1, 0.0, &[("addr:street", "A")]);
+        let way = |ds: &mut DataSet, id: i64, lon: f64, tags: &[(&str, &str)]| {
+            let nodes = vec![node(ds, 10 * id, lon, &[]), node(ds, 10 * id + 1, lon + 0.0001, &[])];
+            let t = ds.make_tags(tags.iter().copied());
+            ds.load_way(m(id), t, nodes)
+        };
+        way(&mut ds, 10, 0.0030, &[("highway", "service"), ("name", "Near")]);
+        way(&mut ds, 11, -0.0034, &[("highway", "service"), ("name", "West")]);
+        way(&mut ds, 12, 0.02, &[("highway", "service"), ("name", "Far")]);
+        way(&mut ds, 13, 0.001, &[("building", "yes")]);
+        let side = way(&mut ds, 14, 0.001, &[]);
+        let role = ds.intern("outer");
+        let t = ds.make_tags([("place", "square"), ("name", "Square")]);
+        let label = node(&mut ds, 2, 0.5, &[]);
+        ds.load_relation(m(20), t, vec![Member { prim: Prim::Way(side), role }, Member { prim: Prim::Node(label), role }]);
+        ds.finish_load();
+        ds.bounds.push(BBox::from_degrees(59.0, -1.0, 61.0, 1.0));
+        let named = |ds: &DataSet, p| ds.tag(p, "name").is_some();
+        let sub = copy_with_surroundings(&ds, &[Prim::Node(house)], Some((200.0, &named)));
+        let found = |id: &str| id.parse().ok().and_then(|i| sub.find_live(i));
+        for id in ["n1", "w10", "w11", "r20", "w14"] {
+            assert!(found(id).is_some_and(|p| !sub.meta(p).is_incomplete()), "{id}");
+        }
+        assert!(found("w12").is_none() && found("w13").is_none(), "too far, not wanted");
+        assert!(found("n2").is_none_or(|p| sub.meta(p).is_incomplete()), "a member far away: its id only");
+        let r = found("r20").and_then(|p| p.relation()).unwrap();
+        assert_eq!(sub.relation(r).members.len(), 2);
+        assert_eq!(sub.str(sub.relation(r).members[0].role), "outer");
+        assert_eq!(sub.bounds.len(), 1);
+        assert_eq!(copy_with_surroundings(&ds, &[Prim::Node(house)], None).live_counts(), (1, 0, 0));
+        let square = ds.find_live("r20".parse().unwrap()).unwrap();
+        let alone = copy_with_surroundings(&ds, &[square], None);
+        assert_eq!(alone.live_counts(), (3, 1, 1), "its way, with its nodes, and its label");
+        let sub = copy_with_surroundings(&ds, &[square], Some((200.0, &named)));
+        assert!(["w10", "w14", "n2"].iter().all(|id| sub.find_live(id.parse().unwrap()).is_some_and(|p| !sub.meta(p).is_incomplete())));
+        assert!(sub.find_live("w12".parse().unwrap()).is_none());
     }
 
     #[test]

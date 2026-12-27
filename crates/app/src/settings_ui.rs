@@ -13,6 +13,7 @@ enum Section {
     Keyboard,
     Tagging,
     Modules,
+    Plugins,
     Module(&'static str),
     Validation,
     Packs,
@@ -52,6 +53,7 @@ pub struct SettingsWindow {
     pack_licence: Option<(String, String, String)>,
     pub said: Option<(&'static str, String)>,
     focus_module: Option<String>,
+    plugin_removing: Option<String>,
 }
 
 const MODULE_PAGES: [&str; 2] = ["lanes", "sidewalks"];
@@ -95,6 +97,8 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
         (Section::Packs, "Packs"),
         (Section::Packs, "Other packs"),
         (Section::Packs, "Catalog"),
+        (Section::Plugins, "Plugins"),
+        (Section::Plugins, "Add from a folder…"),
         (Section::Automation, "Remote control"),
         (Section::Automation, "AI agents"),
     ]
@@ -110,7 +114,7 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
 }
 
 fn modules_sorted(st: &State) -> Vec<(mapache_editor::module::ModuleInfo, bool)> {
-    let mut all: Vec<_> = st.editor.modules().collect();
+    let mut all: Vec<_> = st.editor.modules().filter(|(m, _)| !st.editor.module_only_by_user(m.id)).collect();
     all.sort_by_cached_key(|(m, _)| (m.early, mapache_core::text::fold(tr(m.name))));
     all
 }
@@ -118,6 +122,7 @@ fn modules_sorted(st: &State) -> Vec<(mapache_editor::module::ModuleInfo, bool)>
 #[allow(clippy::enum_variant_names)]
 pub enum Out {
     Agents(crate::agents_ui::Out),
+    Plugins(crate::plugins_ui::Out),
     Call(ActionCall),
     App(&'static str),
     KeymapChanged,
@@ -196,6 +201,8 @@ pub struct LanesOptions {
 
 pub struct State<'a> {
     pub editor: &'a Editor,
+    pub plugins: &'a mapache_plugins::Plugins,
+    pub plugin_asked: Option<&'a mapache_plugins::Candidate>,
     pub icon_rules: &'a [mapache_editor::config::IconRule],
     pub style_layers: &'a [mapache_editor::config::StyleLayer],
     pub style_stats: &'a rustc_hash::FxHashMap<String, (usize, usize)>,
@@ -276,6 +283,7 @@ impl SettingsWindow {
             "packs" | "ontology" => Section::Packs,
             "services" | "account" => Section::Services,
             "automation" => Section::Automation,
+            "plugins" => Section::Plugins,
             _ => Section::General,
         });
     }
@@ -349,6 +357,7 @@ impl SettingsWindow {
                             (Section::Packs, "package", tr("Packs")),
                             (Section::Automation, "bot", tr("Automation")),
                             (Section::Modules, "puzzle", tr("Modules")),
+                            (Section::Plugins, "plug", tr("Plugins")),
                         ];
                         let now = self.section.unwrap_or(Section::General);
                         let q = crate::i18n::Search::new(&self.find);
@@ -377,18 +386,22 @@ impl SettingsWindow {
                                 self.section = Some(s);
                                 self.capturing = None;
                             }
-                        }
-                        ui.spacing_mut().indent = crate::theme::space::L;
-                        ui.indent("module_pages", |ui| {
-                            for (info, _) in modules_sorted(st).into_iter().filter(|(m, on)| *on && MODULE_PAGES.contains(&m.id)) {
-                                let page = Section::Module(info.id);
-                                let on = self.section == Some(page);
-                                if crate::theme::list_row(ui, on, tr(info.name), !on).clicked() {
-                                    self.section = Some(page);
-                                    self.capturing = None;
-                                }
+                            let pages: Vec<_> = modules_sorted(st).into_iter().filter(|(m, on)| *on && MODULE_PAGES.contains(&m.id)).collect();
+                            if s != Section::Modules || pages.is_empty() {
+                                continue;
                             }
-                        });
+                            ui.spacing_mut().indent = crate::theme::space::L;
+                            ui.indent("module_pages", |ui| {
+                                for (info, _) in pages {
+                                    let page = Section::Module(info.id);
+                                    let on = self.section == Some(page);
+                                    if crate::theme::list_row(ui, on, tr(info.name), !on).clicked() {
+                                        self.section = Some(page);
+                                        self.capturing = None;
+                                    }
+                                }
+                            });
+                        }
                     });
                     let m = crate::theme::MARGIN;
                     let right = column.response.rect.right() + crate::theme::space::L;
@@ -420,6 +433,13 @@ impl SettingsWindow {
                         }
                         Section::Modules => {
                             page().show(ui, |ui| modules(ui, st, &mut out, &mut self.focus_module, &mut self.section));
+                        }
+                        Section::Plugins => {
+                            page().show(ui, |ui| {
+                                let mut asked = Vec::new();
+                                crate::plugins_ui::page(ui, st.plugins, st.plugin_asked, said(&self.said, "plugins"), &mut self.plugin_removing, &mut asked);
+                                out.extend(asked.into_iter().map(Out::Plugins));
+                            });
                         }
                         Section::Module(id) => {
                             page().show(ui, |ui| module_page(ui, id, st, &mut out));

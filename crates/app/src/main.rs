@@ -46,6 +46,8 @@ mod object_menu;
 mod ontology_ui;
 mod analysis_ui;
 mod outliner;
+mod plugin_lists;
+mod plugins_ui;
 mod panel_order;
 mod pictures;
 mod photos;
@@ -242,6 +244,8 @@ struct App {
     room_top: f32,
     room_bottom: f32,
     editor: Editor,
+    plugins: mapache_plugins::Plugins,
+    plugin_asked: Option<mapache_plugins::Candidate>,
     map: MapView,
     props: Props,
     palette: Palette,
@@ -433,6 +437,9 @@ impl App {
         mapache_modules::register(&mut editor, &settings, mapache_modules::chosen(&settings));
         imagery::set_from_modules(&editor.module_imagery());
         editor.set_language(i18n::current());
+        let wake = ctx.clone();
+        editor.check_waker = Some(std::sync::Arc::new(move || wake.request_repaint()));
+        let plugins = mapache_plugins::Plugins::start(&mut editor, mapache_plugins::folder(), mapache_plugins::from_env().as_deref());
         let keys = keymap::Keymap::new(&editor, settings.keymap.clone(), &settings.keymap_preset);
         let menus = menus::spec(&editor, &keys);
         #[cfg(target_os = "macos")]
@@ -455,6 +462,8 @@ impl App {
             room_top: 0.0,
             room_bottom: 0.0,
             editor,
+            plugins,
+            plugin_asked: None,
             map: MapView::default(),
             props: Props::default(),
             palette: Palette::default(),
@@ -596,6 +605,9 @@ impl App {
         app.map.pad_pans = app.settings.trackpad_scroll == "pan";
         app.map.scroll_reversed = app.settings.scroll_reversed;
         app.map.far_drag = (!app.settings.far_drag_never).then(|| app.settings.far_drag_m.unwrap_or(map::FAR_DRAG_M));
+        if let Some(folder) = std::env::var_os("MAPACHE_PLUGIN_ASK") {
+            app.ask_plugin(std::path::Path::new(&folder));
+        }
         app.map.pad_zoomed = std::env::var_os("MAPACHE_PAD_ZOOMED").is_some();
         if let Ok(k) = std::env::var("MAPACHE_MODE_CHANGE")
             && app.changes_mode(&k)
@@ -690,9 +702,9 @@ impl App {
         let src = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         let s = mapache_render::mapcss::Style::parse(&src).map_err(|e| format!("{path}: {e}"))?;
         let file = std::path::Path::new(path);
-        let images = match (file.parent(), file.file_name()) {
-            (Some(dir), Some(name)) => mapache_io::styles::images(dir, std::path::Path::new(name)).into_iter().collect(),
-            _ => Default::default(),
+        let images = match file.parent() {
+            Some(dir) => mapache_io::styles::images_beside(dir, &mapache_mapcss::text::images_named(&src)).into_iter().collect(),
+            None => Default::default(),
         };
         let options = self.settings.style_options.get(path).cloned().unwrap_or_default();
         let s = s.with_images(images).with_settings(&options);
@@ -1072,6 +1084,13 @@ impl App {
                 }
                 return;
             }
+            id if id.starts_with("plugin.") => {
+                self.outliner.tab = outliner::Tab::Issues;
+                self.show_left = true;
+                self.give_view(&call.action, &mut call.params);
+                self.outliner.plugin_lists.ask(&self.editor, &self.ctx, &call);
+                return;
+            }
             "data.validate" if call.params.is_null() => {
                 self.outliner.tab = outliner::Tab::Issues;
                 self.show_left = true;
@@ -1132,6 +1151,7 @@ impl App {
         let is_open = call.action == "file.open";
         let is_goto = call.action == "selection.set" && call.params.get("ids").and_then(Value::as_array).is_some_and(|a| a.len() == 1);
         let preset_used = (call.action == "preset.apply").then(|| call.params["preset"].as_str().map(str::to_string)).flatten();
+        let began = Instant::now();
         match self.editor.run(&call) {
             Ok(v) => {
                 if call.action == "tool.shape_apply" {
@@ -1165,7 +1185,7 @@ impl App {
                         self.map.round_nodes = mapache_tools::param_count(&Value::Object(remembered.clone()), "nodes");
                     }
                     self.tool_params.insert(id.clone(), Value::Object(remembered));
-                    self.last_tool = Some(LastTool { id, params, limits, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true });
+                    self.last_tool = Some(LastTool { id, params, limits, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true, slow: began.elapsed() > SLOW_TOOL, waiting: false });
                 }
             }
             Err(e) => self.warn(e),
@@ -1291,10 +1311,16 @@ impl App {
                 });
             });
         });
+        let held = ctx.input(|i| i.pointer.any_down());
         if close {
             self.last_tool = None;
-        } else if changed {
+        } else if let Some(last) = self.last_tool.as_mut().filter(|l| l.slow && held && (changed || l.waiting)) {
+            last.params = params;
+            last.waiting = true;
+            last.at = Some(pos);
+        } else if changed || self.last_tool.as_ref().is_some_and(|l| l.waiting) {
             let last = self.last_tool.take().unwrap();
+            let began = Instant::now();
             if last.applied {
                 self.run(ActionCall::new("edit.undo", Value::Null));
             }
@@ -1303,7 +1329,7 @@ impl App {
             if let Some(again) = &mut self.last_tool {
                 again.at = Some(pos);
             } else if let Some(l) = self.editor.layer() {
-                self.last_tool = Some(LastTool { params, step: l.history.len_done(), version: l.selection_version(), at: Some(pos), applied: false, ..last });
+                self.last_tool = Some(LastTool { params, step: l.history.len_done(), version: l.selection_version(), at: Some(pos), applied: false, slow: began.elapsed() > SLOW_TOOL, waiting: false, ..last });
             }
         } else if let Some(last) = &mut self.last_tool {
             last.at = Some(pos);
@@ -1921,7 +1947,7 @@ impl App {
     }
 
     fn busy(&self) -> bool {
-        self.fetching_any() || self.map.preparing > 0 || self.editor.issues_stale() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait()
+        self.fetching_any() || self.map.preparing > 0 || self.editor.issues_stale() || self.editor.checking() || self.outliner.plugin_lists.busy() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait()
     }
 
     fn fetching_any(&self) -> bool {
@@ -2174,6 +2200,7 @@ impl App {
             Some(agent::Waiting::Task(_)) => tasks_idle,
             Some(agent::Waiting::Thread(rx)) => !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)),
             Some(agent::Waiting::Then(..)) => true,
+            Some(agent::Waiting::Checks { since, .. }) => !self.editor.checking() || since.elapsed() > agent::CHECKS_WAIT,
             None => false,
         };
         if done && matches!(self.agents.as_ref().and_then(|a| a.waiting.as_ref()), Some(agent::Waiting::Then(..)))
@@ -2200,6 +2227,21 @@ impl App {
                     let r = match said.strip_prefix("⚠ ") {
                         Some(e) => Err(e.to_string()),
                         None => Ok(json!({ "done": true, "message": said, "layers": self.editor.layers().iter().map(|l| l.name.clone()).collect::<Vec<_>>(), "active": self.editor.layer().map(|l| l.name.clone()) })),
+                    };
+                    call.answer(r);
+                }
+            }
+            Some(agent::Waiting::Checks { .. }) if done => {
+                if let Some(agent::Waiting::Checks { call, client, grants, of, .. }) = self.agents.as_mut().and_then(|a| a.waiting.take()) {
+                    let now = self.editor.layer().map(|l| (l.uid, l.ds.generation()));
+                    let r = if now != of {
+                        Err("the data changed while it was being checked: ask again".into())
+                    } else if self.editor.checking() {
+                        Err("the plugins' checks are taking too long: ask again in a while, or ask the user to turn them off".into())
+                    } else if call.action == "data.review" {
+                        self.agent_run(&client, &grants, &call.action, call.params.clone())
+                    } else {
+                        Ok(self.editor.layer().map_or(Value::Null, |l| mapache_validator::to_json(&l.ds, self.editor.issues())))
                     };
                     call.answer(r);
                 }
@@ -2263,8 +2305,10 @@ impl App {
                 }
                 continue;
             }
-            if let Some(work) = self.editor.detached(&call.action, &call.params) {
-                let c = ActionCall::new(call.action.clone(), call.params.clone());
+            let mut call = call;
+            self.give_view(&call.action, &mut call.params);
+            let c = ActionCall::new(call.action.clone(), call.params.clone());
+            if let Some(work) = self.editor.detached_with(&c) {
                 match self.editor.refusal(&c, &grants) {
                     Some(why) => call.answer(Err(why)),
                     None => {
@@ -2284,7 +2328,18 @@ impl App {
                 continue;
             }
             let mark = self.editor.layer().map(|l| (l.uid, l.history.len_done()));
-            let r = self.agent_run(&client, &grants, &call.action, call.params.clone());
+            let r = if call.action == "data.review" && !self.uploading() && self.editor.check_changes() {
+                None
+            } else {
+                Some(self.agent_run(&client, &grants, &call.action, call.params.clone())).filter(|r| !(call.action == "data.validate" && r.is_ok() && self.editor.checking()))
+            };
+            let Some(r) = r else {
+                let of = self.editor.layer().map(|l| (l.uid, l.ds.generation()));
+                if let Some(a) = self.agents.as_mut() {
+                    a.waiting = Some(agent::Waiting::Checks { call, client, grants, of, since: Instant::now() });
+                }
+                break;
+            };
             let big = match (&r, mark) {
                 (Ok(_), Some((uid, n))) => self.editor.layer().filter(|l| l.uid == uid).map(|l| (n, l.history.changed_since(n))).filter(|(_, (count, _))| *count > agent::ASK_ABOVE).map(|(n, (count, name))| (n, count, name.unwrap_or("").to_string())),
                 _ => None,
@@ -2337,6 +2392,15 @@ impl App {
             }
             "view.go_to" => self.go_to(&params),
             _ => self.editor.run_as(&ActionCall::new(action, params), grants, client),
+        }
+    }
+
+    fn give_view(&self, action: &str, params: &mut Value) {
+        if action.starts_with("plugin.") && params.get("bbox").is_none_or(Value::is_null) {
+            if !params.is_object() {
+                *params = json!({});
+            }
+            params["bbox"] = json!(self.map.view_bbox().swne());
         }
     }
 
@@ -3759,6 +3823,58 @@ impl App {
         }
     }
 
+    fn plugins_out(&mut self, out: plugins_ui::Out) {
+        use plugins_ui::Out;
+        self.settings_win.said = None;
+        let done = match out {
+            Out::Choose => {
+                if let Some(folder) = crate::file_dialog::FileDialog::new().set_title(tr("The plugin's folder")).pick_folder() {
+                    self.ask_plugin(&folder);
+                }
+                return;
+            }
+            Out::Refuse => {
+                self.plugin_asked = None;
+                return;
+            }
+            Out::Accept => match self.plugin_asked.take() {
+                Some(c) => self.plugins.add(&mut self.editor, c).map_err(|e| trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+                None => return,
+            },
+            Out::SetOn(id, on) => self.plugins.set_on(&mut self.editor, &id, on),
+            Out::SetFollow(id, on) => self.plugins.set_follow(&mut self.editor, &id, on),
+            Out::Remove(id) => self.plugins.remove(&mut self.editor, &id),
+        };
+        if let Err(e) = done {
+            self.settings_win.say("plugins", i18n::tr_msg(&e));
+        }
+        self.tools_changed();
+    }
+
+    fn ask_plugin(&mut self, folder: &std::path::Path) {
+        match mapache_plugins::Candidate::read(folder, i18n::current()) {
+            Ok(c) => self.plugin_asked = Some(c),
+            Err(e) => self.settings_win.say("plugins", trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+        }
+    }
+
+    fn follow_plugins(&mut self, ctx: &egui::Context) {
+        if !self.plugins.following() {
+            return;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        let loaded = self.plugins.follow(&mut self.editor);
+        if !loaded.is_empty() {
+            self.tools_changed();
+            self.set_status(trf("{plugin} loaded again", &[("plugin", &loaded.join(", "))]));
+        }
+    }
+
+    fn tools_changed(&mut self) {
+        self.keys = keymap::Keymap::new(&self.editor, self.settings.keymap.clone(), &self.settings.keymap_preset);
+        self.apply_keys();
+    }
+
     fn set_module(&mut self, id: String, on: bool) {
         match self.editor.set_module_enabled(&id, on) {
             Ok(()) => {
@@ -3778,8 +3894,7 @@ impl App {
                     self.download_from = None;
                     self.server_background();
                 }
-                self.keys = keymap::Keymap::new(&self.editor, self.settings.keymap.clone(), &self.settings.keymap_preset);
-                self.apply_keys();
+                self.tools_changed();
             }
             Err(e) => self.warn(e),
         }
@@ -4189,6 +4304,17 @@ impl eframe::App for App {
         log::closed();
     }
 
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let hidden = ctx.input(|i| i.viewport().visible() == Some(false));
+        if !hidden {
+            return;
+        }
+        let waiting = self.agents.as_mut().is_some_and(agent::Agents::is_waiting) || self.remote.as_mut().is_some_and(remote::Remote::is_waiting);
+        if waiting || self.loading.is_some() || !self.open_queue.is_empty() || !self.fetching.is_empty() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         graphics::frame_drawn(&ctx);
@@ -4223,7 +4349,7 @@ impl eframe::App for App {
                 self.open_file(path);
             }
         }
-        let remote_cmds = self.remote.as_ref().map(|r| r.take()).unwrap_or_default();
+        let remote_cmds = self.remote.as_mut().map(|r| r.take()).unwrap_or_default();
         for c in remote_cmds {
             if c.needs_consent().is_some() {
                 self.remote_pending.push(c);
@@ -4350,9 +4476,13 @@ impl eframe::App for App {
         self.poll_brands(&ctx);
         self.poll_pack_install();
         self.follow_pack_files(&ctx);
+        self.follow_plugins(&ctx);
         self.follow_style_files(&ctx);
         self.keep_default_packs(&ctx);
         self.poll_wikidata_facts();
+        self.editor.poll_checks();
+        self.outliner.plugin_lists.offers = self.plugins.actions().into_iter().map(|(spec, plugin)| plugin_lists::Offer { spec, plugin }).collect();
+        self.outliner.plugin_lists.poll();
         self.map.loading = self.loading.is_some();
         self.refresh_upload(&ctx);
         #[cfg(target_os = "macos")]
@@ -5519,6 +5649,8 @@ impl eframe::App for App {
             let server = self.settings.server();
             let st = settings_ui::State {
                 editor: &self.editor,
+                plugins: &self.plugins,
+                plugin_asked: self.plugin_asked.as_ref(),
                 icon_rules: &self.settings.icon_rules,
                 style_layers: &self.settings.style_layers,
                 style_stats: &self.style_stats,
@@ -5780,11 +5912,12 @@ impl eframe::App for App {
                         self.mode_change = Some(ModeChange { to: "dev".into(), confirmed: false, then_off: Some(id), then_link: None });
                     }
                     settings_ui::Out::SetModule(id, on) => self.set_module(id, on),
+                    settings_ui::Out::Plugins(out) => self.plugins_out(out),
                     settings_ui::Out::SetLanguage(lang) => {
                         i18n::set(lang);
                         self.editor.set_language(lang);
                         self.settings.language = lang.to_string();
-                        self.apply_keys();
+                        self.tools_changed();
                         self.update_title();
                     }
                     settings_ui::Out::SetStartWindow(on) => {
@@ -6078,6 +6211,8 @@ fn number_step(min: f64, max: f64) -> f64 {
     10f64.powf(((max - min) / 100.0).max(0.1).log10().floor())
 }
 
+const SLOW_TOOL: std::time::Duration = std::time::Duration::from_millis(60);
+
 struct LastTool {
     id: String,
     params: Value,
@@ -6088,6 +6223,8 @@ struct LastTool {
     version: u64,
     at: Option<egui::Pos2>,
     applied: bool,
+    slow: bool,
+    waiting: bool,
 }
 
 impl LastTool {
@@ -6150,7 +6287,7 @@ mod another_selection_tests {
         let c = Prim::Node(b.node(0.0, 0.001, &[]));
         let mut l = mapache_editor::Layer::new("data", b.done(), None);
         l.select(vec![a]);
-        let last = LastTool { id: "extend".into(), params: Value::Null, limits: Vec::new(), selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true };
+        let last = LastTool { id: "extend".into(), params: Value::Null, limits: Vec::new(), selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true, slow: false, waiting: false };
         assert!(last.current(&l));
         l.select(vec![a]);
         assert!(last.current(&l), "the same selection");

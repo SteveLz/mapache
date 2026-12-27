@@ -253,6 +253,10 @@ msgstr ""
 msgid "A painted center line on a road without lane markings"
 msgstr ""
 
+#: crates/editor/src/actions.rs
+msgid "A plugin's check can be a warning at most, because errors block uploads"
+msgstr ""
+
 #: crates/app/src/wiki_ui.rs
 msgid "A proposal still being written"
 msgstr ""
@@ -319,6 +323,10 @@ msgstr ""
 
 #: crates/mod-transit/src/tools.rs
 msgid "A route master for the selected routes (its directions and variants), with the name, ref, network, operator and color they share"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "A search of the plugin {plugin} took too long, so it was stopped"
 msgstr ""
 
 #. TRANSLATORS: a server for trying things out, not a map people use.
@@ -551,6 +559,10 @@ msgstr "Konto hinzufügen"
 msgid "Add all"
 msgstr "Alle hinzufügen"
 
+#: crates/app/src/plugins_ui.rs
+msgid "Add and turn on"
+msgstr ""
+
 #: crates/app/src/imagery.rs
 msgid "Add as a background layer"
 msgstr "Als Hintergrundebene hinzufügen"
@@ -562,6 +574,10 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgid "Add data"
 msgstr "Daten hinzufügen"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Add from a folder…"
+msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Add imagery"
@@ -606,6 +622,10 @@ msgstr "Fotos oder Hinweise hinzufügen"
 #: crates/mod-transit/src/edit.rs
 msgid "Add platform to route"
 msgstr "Wartebereich zur Route hinzufügen"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Add plugins only from people you trust, and check what they do before uploading."
+msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "Add point"
@@ -708,6 +728,10 @@ msgid "Add {n} way to the multipolygon"
 msgid_plural "Add {n} ways to the multipolygon"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Add {plugin}?"
+msgstr ""
 
 #: crates/app/src/props.rs
 msgid "Add “{value}”"
@@ -983,6 +1007,10 @@ msgstr "Innenwinkel"
 msgid "Another address, such as your own instance"
 msgstr ""
 
+#: crates/plugins/src/messages.rs
+msgid "Another copy of it is being tried, from the folder in MAPACHE_PLUGIN"
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "Another type"
 msgstr "Andere Art"
@@ -1026,6 +1054,10 @@ msgstr "Anwenden"
 #: crates/editor/src/actions.rs
 msgid "Apply conflict choices"
 msgstr "Konfliktlösung anwenden"
+
+#: crates/editor/src/actions.rs
+msgid "Apply edits"
+msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "Apply preset"
@@ -1266,6 +1298,10 @@ msgstr ""
 #: crates/app/src/building_ui.rs
 msgid "Beige"
 msgstr "Beige"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Being tried"
+msgstr ""
 
 #: crates/app/src/building_ui.rs
 msgid "Bellcast gable"
@@ -1745,6 +1781,10 @@ msgstr "Ton"
 msgid "Clear"
 msgstr "Löschen"
 
+#: crates/app/src/plugin_lists.rs
+msgid "Clear the list"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "Clear the places and their marks on the map"
 msgstr ""
@@ -2113,6 +2153,10 @@ msgstr "Verbunden"
 msgid "Connectivity relations: {0}"
 msgstr "Verbindungsrelationen: {0}"
 
+#: crates/app/src/plugins_ui.rs
+msgid "Connects to {sites}"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "Conscription number"
 msgstr ""
@@ -2153,7 +2197,7 @@ msgstr ""
 msgid "Copper"
 msgstr "Kupfer"
 
-#: crates/app/src/log_ui.rs crates/app/src/ui/inputs.rs
+#: crates/app/src/log_ui.rs crates/app/src/plugins_ui.rs crates/app/src/ui/inputs.rs
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3187,6 +3231,10 @@ msgstr ""
 msgid "Examples:"
 msgstr "Beispiele:"
 
+#: crates/app/src/plugins_ui.rs
+msgid "Experimental"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "Export"
 msgstr "Exportieren"
@@ -3575,6 +3623,10 @@ msgstr "Für Skripte"
 msgid "For the selected streets (or \"ways\"), add crossings over the roads at their junctions (kind left to review) and sidewalks drawn apart on each side not tagged \"no\", each block not beside one already drawn, joined at the corners (params: ways, unknown: draw or skip, crossings: true or false, beyond_kerb: meters from each street's curb to its sidewalks' axis, default 1.5; building_clearance: meters kept from buildings, default 0.5; crossing_setback: meters from the crossed street's curb to the crossing, default 2; min_stretch: no crossing over a stretch of street shorter than this many meters between junctions, default 0; min_dead_end: dead-end streets shorter than this many meters get none, default 0)"
 msgstr ""
 
+#: crates/app/src/plugins_ui.rs
+msgid "For whoever is writing it. Changes in the folder it was added from run without asking you again."
+msgstr ""
+
 #: crates/app/src/imagery.rs
 msgid "For {name}, within 10 km of the map's middle, from the Imagery Offset Database (offsets.textual.ru, as JOSM's plugin)"
 msgstr ""
@@ -3653,6 +3705,10 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "From now on, for every agent (Settings → Automation)"
+msgstr ""
+
+#: crates/app/src/outliner.rs crates/app/src/plugin_lists.rs
+msgid "From the plugin {plugin}"
 msgstr ""
 
 #: crates/app/src/profile_ui.rs
@@ -4304,6 +4360,30 @@ msgstr ""
 msgid "Issues"
 msgstr "Probleme"
 
+#: crates/app/src/plugins_ui.rs
+msgid "It can connect to {site}, {reason}."
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "It can read the data you have open, and propose edits you can undo."
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "It can't be added: {why}"
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "It can't open your files, upload or connect to anything else."
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "It can't open your files, use the network or upload."
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "It failed several times in a row, so it was turned off. Its log says why."
+msgstr ""
+
 #: crates/mod-buildings/src/parts.rs
 msgid "It has these 3D tags already"
 msgstr ""
@@ -4314,6 +4394,10 @@ msgstr "Enthält ungesicherte Änderungen, die verloren gehen."
 
 #: crates/app/src/settings_ui.rs
 msgid "It is OWL + SHACL or JSON Schema, which the Ontologies module converts; turn it on in Modules"
+msgstr ""
+
+#: crates/app/src/plugin_lists.rs
+msgid "It isn't in the data you have open."
 msgstr ""
 
 #: crates/app/src/review.rs
@@ -4328,6 +4412,10 @@ msgstr ""
 msgid "It needs it for “{action}”. You gave it access to the currently open data only."
 msgstr ""
 
+#: crates/plugins/src/messages.rs
+msgid "It now asks to connect to {sites}. Add it again if you agree"
+msgstr ""
+
 #: crates/app/src/scripts_ui.rs
 msgid "It only works on the data you have open."
 msgstr ""
@@ -4338,6 +4426,10 @@ msgstr ""
 
 #: crates/app/src/scripts_ui.rs
 msgid "It opens or saves files."
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "It takes the place of version {version}, which you have."
 msgstr ""
 
 #: crates/app/src/scripts_ui.rs
@@ -4376,6 +4468,14 @@ msgstr ""
 msgid "Its end moves along it"
 msgstr ""
 
+#: crates/plugins/src/messages.rs
+msgid "Its file {file} isn't there. A plugin that has to be built needs that first: ask its author for it built"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "Its files changed since you added it, so it isn't run. Add it again if the change is yours"
+msgstr ""
+
 #: crates/app/src/settings_ui.rs
 msgid "Its files couldn't be read, so the built-in copy is used instead: {why}"
 msgstr ""
@@ -4384,8 +4484,16 @@ msgstr ""
 msgid "Its files were changed since it was installed"
 msgstr ""
 
+#: crates/plugins/src/messages.rs
+msgid "Its folder now has another plugin ({id})"
+msgstr ""
+
 #: crates/app/src/lanes_ui.rs
 msgid "Its lanes connect as usual."
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Its last change couldn't be loaded, so the plugin is as it was: {why}"
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
@@ -4869,6 +4977,10 @@ msgstr ""
 msgid "Living street"
 msgstr "Verkehrsberuhigter Bereich"
 
+#: crates/app/src/plugins_ui.rs
+msgid "Load it again when its files change"
+msgstr ""
+
 #: crates/app/src/traces_ui.rs
 msgid "Load the list again"
 msgstr ""
@@ -4900,6 +5012,12 @@ msgstr "Lehm"
 #: crates/app/src/log_ui.rs crates/app/src/main.rs
 msgid "Log"
 msgstr "Protokoll"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Log ({n} line)"
+msgid_plural "Log ({n} lines)"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/app/src/analysis_ui.rs
 msgid "Logical consistency: conceptual"
@@ -5407,6 +5525,10 @@ msgstr ""
 #: crates/app/src/hours_ui.rs
 msgid "Mon–Fri"
 msgstr "Mon–Fre"
+
+#: crates/mod-lanes/src/checks.rs
+msgid "More lanes than any road has"
+msgstr ""
 
 #: crates/io/src/api.rs
 msgid "More than {n} objects down these relations. Download their area instead"
@@ -5924,12 +6046,20 @@ msgstr ""
 msgid "No platform"
 msgstr ""
 
+#: crates/app/src/plugins_ui.rs
+msgid "No plugins yet."
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "No preset matches"
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "No presets are on. Turn on iD's presets in Settings → Packs (without them, the checks that read presets say nothing)."
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "No preview: this tool takes a while. Click it to run it"
 msgstr ""
 
 #: crates/app/src/review.rs
@@ -6043,6 +6173,10 @@ msgstr ""
 #: crates/app/src/ontology_ui.rs
 msgid "Nobody"
 msgstr "Niemand"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Nobody has reviewed it."
+msgstr ""
 
 #: crates/validator/src/node_network.rs
 msgid "Node network route that doesn't end at a node"
@@ -6223,6 +6357,10 @@ msgstr ""
 #: crates/app/src/props.rs
 msgid "Nothing found"
 msgstr "Nichts gefunden"
+
+#: crates/app/src/plugin_lists.rs
+msgid "Nothing found in the area."
+msgstr ""
 
 #: crates/app/src/query_ui.rs crates/editor/src/download.rs
 msgid "Nothing matches the query in this area"
@@ -6531,6 +6669,14 @@ msgstr ""
 
 #: crates/app/src/analysis_ui.rs
 msgid "Only what lies inside this area (a boundary, a multipolygon, a closed way). Select one to choose it"
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Only when you run one of its actions. The site gets the area you are looking at, your language and your network address, and none of the data you have open."
+msgstr ""
+
+#: crates/editor/src/actions.rs
+msgid "Only you turn a plugin on or off, in Settings → Plugins"
 msgstr ""
 
 #: crates/mod-ontology/src/lib.rs
@@ -7285,6 +7431,22 @@ msgstr "Plastik"
 msgid "Please report the problem at github.com/oxcar/mapache/issues."
 msgstr ""
 
+#: crates/app/src/plugins_ui.rs crates/app/src/settings_ui.rs
+msgid "Plugins"
+msgstr ""
+
+#: crates/editor/src/check_jobs.rs
+msgid "Plugins are still checking the data. Try again in a moment"
+msgstr ""
+
+#: crates/app/src/outliner.rs
+msgid "Plugins are still checking…"
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Plugins made now may stop working in a later version of Mapache."
+msgstr ""
+
 #: crates/app/src/shapes_ui.rs
 msgid "Plumb"
 msgstr ""
@@ -7682,7 +7844,7 @@ msgstr "Relationen samt ihrer Mitglieder"
 msgid "Remote control"
 msgstr "Fernsteuerung"
 
-#: crates/app/src/brands_ui.rs crates/app/src/outliner.rs crates/app/src/props.rs
+#: crates/app/src/brands_ui.rs crates/app/src/outliner.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -7740,6 +7902,10 @@ msgstr "Aus dieser Relation entfernen"
 
 #: crates/mod-phone/src/checks.rs
 msgid "Remove it from {k}"
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Remove it? What it edited stays."
 msgstr ""
 
 #: crates/mod-sidewalks/src/checks.rs
@@ -7816,6 +7982,10 @@ msgstr[1] ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Remove this pack"
+msgstr ""
+
+#: crates/app/src/plugins_ui.rs
+msgid "Remove this plugin"
 msgstr ""
 
 #: crates/app/src/hours_ui.rs
@@ -10017,6 +10187,10 @@ msgstr ""
 msgid "Tag it as parking:*"
 msgstr ""
 
+#: crates/validator/src/lib.rs
+msgid "Tag longer than OSM takes"
+msgstr ""
+
 #: crates/app/src/palette.rs crates/app/src/query_help.rs crates/app/src/query_ui.rs
 msgid "Tag query reference"
 msgstr ""
@@ -10326,6 +10500,10 @@ msgstr ""
 msgid "The line goes in and out at the same point"
 msgstr ""
 
+#: crates/plugins/src/messages.rs
+msgid "The list of your plugins can't be read, so none is run. Add them again ({why})"
+msgstr ""
+
 #: crates/app/src/settings_ui.rs
 msgid "The logo's yellow"
 msgstr ""
@@ -10372,6 +10550,26 @@ msgstr ""
 
 #: crates/app/src/profile_ui.rs
 msgid "The packs expect nothing more of it"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "The plugin {plugin} failed ({why})"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "The plugin {plugin} failed several times in a row, so it is off. Turn it on again in Settings → Plugins"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "The plugin {plugin} proposed an edit that can't be made ({why})"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "The plugin {plugin} took longer than {seconds} s, so it was stopped"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "The plugin's folder"
 msgstr ""
 
 #: crates/app/src/outliner.rs
@@ -10873,6 +11071,10 @@ msgstr ""
 #: crates/app/src/menus.rs
 msgid "Tools"
 msgstr "Werkzeuge"
+
+#: crates/app/src/plugins_ui.rs
+msgid "Tools and checks made by other people, outside Mapache. A plugin works on the data you have open and proposes edits, which you can undo. It can't open your files or upload, and only connects to the sites it names when you add it."
+msgstr ""
 
 #: crates/tools/src/lib.rs
 msgid "Topology"
@@ -12064,6 +12266,10 @@ msgstr ""
 msgid "a layer can't be merged into itself"
 msgstr ""
 
+#: crates/tools/src/proposal.rs
+msgid "a line break or another character that isn't shown"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "a node can't connect to itself"
 msgstr ""
@@ -12142,6 +12348,10 @@ msgstr ""
 
 #: crates/app/src/props.rs
 msgid "already in it"
+msgstr ""
+
+#: crates/tools/src/proposal.rs
+msgid "an empty key or value on {id}"
 msgstr ""
 
 #: crates/validator/src/lib.rs
@@ -12645,6 +12855,10 @@ msgstr ""
 msgid "it has tags of its own"
 msgstr ""
 
+#: crates/core/src/query.rs
+msgid "it has {0} characters, over {FOREIGN_LENGTH}"
+msgstr ""
+
 #: crates/core/src/edit.rs
 msgid "it is in a relation"
 msgstr ""
@@ -12843,6 +13057,10 @@ msgstr ""
 msgid "more than one from or to road"
 msgstr ""
 
+#: crates/core/src/query.rs
+msgid "more than {DEEPEST} conditions inside another"
+msgstr ""
+
 #: crates/app/src/query_help.rs
 msgid "name, old_name, alt_name…"
 msgstr ""
@@ -12919,7 +13137,7 @@ msgstr "Kein Symbol"
 msgid "no lane {i}"
 msgstr ""
 
-#: crates/editor/src/actions.rs crates/editor/src/download.rs crates/editor/src/upload.rs
+#: crates/editor/src/actions.rs crates/editor/src/check_jobs.rs crates/editor/src/download.rs crates/editor/src/upload.rs
 msgid "no layer"
 msgstr "Keine Ebene"
 
@@ -13577,6 +13795,10 @@ msgstr ""
 msgid "there are no changes to upload"
 msgstr ""
 
+#: crates/tools/src/proposal.rs
+msgid "there is no object {id}"
+msgstr ""
+
 #: crates/io/src/upload.rs
 msgid "these edits cover a larger area than the server allows this account in one changeset, small for new accounts and growing in their first month; upload the edits of one place before moving to another"
 msgstr ""
@@ -13653,12 +13875,20 @@ msgstr ""
 msgid "turn:lanes on a two-way road"
 msgstr ""
 
+#: crates/tools/src/proposal.rs
+msgid "two new objects are {id}"
+msgstr ""
+
 #: crates/validator/src/lib.rs
 msgid "two nodes at the same position"
 msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
 msgid "two parts take the same space at the same heights. Where one stands on another, min_height says where it starts"
+msgstr ""
+
+#: crates/tools/src/proposal.rs
+msgid "two values for {key} on {id}"
 msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
@@ -14205,6 +14435,10 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "{key} was used by \"{other}\", which now has no shortcut"
+msgstr ""
+
+#: crates/validator/src/lib.rs
+msgid "{key}: {longest} characters, at most {LONGEST_TAG}"
 msgstr ""
 
 #: crates/packs/src/checks.rs
@@ -15160,7 +15394,7 @@ msgstr ""
 msgid "{one} or {two} ends in the middle of another of its ways"
 msgstr ""
 
-#: crates/app/src/settings_ui.rs
+#: crates/app/src/plugins_ui.rs crates/app/src/settings_ui.rs
 msgid "{on} of {n} on"
 msgid_plural "{on} of {n} on"
 msgstr[0] "{on} von {n} aktiviert"
@@ -15250,6 +15484,10 @@ msgstr ""
 msgid "{path} isn't there any more"
 msgstr ""
 
+#: crates/app/src/main.rs
+msgid "{plugin} loaded again"
+msgstr ""
+
 #: crates/mod-ontology/src/lib.rs
 msgid "{profile}: {level}"
 msgstr "{profile}: {level}"
@@ -15293,6 +15531,14 @@ msgstr ""
 #: crates/app/src/analysis_ui.rs
 msgid "{share} with problems"
 msgstr "{share} mit Problemen"
+
+#: crates/plugins/src/messages.rs
+msgid "{site} didn't answer ({why})"
+msgstr ""
+
+#: crates/plugins/src/messages.rs
+msgid "{site} refused the request (error {status})"
+msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "{source} needs a key (Settings → Services → {key})"
@@ -15479,6 +15725,12 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "⚠ The photo has no GPS position"
 msgid_plural "⚠ None of the {n} photos has a GPS position"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/editor/src/actions.rs
+msgid "⚠ The plugin also changed {n} object that wasn't selected"
+msgid_plural "⚠ The plugin also changed {n} objects that weren't selected"
 msgstr[0] ""
 msgstr[1] ""
 

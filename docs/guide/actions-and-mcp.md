@@ -113,6 +113,7 @@ enabled modules.
 | Preview a find and replace | `tag.replace_preview` | `find` `replace` |  |
 | Change each one's tags | `edit.set_tags_each` | `changes` [`name`] |  |
 | Rename a key | `edit.rename_key` | `from` `to` [`ids`] |  |
+| Apply edits | `edit.apply` | `edits` [`name`] [`select`] |  |
 | Change tags | `edit.set_tags` | `tags` [`ids`] |  |
 | Move nodes to coordinates | `edit.set_coords` | `coords` |  |
 | Revert | `edit.revert` | [`ids`] |  |
@@ -210,7 +211,7 @@ enabled modules.
 | Update selection | `osm.update` | [`ids`] | network |
 | Update data | `osm.update_areas` |  | network |
 | Download parent ways and relations | `osm.download_referrers` | [`ids`] | network |
-| Ignore an issue | `issue.ignore` | `index` [`all`] |  |
+| Ignore an issue | `issue.ignore` | [`id`] [`index`] [`all`] |  |
 | Show ignored issues again | `issue.unignore` | [`key`] |  |
 | Validator checks and rules | `validator.catalog` | [`pack`] |  |
 | Turn a check or rule on or off | `validator.set_enabled` | [`id`] [`pack`] [`rule`] `enabled` | files |
@@ -230,7 +231,7 @@ enabled modules.
 | Look a tag up in the OSM wiki | `tag.wiki` | `key` [`value`] [`lang`] | network |
 | Review changes | `data.review` |  |  |
 | Validate | `data.validate` | [`scope`] |  |
-| Fix issue | `issue.fix` | `index` |  |
+| Fix issue | `issue.fix` | [`id`] [`index`] |  |
 | Data summary | `data.info` |  |  |
 
 ### Presets

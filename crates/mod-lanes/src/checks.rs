@@ -10,6 +10,7 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("ln_access_count", "Access said for another number of lanes"),
     ("ln_values_count", "Values by lane for another number of lanes"),
     ("ln_lanes_differ", "Lane tags that disagree on how many lanes there are"),
+    ("ln_too_many", "More lanes than any road has"),
     ("ln_sum", "Lanes each way don't add up to lanes"),
     ("ln_turn_value", "Unknown turn arrow"),
     ("ln_oneway_directional", "Lanes said by direction on a one-way road"),
@@ -75,6 +76,12 @@ fn check_lanes(ds: &DataSet, w: WayIdx, out: &mut Vec<Issue>) {
     let id = ds.osm_id(p).to_string();
     let oneway = if tags::contraflow(ds, w) { 0 } else { tags::oneway(ds, w) };
 
+    for key in ["lanes", "lanes:forward", "lanes:backward", "lanes:both_ways"] {
+        if let Some(v) = ds.tag(p, key).map(str::trim).filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) && !v.parse().is_ok_and(|n: usize| n <= tags::MOST)) {
+            out.push(issue(Severity::Warning, "ln_too_many", "More lanes than any road has", format!("{key}={}", v.chars().take(30).collect::<String>()), p, None).on_key(key));
+        }
+    }
+
     let lanes = tags::read(ds, w);
     let dirs: &[(&str, &str, &str)] = if oneway != 0 { &[("", "lanes", if oneway > 0 { "forward" } else { "backward" })] } else { &[("forward", "lanes:forward", "forward"), ("backward", "lanes:backward", "backward")] };
     for (suffix, count_key, dir) in dirs {
@@ -129,6 +136,23 @@ fn check_lanes(ds: &DataSet, w: WayIdx, out: &mut Vec<Issue>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_count_no_road_has_isnt_read() {
+        for n in ["51", "10000000", "18446744073709551615", "99999999999999999999999"] {
+            for key in ["lanes", "lanes:forward", "lanes:backward", "lanes:both_ways"] {
+                assert_eq!(codes(&[("highway", "primary"), (key, n)]), ["ln_too_many"], "{key}={n}");
+                let (ds, w) = crate::test_road(&[("highway", "primary"), (key, n)]);
+                let l = tags::read(&ds, w);
+                assert!(l.forward.len() + l.backward.len() + l.both_ways as usize <= 4, "{key}={n}");
+            }
+        }
+        let many = "|".repeat(60_000);
+        let (ds, w) = crate::test_road(&[("highway", "primary"), ("oneway", "yes"), ("turn:lanes", &many)]);
+        assert!(tags::read(&ds, w).forward.len() <= 2);
+        let (ds, w) = crate::test_road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "50")]);
+        assert_eq!(tags::read(&ds, w).forward.len(), 50);
+    }
 
     fn codes(tags: &[(&str, &str)]) -> Vec<&'static str> {
         let (ds, w) = crate::test_road(tags);

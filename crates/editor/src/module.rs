@@ -556,8 +556,17 @@ pub trait Module: Send + Sync {
     fn run_action(&self, id: &str, _params: &Value, _cx: &ActionContext) -> Result<ActionOutput, String> {
         Err(format!("unknown action: {id}"))
     }
+    fn action_job(&self, _id: &str, _params: &Value) -> Option<crate::Detached> {
+        None
+    }
     fn checks(&self) -> Vec<mapache_validator::Check> {
         Vec::new()
+    }
+    fn check_job(&self, _validated: &crate::Validated) -> Option<crate::CheckJob> {
+        None
+    }
+    fn has_check_jobs(&self) -> bool {
+        false
     }
     fn check_catalog(&self) -> Vec<(&'static str, &'static str)> {
         Vec::new()
@@ -576,6 +585,10 @@ pub trait Module: Send + Sync {
     }
     fn apply_settings(&self, _settings: &crate::config::Settings) {}
     fn set_language(&self, _lang: &str) {}
+
+    fn only_by_user(&self) -> bool {
+        false
+    }
 
     fn set_on(&self, _on: bool) {}
 }

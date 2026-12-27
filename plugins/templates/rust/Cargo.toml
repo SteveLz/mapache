@@ -1,0 +1,22 @@
+[package]
+name = "{{id}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Of the Mapache that made this folder. For a newer one, take both folders
+# of `mapache/` from a plugin it makes.
+mapache-plugin = { path = "mapache/sdk" }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = "debuginfo"
