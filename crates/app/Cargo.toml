@@ -15,6 +15,7 @@ path = "src/main.rs"
 mapache-core.workspace = true
 mapache-editor.workspace = true
 mapache-modules.workspace = true
+mapache-plugins.workspace = true
 mapache-mcp.workspace = true
 getrandom = "0.3"
 # The system clipboard read for tags copied in other programs (egui
@@ -24,6 +25,7 @@ arboard = { version = "3.6", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 mapache-io.workspace = true
 mapache-render.workspace = true
+mapache-mapcss.workspace = true
 mapache-presets.workspace = true
 mapache-validator.workspace = true
 mapache-packs.workspace = true

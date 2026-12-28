@@ -45,6 +45,7 @@ shipped() {
     shipped "iD's address formats (how addresses are written in each country), ISC" crates/presets/data/id-editor/LICENSE.md
     shipped "tag2link (links for tags' values: the pack packs/tag2link/), ISC" crates/packs/data/tag2link/LICENSE
     shipped "OpenSidewalkMap's pathway ontology (pathways_oswm.owl), MIT" packs/oswm/LICENSE
+    shipped "QuickJS (runs plugins written in JavaScript) and what it is built with, MIT and Apache 2.0" crates/plugins/engine/LICENSES.txt
     printf '\n'
     cat "$crates"
 } > "$out"

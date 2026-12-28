@@ -1,0 +1,4 @@
+33c4b0a5dec142670c6e08b6a24fc238fab157e0764edb7534aa42a264ddf089  plugins/api/plugin.wit
+c508db5af3746548ecc5cfebd1af5fc8905fd7e19da101c32f444f11e71a5203  crates/plugins/engine/engine.wit
+fd8e452dc7bb04f33bd4f7e72f89f0df54074badb1966385016e69ae8a86b525  crates/plugins/engine/engine.js
+01ba30cf794058aaf9d4c02cf7ed23191e3681a90963cf3bb781478adb247ff3  crates/plugins/engine/engine.wasm

@@ -45,17 +45,18 @@ pub struct Look {
     pub filters: std::sync::Arc<mapache_core::filter::FilterSet>,
     pub zoom: Option<u8>,
     pub highlight_new: bool,
+    pub painted: Option<fn(&mapache_core::DataSet, mapache_core::WayIdx) -> bool>,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Look { style: std::sync::Arc::new(crate::mapcss::Style::dark()), filters: Default::default(), zoom: None, highlight_new: true }
+        Look { style: std::sync::Arc::new(crate::mapcss::Style::dark()), filters: Default::default(), zoom: None, highlight_new: true, painted: None }
     }
 }
 
 impl Look {
     pub fn same(&self, o: &Look) -> bool {
-        std::sync::Arc::ptr_eq(&self.style, &o.style) && std::sync::Arc::ptr_eq(&self.filters, &o.filters) && self.zoom == o.zoom && self.highlight_new == o.highlight_new
+        std::sync::Arc::ptr_eq(&self.style, &o.style) && std::sync::Arc::ptr_eq(&self.filters, &o.filters) && self.zoom == o.zoom && self.highlight_new == o.highlight_new && self.painted.is_some() == o.painted.is_some()
     }
 
     pub fn new_halo(&self, ds: &mapache_core::DataSet, w: mapache_core::WayIdx) -> Option<f32> {

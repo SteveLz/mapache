@@ -1,0 +1,22 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.1",
+  "id": "{{id}}",
+  "name": { "en": "{{name}}" },
+  "description": { "en": "What it does, in a sentence" },
+  "version": "0.1.0",
+  "author": "Your name",
+  "licence": "GPL-3.0-or-later",
+  "file": "{{file}}",
+  "tools": [
+    {
+      "id": "lamp",
+      "name": { "en": "Street lamp along a line" },
+      "description": { "en": "Adds a street lamp so many metres along the selected line" },
+      "icon": "lamp",
+      "applies": { "types": ["way"], "max": 1, "hint": { "en": "Select one line" } },
+      "params": [{ "name": "metres", "label": { "en": "Distance" }, "kind": "number", "default": 10, "min": 0, "max": 1000, "unit": "m" }]
+    }
+  ],
+  "checks": [{ "id": "spaces", "title": { "en": "Name with extra spaces" }, "objects": "name" }]
+}

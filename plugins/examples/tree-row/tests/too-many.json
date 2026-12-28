@@ -1,0 +1,13 @@
+{
+  "data": "row.osm",
+  "tool": "trees",
+  "select": [
+    "w1"
+  ],
+  "params": {
+    "count": 500
+  },
+  "expect": {
+    "error": "The line is too short for so many trees"
+  }
+}

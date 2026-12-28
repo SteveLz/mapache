@@ -88,6 +88,7 @@ fn severity_with(id: &str, settings: &BTreeMap<String, CheckSetting>) -> Option<
 
 pub const BUILTIN: &[(&str, &str)] = &[
     ("deprecated_tags", "Outdated tags"),
+    ("tag_too_long", "Tag longer than OSM takes"),
     ("fixme", "Marked fixme"),
     ("mismatched_geometry", "Tags that don't fit the geometry"),
     ("wiki_geometry", "Tags the OSM wiki documents for other geometries"),
@@ -114,6 +115,7 @@ pub const BUILTIN: &[(&str, &str)] = &[
     ("multipolygon_inner_outside", "Inner ring outside the area"),
     ("multipolygon_untagged", "Multipolygon without area tags"),
     ("route_broken", "Route broken by your edits"),
+    ("route_end_moved", "Route's end moved by your edits"),
     ("turn_broken", "Broken turn restriction"),
     ("roundtrip_open", "Round trip that doesn't close"),
     ("route_access_no", "Route along a way closed to it"),
@@ -141,7 +143,7 @@ pub fn set_wiki_geometry(f: Option<TagGeometry>) {
     }
 }
 
-use mapache_core::{plane, BBox, DataSet, LatLon, NodeIdx, Prim, WayIdx};
+use mapache_core::{plane, BBox, DataSet, LatLon, NodeIdx, Prim, WayIdx, LONGEST_TAG};
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -157,6 +159,8 @@ pub struct Issue {
     pub detail: String,
     #[serde(skip)]
     pub prims: Vec<Prim>,
+    #[serde(skip)]
+    pub context: usize,
     pub fix: Option<Fix>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
@@ -165,13 +169,28 @@ pub struct Issue {
 }
 
 pub fn issue(severity: Severity, code: &'static str, message: &str, detail: String, prims: Vec<Prim>, fix: Option<Fix>) -> Issue {
-    Issue { severity, code, message: message.into(), detail, prims, fix, source: None, key: None }
+    Issue { severity, code, message: message.into(), detail, prims, context: 0, fix, source: None, key: None }
 }
 
 impl Issue {
     pub fn from_rule(mut self, pack: &str, rule: &str) -> Issue {
         self.source = Some(Source { pack: pack.to_string(), rule: rule.to_string() });
         self
+    }
+
+    pub fn with_context(mut self, n: usize) -> Issue {
+        self.context = n;
+        self
+    }
+
+    pub fn at_fault(&self) -> &[Prim] {
+        &self.prims[..self.prims.len().saturating_sub(self.context)]
+    }
+
+    pub fn place(&self, ds: &DataSet) -> Vec<Prim> {
+        let live: Vec<Prim> = self.at_fault().iter().copied().filter(|&p| ds.is_live(p)).collect();
+        let parts: Vec<Prim> = live.iter().copied().filter(|p| !matches!(p, Prim::Relation(_))).collect();
+        if ds.bbox_of(&parts).is_empty() { live } else { parts }
     }
 
     pub fn on_key(mut self, key: &str) -> Issue {
@@ -230,7 +249,11 @@ pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
 
 pub fn validate_since(ds: &DataSet, scope: Scope, before: Option<&mapache_core::History>) -> Vec<Issue> {
     let originals = before.filter(|h| h.can_undo()).map(mapache_core::History::originals).filter(|o| !o.is_empty());
-    let objects: Vec<Prim> = match scope {
+    run(ds, objects_in(ds, scope), scope, false, originals.as_ref())
+}
+
+pub fn objects_in(ds: &DataSet, scope: Scope) -> Vec<Prim> {
+    match scope {
         Scope::Changes => {
             let c = ds.changes();
             let mut v: Vec<Prim> = c.created.into_iter().chain(c.modified).filter(|&p| ds.is_live(p)).collect();
@@ -263,8 +286,7 @@ pub fn validate_since(ds: &DataSet, scope: Scope, before: Option<&mapache_core::
             .chain(ds.relation_indices().map(Prim::Relation))
             .filter(|&p| ds.is_live(p))
             .collect(),
-    };
-    run(ds, objects, scope, false, originals.as_ref())
+    }
 }
 
 pub fn validate_objects(ds: &DataSet, objects: &[Prim]) -> Vec<Issue> {
@@ -464,6 +486,13 @@ fn tag_checks(ds: &DataSet, p: Prim, active: &Active, issues: &mut Vec<Issue>) {
         return;
     }
     let tags: BTreeMap<&str, &str> = ds.tag_pairs(p).collect();
+    for (k, v) in &tags {
+        let longest = [k, v].into_iter().filter(|s| s.len() > LONGEST_TAG).map(|s| s.chars().count()).max().unwrap_or(0);
+        if longest > LONGEST_TAG {
+            let key: String = k.chars().take(40).collect();
+            issues.push(issue(Severity::Error, "tag_too_long", "Tag longer than OSM takes", format!("{key}: {longest} characters, at most {LONGEST_TAG}"), vec![p], None).on_key(k));
+        }
+    }
     if let Some(Upgrade { removed, added, changes }) = upgrade_with(&active.deprecations, &tags) {
         let detail = match (removed.is_empty(), added.is_empty()) {
             (false, false) => format!("{} → {}", removed.join(", "), added.join(", ")),
@@ -768,6 +797,7 @@ fn connection_checks(ds: &DataSet, w: WayIdx, issues: &mut Vec<Issue>) {
                 message: "Road ends near another".into(),
                 detail: format!("{dist:.1} m from {} without joining it", ds.osm_id(Prim::Way(o))),
                 prims: vec![Prim::Node(end), Prim::Way(w)],
+                context: 0,
                 fix: Some(Fix::new("Connect", "tool.connect_ends", json!({ "max": (dist + 0.5).max(NEAR_M) }))),
                 source: None,
                 key: None,
@@ -844,7 +874,7 @@ fn route_access(ds: &DataSet, r: mapache_core::RelIdx, issues: &mut Vec<Issue>) 
             continue;
         }
         let way = ds.osm_id(m.prim);
-        issues.push(issue(Severity::Warning, "route_access_no", "Route along a way closed to it", format!("{key}=no on {way}"), vec![m.prim, p], None).on_key(key));
+        issues.push(issue(Severity::Warning, "route_access_no", "Route along a way closed to it", format!("{key}=no on {way}"), vec![m.prim, p], None).with_context(1).on_key(key));
     }
 }
 
@@ -951,6 +981,69 @@ fn route_broken(ds: &DataSet, r: mapache_core::RelIdx, before: &mapache_core::hi
             _ => issue(w, "route_broken", "Route broken by your edits", format!("the route goes along {two} against its role"), prims, None),
         });
     }
+    let live = mapache_core::continuity::Look::live(ds);
+    route_end_moved(ds, r, [(was_members, &was_links, &was), (members, &now, &live)], before.members.contains_key(&r), issues);
+}
+
+type Read<'a, 'd> = (&'a [mapache_core::Member], &'a [mapache_core::continuity::Link], &'a mapache_core::continuity::Look<'d>);
+
+fn free_end((members, links, look): Read, ds: &DataSet, last: bool) -> Option<(WayIdx, Vec<NodeIdx>)> {
+    use mapache_core::continuity::{Break, Lane};
+    let line: Vec<usize> = (0..members.len()).filter(|&i| !links[i].side && !matches!(members[i].prim, Prim::Node(_)) && !mapache_core::route_roles::place(ds.str(members[i].role))).collect();
+    let (at, joint) = if last { (*line.last()?, line.last()) } else { (*line.first()?, line.get(1)) };
+    let l = &links[at];
+    let Prim::Way(w) = members[at].prim else { return None };
+    if !l.way || l.closed || l.branch || l.lane != Lane::None {
+        return None;
+    }
+    let nodes = (look.way)(w).filter(|n| n.len() >= 2)?;
+    let (first, end) = (nodes[0], nodes[nodes.len() - 1]);
+    let joined = line.len() > 1 && joint.is_some_and(|&j| links[j].up && matches!(links[j].brk, Break::None | Break::UTurn { .. }));
+    Some((w, match l.dir {
+        d if joined && d != 0 => vec![if (d == 1) == last { end } else { first }],
+        _ => vec![first, end],
+    }))
+}
+
+const SAME_END_M: f64 = 1.0;
+
+fn route_end_moved(ds: &DataSet, r: mapache_core::RelIdx, [was, now]: [Read; 2], members_edited: bool, issues: &mut Vec<Issue>) {
+    let p = Prim::Relation(r);
+    if ds.tag(p, "type") != Some("route") || issues.iter().any(|i| i.code == "roundtrip_open") {
+        return;
+    }
+    let [before, after] = [was, now].map(|x| [false, true].map(|last| free_end(x, ds, last)));
+    let in_route = |w: WayIdx| now.0.iter().any(|m| m.prim == Prim::Way(w));
+    let ends_at = |w: WayIdx, n: NodeIdx| ds.way(w).nodes.first() == Some(&n) || ds.way(w).nodes.last() == Some(&n);
+    let has = |side: usize, n: NodeIdx| after[side].as_ref().is_some_and(|e| e.1.contains(&n));
+    for side in [0, 1] {
+        let (Some((was_way, at)), Some((now_way, now_at))) = (&before[side], &after[side]) else { continue };
+        for (k, &n) in at.iter().enumerate() {
+            if at.len() > 1 && (was.0.len() > 1 || k != side) {
+                continue;
+            }
+            let other = before[1 - side].as_ref().is_some_and(|e| e.1.iter().any(|&x| has(side, x)));
+            if has(side, n) || (has(1 - side, n) && other) {
+                continue;
+            }
+            let on_purpose = |w: WayIdx| (w == *was_way || ds.meta(Prim::Way(w)).is_new()) && ds.is_live(Prim::Way(w)) && if in_route(w) { ends_at(w, n) } else { members_edited };
+            if on_purpose(*was_way) || ds.parent_ways(n).into_iter().any(on_purpose) {
+                continue;
+            }
+            let from_there = |x: &NodeIdx| mapache_core::measure::distance(ds.coord(n), ds.coord(*x));
+            let Some(&to) = now_at.iter().min_by(|a, b| from_there(a).total_cmp(&from_there(b))) else { continue };
+            let meters = from_there(&to);
+            if meters <= SAME_END_M {
+                continue;
+            }
+            let (way, prims) = (ds.osm_id(Prim::Way(*now_way)), vec![p, Prim::Way(*now_way), Prim::Node(to)]);
+            issues.push(if side == 0 {
+                issue(Severity::Warning, "route_end_moved", "Route's end moved by your edits", format!("it starts {meters:.0} m from where it did, on {way}"), prims, None)
+            } else {
+                issue(Severity::Warning, "route_end_moved", "Route's end moved by your edits", format!("it ends {meters:.0} m from where it did, on {way}"), prims, None)
+            });
+        }
+    }
 }
 
 fn deleted_references(ds: &DataSet, p: Prim, issues: &mut Vec<Issue>) {
@@ -969,9 +1062,24 @@ fn deleted_references(ds: &DataSet, p: Prim, issues: &mut Vec<Issue>) {
         return;
     }
     let list = ds.id_strings(gone.iter().copied()).join(", ");
+    let what = match ds.title(p) {
+        Some(t) => format!("{} ({t})", ds.osm_id(p)),
+        None => ds.osm_id(p).to_string(),
+    };
+    let one = gone.len() == 1;
+    let (detail, fix) = match p {
+        Prim::Relation(_) if one => (format!("{what} still lists {list}, which is deleted"), Fix::new("Remove from the relation", "tool.drop_deleted", Value::Null)),
+        Prim::Relation(_) => (format!("{what} still lists {list}, which are deleted"), Fix::new("Remove from the relation", "tool.drop_deleted", Value::Null)),
+        _ if one => (format!("{what} still uses {list}, which is deleted"), Fix::new("Remove from the way", "tool.drop_deleted", Value::Null)),
+        _ => (format!("{what} still uses {list}, which are deleted"), Fix::new("Remove from the way", "tool.drop_deleted", Value::Null)),
+    };
+    let fixable = match p {
+        Prim::Way(w) => mapache_core::edit::remove_nodes_from_way(&ds.way(w).nodes, &|n| ds.meta(Prim::Node(n)).is_deleted()).is_some(),
+        _ => true,
+    };
     let mut prims = vec![p];
     prims.extend(gone);
-    issues.push(issue(Severity::Error, "deleted_reference", "Refers to deleted objects", format!("objects deleted but still listed: {list}"), prims, None));
+    issues.push(issue(Severity::Error, "deleted_reference", "Refers to deleted objects", detail, prims, fixable.then_some(fix)));
 }
 
 fn node_checks(ds: &DataSet, n: NodeIdx, issues: &mut Vec<Issue>) {
@@ -1243,6 +1351,19 @@ fn crossings_grid(ds: &DataSet, list: &[WayIdx], issues: &mut Vec<Issue>) {
     issues.extend(pairs.into_iter().filter_map(|(a, b)| crossing_issue(a, info[&a].0, b, info[&b].0)));
 }
 
+pub fn issue_id(ds: &DataSet, i: &Issue) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::hash::DefaultHasher::new();
+    (i.code, &i.message, &i.detail, &i.key, ds.id_strings(i.prims.iter().copied())).hash(&mut h);
+    i.source.as_ref().map(|s| (&s.pack, &s.rule)).hash(&mut h);
+    i.fix.as_ref().map(|f| (&f.action, f.params.to_string())).hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+pub fn plugin_of(code: &str) -> Option<&str> {
+    code.split_once('/').map(|(plugin, _)| plugin)
+}
+
 pub fn to_json(ds: &DataSet, issues: &[Issue]) -> Value {
     Value::Array(
         issues
@@ -1250,6 +1371,10 @@ pub fn to_json(ds: &DataSet, issues: &[Issue]) -> Value {
             .map(|i| {
                 let mut v = serde_json::to_value(i).unwrap_or(Value::Null);
                 v["ids"] = ids(ds, &i.prims);
+                v["id"] = json!(issue_id(ds, i));
+                if let Some(p) = plugin_of(i.code) {
+                    v["plugin"] = json!(p);
+                }
                 v
             })
             .collect(),
@@ -1300,8 +1425,11 @@ mod tests {
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found.iter().all(|i| i.severity == Severity::Error));
         assert_eq!(found[0].prims, [Prim::Way(w), Prim::Node(ns[1])]);
-        assert_eq!(found[0].detail, "objects deleted but still listed: n2");
+        assert_eq!(found[0].detail, format!("{} still uses n2, which is deleted", ds.osm_id(Prim::Way(w))));
+        assert_eq!(found[0].fix.as_ref().map(|f| f.action.as_str()), Some("tool.drop_deleted"), "the way keeps 2 nodes");
         assert_eq!(found[1].prims, [Prim::Relation(r), Prim::Node(bench)]);
+        assert_eq!(found[1].detail, format!("r100 still lists {}, which is deleted", ds.osm_id(Prim::Node(bench))));
+        assert_eq!(found[1].fix.as_ref().map(|f| f.label.as_str()), Some("Remove from the relation"));
         assert_eq!(codes(&ds).iter().filter(|&&c| c == "deleted_reference").count(), 2);
     }
 
@@ -1342,6 +1470,76 @@ mod tests {
         cmd.push(ds.delete_edit(Prim::Way(w3)));
         h.commit(&mut ds, cmd);
         assert!(broken(&ds, &h).is_empty());
+    }
+
+    #[test]
+    fn a_routes_end_moved_by_the_edits() {
+        use mapache_core::{Command, Edit, History, Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..9).map(|i| b.node(0.0, i as f64 * 0.001, &[])).collect();
+        let [first, middle, last, beyond] = [(1, 3), (3, 5), (5, 7), (7, 8)].map(|(i, j)| b.way(&ns[i..=j], &[("highway", "path")]));
+        let mut ds = b.ds;
+        let away = ds.load_way(Meta { id: 900, flags: mapache_core::flags::INCOMPLETE, ..Default::default() }, Default::default(), Vec::new());
+        let member = |w: WayIdx| Member { prim: Prim::Way(w), role: Sym::EMPTY };
+        let list = |of: &[WayIdx]| of.iter().map(|&w| member(w)).collect::<Vec<_>>();
+        let t = ds.make_tags([("type", "route"), ("route", "hiking")]);
+        let r = ds.load_relation(Meta { id: 100, version: 1, ..Default::default() }, t, list(&[first, middle, last]));
+        ds.finish_load();
+        let nodes = |way: WayIdx, at: &[usize]| Edit::WayNodes { way, nodes: at.iter().map(|&i| ns[i]).collect() };
+        let members = |of: &[WayIdx]| Edit::Members { rel: r, members: list(of) };
+        let check = |ds: &mut DataSet, what: &str, steps: Vec<Vec<Edit>>, want: &[(&str, WayIdx)]| {
+            let found = |ds: &DataSet, h: &History| validate_since(ds, Scope::Changes, Some(h)).into_iter().filter(|i| i.code.starts_with("route_")).map(|i| (i.code, i.detail, i.prims[1])).collect::<Vec<_>>();
+            let mut h = History::default();
+            let n = steps.len();
+            for edits in steps {
+                let mut cmd = Command::new(what);
+                for e in edits {
+                    cmd.push(e);
+                }
+                h.commit(ds, cmd);
+            }
+            let want: Vec<_> = want.iter().map(|&(d, w)| ("route_end_moved", format!("{d}, on {}", ds.osm_id(Prim::Way(w))), Prim::Way(w))).collect();
+            assert_eq!(found(ds, &h), want, "{what}");
+            for _ in 0..n {
+                h.undo(ds);
+            }
+            assert!(found(ds, &h).is_empty(), "{what}, undone");
+        };
+        let (starts, ends) = ("it starts 111 m from where it did", "it ends 111 m from where it did");
+        check(&mut ds, "the last way shorter", vec![vec![nodes(last, &[5, 6])]], &[(ends, last)]);
+        check(&mut ds, "the last way longer", vec![vec![nodes(last, &[5, 6, 7, 8])]], &[(ends, last)]);
+        check(&mut ds, "the first way shorter", vec![vec![nodes(first, &[2, 3])]], &[(starts, first)]);
+        check(&mut ds, "the first way longer", vec![vec![nodes(first, &[0, 1, 2, 3])]], &[(starts, first)]);
+        check(&mut ds, "both", vec![vec![nodes(first, &[2, 3])], vec![nodes(last, &[5, 6])]], &[(starts, first), (ends, last)]);
+        let gone = ds.delete_edit(Prim::Way(last));
+        check(&mut ds, "the last way deleted", vec![vec![members(&[first, middle]), gone.clone()]], &[("it ends 223 m from where it did", middle)]);
+        check(&mut ds, "the last way reversed", vec![vec![nodes(last, &[7, 6, 5])]], &[]);
+        check(&mut ds, "the members the other way round", vec![vec![members(&[last, middle, first])]], &[]);
+        check(&mut ds, "a node out of the last way", vec![vec![nodes(last, &[5, 7])]], &[]);
+        check(&mut ds, "the last two joined", vec![vec![nodes(middle, &[3, 4, 5, 6, 7]), members(&[first, middle]), gone]], &[]);
+        check(&mut ds, "a way added at the end", vec![vec![members(&[first, middle, last, beyond])]], &[]);
+        check(&mut ds, "the last way taken out", vec![vec![members(&[first, middle])]], &[]);
+        ds.apply_all(vec![members(&[first, middle, last, away])]);
+        check(&mut ds, "one end not downloaded", vec![vec![nodes(last, &[5, 6])]], &[]);
+        check(&mut ds, "the other end", vec![vec![nodes(first, &[2, 3])]], &[(starts, first)]);
+        ds.apply_all(vec![members(&[first, middle, last])]);
+        let piece = ds.load_way(Meta { id: -1, ..Default::default() }, Default::default(), vec![ns[6], ns[7]]);
+        let split = || vec![nodes(last, &[5, 6]), members(&[first, middle, last, piece])];
+        check(&mut ds, "split", vec![split()], &[]);
+        check(&mut ds, "split, then longer", vec![split(), vec![nodes(piece, &[6, 7, 8])]], &[(ends, piece)]);
+        check(&mut ds, "split, its end taken out", vec![split(), vec![members(&[first, middle, last])]], &[]);
+        check(&mut ds, "shorter, with a new way on from it", vec![vec![nodes(last, &[5, 6])]], &[(ends, last)]);
+    }
+
+    #[test]
+    fn a_tag_longer_than_osm_takes() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let (fits, long) = ("ñ".repeat(LONGEST_TAG), "ñ".repeat(LONGEST_TAG + 1));
+        b.node(0.0, 0.0, &[("amenity", "bench"), ("note", &fits)]);
+        b.node(0.0, 1.0, &[("amenity", "bench"), ("note", &long)]);
+        let ds = b.done();
+        let found: Vec<Issue> = validate(&ds, Scope::All).into_iter().filter(|i| i.code == "tag_too_long").collect();
+        assert!(matches!(&found[..], [i] if i.severity == Severity::Error && i.key.as_deref() == Some("note") && i.detail == "note: 256 characters, at most 255"), "{found:?}");
     }
 
     #[test]
@@ -1389,6 +1587,21 @@ mod tests {
         let found: Vec<(Prim, Prim, String)> = validate(&ds, Scope::All).into_iter().filter(|i| i.code == "route_access_no").map(|i| (i.prims[0], i.prims[1], i.key.unwrap_or_default())).collect();
         let w = |w: WayIdx| Prim::Way(w);
         assert_eq!(found, [(w(foot_no), hiking, "foot".to_string()), (w(access_no), hiking, "access".into()), (w(vehicle_no), bicycle, "vehicle".into())]);
+        let i = validate(&ds, Scope::All).into_iter().find(|i| i.code == "route_access_no").unwrap();
+        assert_eq!((i.at_fault(), i.place(&ds)), (&[w(foot_no)][..], vec![w(foot_no)]));
+    }
+
+    #[test]
+    fn where_an_issue_is() {
+        let mut b = B::new();
+        let (x, y) = (b.point(0.0, 0.0), b.point(0.0, 0.001));
+        let w = Prim::Way(b.way(&[x, y], &[("highway", "path")]));
+        let r = Prim::Relation(b.rel(&[(w, "")], &[("type", "route")]));
+        let ds = b.done();
+        let place = |prims: Vec<Prim>| issue(Severity::Warning, "x", "X", String::new(), prims, None).place(&ds);
+        assert_eq!(place(vec![r, w, Prim::Node(y)]), [w, Prim::Node(y)]);
+        assert_eq!(place(vec![r]), [r], "the relation when it is all there is");
+        assert_eq!(place(vec![w, Prim::Way(WayIdx(0))]).len(), 2, "two roads that cross: both");
     }
 
     #[test]

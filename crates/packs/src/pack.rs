@@ -33,13 +33,19 @@ impl<'de> Deserialize<'de> for Text {
     }
 }
 
+pub(crate) fn more_general(lang: &str) -> Option<&str> {
+    lang.rsplit_once('-').map(|(l, _)| l)
+}
+
 impl Text {
     pub fn is_empty(&self) -> bool {
         self.0.values().all(|s| s.trim().is_empty())
     }
 
     pub fn get(&self, lang: &str) -> Option<&str> {
-        self.0.get(lang).or_else(|| self.0.get("en")).or_else(|| self.0.values().next()).map(String::as_str)
+        let text = |l: &str| self.0.get(l).filter(|s| !s.trim().is_empty());
+        let own = std::iter::successors(Some(lang), |l| more_general(l)).find_map(text);
+        own.or_else(|| text("en")).or_else(|| self.0.values().find(|s| !s.trim().is_empty())).map(String::as_str)
     }
 }
 
@@ -795,6 +801,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub use crate::testkit::EXAMPLE;
+
+    #[test]
+    fn a_blank_text_isnt_one() {
+        let text = |v: serde_json::Value| serde_json::from_value::<Text>(v).unwrap();
+        let t = text(serde_json::json!({ "en": "Bench", "es": " ", "pt": "Banco" }));
+        assert_eq!((t.get("es"), t.get("pt-BR")), (Some("Bench"), Some("Banco")));
+        assert_eq!(text(serde_json::json!({ "es": "" })).get("es"), None);
+    }
 
     #[test]
     fn reads_the_example() {

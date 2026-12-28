@@ -1,4 +1,5 @@
 /target
+/plugins/examples/*/target
 .DS_Store
 *~lock~
 __pycache__/

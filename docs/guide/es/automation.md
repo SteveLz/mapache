@@ -176,6 +176,7 @@ acceso con `--allow files,network` o `--allow none`.
 | `mapache-cli serve [--allow …]` | Interfaz JSON línea a línea persistente para scripts y programas |
 | `mapache-cli mcp [--allow …]` | Inicia el servidor MCP para agentes de IA |
 | `mapache-cli login [--notes]`, `logout [<usuario>]`, `whoami` | Gestiona tus cuentas de OSM compartidas con la app (`--notes` solicita permiso para editar notas de OSM) |
+| `mapache-cli plugin …` | Prueba un complemento que estés escribiendo: [Writing a Mapache plugin](../../../plugins/README.md) (en inglés) |
 | `mapache-cli stats <archivo>…` | Mide cuánto tardan en cargarse los archivos |
 
 Ejecutar `mapache-cli` sin argumentos imprime esta lista de comandos.

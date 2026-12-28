@@ -50,6 +50,10 @@ Form fields make common tagging patterns quick and consistent:
 - **Wikidata fields** search Wikidata live and display items by their
   human-readable label.
 - **Date fields** include a **Today** button.
+- **Sidewalks, bike lanes and parking** have a list for each side of the
+  road, left and right as the way is drawn. They understand the different
+  ways of tagging it (`sidewalk:left`, `sidewalk:both`, `sidewalk=left`)
+  and write `:both` when the two sides are the same.
 - **Addresses** have the parts, in the order, used in the object's
   country: prefecture, ward and block in Japan, street, number and unit in
   Spain, both house numbers in Czechia and Slovakia. A part the object
@@ -85,10 +89,23 @@ Form fields make common tagging patterns quick and consistent:
   any time. Only web URLs, email addresses, and phone numbers are ever
   opened.
 
+While typing in a field, `Tab` saves it and goes on to the next text box
+and `⇧Tab` to the one before, skipping buttons and lists. If you have
+picked a suggestion with the arrow keys, `Tab` takes it.
+
+**Show … more fields** opens the less common ones. A field you fill in
+there stays in its place while you work on the object; when you hide the
+list, or select the object again, it is shown with the main fields.
+
 Click any section header in the right panel (**Fields**, **Tags**,
 **Member of**, **Members**, and module panels) to collapse or expand it.
 Drag the grip handle on the right side of a header to reorder sections;
 your layout is saved automatically.
+
+**Languages**: iD's presets, their fields and their search words come in
+every language of the interface (**Settings → General → Language**).
+What iD's translators haven't done yet shows in English, and English
+words find a preset in any language.
 
 **JOSM presets**: active presets come from the packs enabled in
 **Settings → Packs** (iD's by default) and are listed under **Settings →

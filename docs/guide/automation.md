@@ -167,6 +167,7 @@ When driving `serve` from an untrusted program, restrict its access with
 | `mapache-cli serve [--allow …]` | Persistent line-by-line JSON interface for scripts and programs |
 | `mapache-cli mcp [--allow …]` | Starts the MCP server for AI agents |
 | `mapache-cli login [--notes]`, `logout [<user>]`, `whoami` | Manages OSM accounts shared with the app (`--notes` requests permission to edit OSM notes) |
+| `mapache-cli plugin …` | Tries a plugin you are writing: [Writing a Mapache plugin](../../plugins/README.md) |
 | `mapache-cli stats <file>…` | Benchmarks how long files take to load |
 
 Running `mapache-cli` with no arguments prints this command list.

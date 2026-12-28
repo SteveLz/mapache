@@ -59,13 +59,14 @@ impl Module for Lanes {
     }
 }
 
-fn panel(lanes: &[tags::Lane]) -> Vec<PanelLane> {
-    lanes
+fn panel(road: &tags::Lanes, dir: &str) -> Vec<PanelLane> {
+    road.dir(dir)
         .iter()
         .map(|l| PanelLane {
             turns: l.turns.clone(),
-            bus: l.is_bus(),
+            bus: road.is_bus_lane(l),
             bus_conditional: l.bus_conditional,
+            bus_taxi: road.is_bus_taxi_lane(l),
             conditional: l.conditional,
             hov: l.hov,
             taxi: l.taxi,
@@ -162,7 +163,7 @@ pub fn inspect_junction(ds: &DataSet, n: NodeIdx) -> Option<Inspector> {
         node: ds.osm_id(Prim::Node(n)).to_string(),
         arms: arms
             .iter()
-            .map(|a| ConnArm { way: id(a.way), label: label(a.way), lanes_in: a.lanes_in, lanes_out: a.lanes_out, bw: a.bw, turns_in: a.turns_in.clone(), dir: [a.dir.0 as f32, a.dir.1 as f32], width: a.width, x_in: a.x_in.clone(), x_out: a.x_out.clone(), x_bw: a.x_bw })
+            .map(|a| ConnArm { way: id(a.way), label: label(a.way), road_ref: ds.tag(Prim::Way(a.way), "name").and(ds.tag(Prim::Way(a.way), "ref")).map(str::to_string), prims: vec![Prim::Way(a.way)], lanes_in: a.lanes_in, lanes_out: a.lanes_out, bw: a.bw, turns_in: a.turns_in.clone(), dir: a.dir.map(|x| x as f32), away: a.away.map(|x| x as f32), width: a.width, x_in: a.x_in.clone(), x_out: a.x_out.clone(), x_bw: a.x_bw })
             .collect(),
         through,
         links: links.iter().map(|(f, t, v)| (id(*f), id(*t), v.clone())).collect(),
@@ -172,7 +173,7 @@ pub fn inspect_junction(ds: &DataSet, n: NodeIdx) -> Option<Inspector> {
     Some(Inspector {
         title: "Lane connections".into(),
         summary,
-        marks: connectivity::paths(ds, n).into_iter().map(|points| mapache_editor::module::Mark::Path { points }).collect(),
+        marks: if links.is_empty() { vec![] } else { vec![mapache_editor::module::Mark::LaneConnections { node: n }] },
         connectivity: Some(panel),
         ..Default::default()
     })
@@ -188,7 +189,7 @@ pub fn inspect(ds: &DataSet, w: WayIdx) -> Inspector {
         "One lane, shared by both ways".to_string()
     } else if l.oneway != 0 && l.counted() == 1 {
         "One lane, one way".to_string()
-    } else if l.oneway != 0 {
+    } else if l.oneway != 0 && !l.has_contraflow() {
         format!("{} lanes, one way", l.counted())
     } else if l.both_ways > 0 {
         format!("{} lanes: {} + {} and a center lane", l.counted(), tags::counted(&l.forward), tags::counted(&l.backward))
@@ -225,9 +226,11 @@ pub fn inspect(ds: &DataSet, w: WayIdx) -> Inspector {
             label,
             cycle_path: l.cycle_path,
             oneway: l.oneway,
-            forward: panel(&l.forward),
-            backward: panel(&l.backward),
+            forward: panel(&l, "forward"),
+            backward: panel(&l, "backward"),
             both_ways: l.both_ways,
+            bus_road: l.bus_road,
+            bus_road_taxis: l.bus_road_taxis,
             tagged: l.tagged,
             split_guessed: l.split_guessed,
             cycle_beside: l.cycle_beside(),

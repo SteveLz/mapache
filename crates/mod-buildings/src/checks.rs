@@ -97,7 +97,7 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
         let start_l = lvl("building:min_level").or_else(|| start_m.map(|m| (m / LEVEL_HEIGHT).round() as u32));
         let start = start_m.or_else(|| start_l.map(|x| x as f64 * LEVEL_HEIGHT)).unwrap_or(0.0);
         let roof_h = num("roof:height");
-        let count = l.saturating_sub(start_l.unwrap_or(0)) + if roof_h.is_some() { 0 } else { lvl("roof:levels").unwrap_or(0) };
+        let count = l.saturating_sub(start_l.unwrap_or(0)).saturating_add(if roof_h.is_some() { 0 } else { lvl("roof:levels").unwrap_or(0) });
         let walls = h - start - roof_h.unwrap_or(0.0);
         if count >= 2 && walls > 0.0 {
             let per = walls / count as f64;

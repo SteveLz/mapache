@@ -37,10 +37,11 @@ fn tags(v: &Value) -> BTreeMap<String, String> {
 
 fn kind(t: &str) -> FieldKind {
     match t {
-        "combo" | "typeCombo" | "directionalCombo" | "networkCombo" => FieldKind::Combo,
+        "combo" | "typeCombo" | "networkCombo" => FieldKind::Combo,
         "radio" => FieldKind::Radio,
         "structureRadio" => FieldKind::Structure,
         "access" => FieldKind::Access,
+        "directionalCombo" => FieldKind::Sides,
         "check" | "defaultCheck" | "onewayCheck" => FieldKind::Check,
         "semiCombo" => FieldKind::MultiCombo,
         "number" | "integer" | "roadspeed" | "roadheight" => FieldKind::Number,
@@ -90,8 +91,16 @@ pub fn import_localized(presets_json: &str, fields_json: &str, en_json: &str, lo
                     }
                     ("options", Some(old)) => {
                         let mut opts = old.as_object().cloned().unwrap_or_default();
-                        if let Some(lo) = v.as_object() {
-                            opts.extend(lo.clone());
+                        for (value, own) in v.as_object().into_iter().flatten() {
+                            match (opts.get_mut(value).and_then(Value::as_object_mut), own) {
+                                (Some(old), Value::Object(own)) => old.extend(own.clone()),
+                                (Some(old), Value::String(title)) => {
+                                    old.insert("title".to_string(), Value::from(title.as_str()));
+                                }
+                                _ => {
+                                    opts.insert(value.clone(), own.clone());
+                                }
+                            }
                         }
                         m.insert(k.clone(), Value::Object(opts));
                     }
@@ -134,7 +143,7 @@ pub fn import_localized(presets_json: &str, fields_json: &str, en_json: &str, lo
             options = option_labels.keys().cloned().collect();
         }
         let keys = match k {
-            FieldKind::Address | FieldKind::Structure | FieldKind::Checks | FieldKind::Wikidata | FieldKind::Access => strs(&f["keys"]),
+            FieldKind::Address | FieldKind::Structure | FieldKind::Checks | FieldKind::Wikidata | FieldKind::Access | FieldKind::Sides => strs(&f["keys"]),
             _ => Vec::new(),
         };
         let requires = f["prerequisiteTag"].as_object().map(|r| crate::Requires {

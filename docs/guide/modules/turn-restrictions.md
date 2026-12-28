@@ -44,7 +44,8 @@ disallowed turns into individual `no_*` restrictions.
   preserved untouched.
 - **Map signs**: restrictions appear as small icons at the junction —
   red ring for forbidden (`no_*`), blue for mandatory (`only_*`), and
-  orange for vehicle- or time-specific restrictions.
+  orange for vehicle- or time-specific restrictions. Each is turned the
+  way its traffic comes in, so its arrow points to the turn on the map.
 - **Validator checks**: flags unknown restriction values, contradictory
   restrictions, and pointless restrictions (forbidding a turn that
   one-way tags already disallow). Broken restrictions (missing or

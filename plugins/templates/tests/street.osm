@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6">
+  <bounds minlat="39.999" minlon="-0.001" maxlat="40.001" maxlon="0.002"/>
+  <node id="1" version="1" lat="40" lon="0"/>
+  <node id="2" version="1" lat="40" lon="0.001"/>
+  <way id="1" version="1">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Calle  Mayor"/>
+  </way>
+</osm>

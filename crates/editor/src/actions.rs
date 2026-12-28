@@ -65,6 +65,13 @@ pub fn param_schema(action: &str, name: &str) -> Option<Value> {
         (_, "line" | "polygon") => points(),
         (_, "bbox") => json!({ "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "min_lat, min_lon, max_lat, max_lon" }),
         (_, "a_on" | "b_on") => json!({ "type": "object", "properties": { "way": id(), "index": t("integer") } }),
+        ("edit.apply", "edits") => json!({ "type": "array", "items": { "type": "object", "properties": {
+            "id": { "type": "string", "pattern": "^([nwr]-?[0-9]+|new:.+)$" },
+            "tags": tags(),
+            "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+            "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        }, "required": ["id"], "additionalProperties": false } }),
+        ("edit.apply", "select") => json!({ "type": "array", "items": t("string") }),
         (_, "tags") => tags(),
         (_, "changes") => json!({ "type": "object", "additionalProperties": tags() }),
         (_, "coords") => json!({ "type": "object", "additionalProperties": lat_lon() }),
@@ -128,7 +135,7 @@ impl ActionSpec {
             mutates: false,
             access: Vec::new(),
             access_if: Vec::new(),
-            scripts_only: false,
+            scripts_only: false, plugin: None,
         }
     }
 
@@ -166,6 +173,13 @@ pub struct ActionSpec {
     pub access_if: Vec<(String, String)>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub scripts_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
+}
+
+pub fn plugin_of(action: &str) -> Option<&str> {
+    let id = action.strip_prefix("tool.").or_else(|| action.strip_prefix("plugin."))?;
+    id.split_once('.').map(|(plugin, _)| plugin)
 }
 
 pub fn access_for(id: &str) -> &'static [&'static str] {
@@ -198,6 +212,7 @@ fn spec(id: &str, name: &str, cat: &str, desc: &str, shortcut: Option<&str>, par
             .collect(),
         mutates,
         scripts_only: SCRIPTS_ONLY.contains(&id),
+        plugin: None,
     }
 }
 
@@ -228,7 +243,7 @@ fn icon_for(id: &str) -> Option<&'static str> {
         "edit.undo" => "undo-2",
         "edit.redo" => "redo-2",
         "edit.history_go" => "history",
-        "edit.set_tags" | "edit.rename_key" => "tag",
+        "edit.apply" | "edit.set_tags" | "edit.rename_key" => "tag",
         "edit.set_coords" => "move",
         "edit.revert" => "rotate-ccw",
         "edit.connect_node" => "plug",
@@ -278,10 +293,11 @@ fn icon_for(id: &str) -> Option<&'static str> {
 
 fn tool_spec(t: &dyn mapache_tools::Tool) -> ActionSpec {
     let i = t.info();
+    let id = format!("tool.{}", i.id);
+    let plugin = plugin_of(&id);
     ActionSpec {
-        id: format!("tool.{}", i.id),
         name: i.name.into(),
-        category: i.category.label().into(),
+        category: if plugin.is_some() { "Plugins" } else { i.category.label() }.into(),
         description: i.description.into(),
         shortcut: i.shortcut.map(Into::into),
         icon: Some(i.icon.into()),
@@ -295,6 +311,8 @@ fn tool_spec(t: &dyn mapache_tools::Tool) -> ActionSpec {
         access: Vec::new(),
         access_if: Vec::new(),
         scripts_only: false,
+        plugin: plugin.map(str::to_string),
+        id,
     }
 }
 
@@ -307,7 +325,7 @@ fn core_specs() -> &'static [ActionSpec] {
 
 fn make_core_specs() -> Vec<ActionSpec> {
     vec![
-        spec("file.open", "Open file", "File", "Open an .osm or .osm.bz2 file as a new layer", Some("Cmd+O"), &[("path", "file path", true)], true),
+        spec("file.open", "Open file", "File", "Open an .osm or .osm.bz2 file as a new layer; new objects with ids too low to load are renumbered (answers how many in `renumbered`)", Some("Cmd+O"), &[("path", "file path", true)], true),
         spec("session.reset", "New session", "File", "Start again from nothing: closes every data and reference layer and clears filters, issues and the clipboard. Refuses while a layer has unsaved edits unless \"force\" is true", None, &[("force", "true: discard unsaved edits", false)], true),
         spec("file.new", "New layer", "File", "Create an empty layer to draw on", Some("Cmd+N"), &[("name", "layer name", false)], true),
         spec("file.save", "Save", "File", "Save the active layer as .osm (JOSM compatible)", Some("Cmd+S"), &[("path", "path; defaults to the layer's own", false)], true),
@@ -334,6 +352,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("tag.replace_preview", "Preview a find and replace", "Edit", "What tag.replace would change (same params), without changing anything", None, &[("find", "regular expression", true), ("replace", "replacement", true)], false),
         spec("edit.set_tags_each", "Change each one's tags", "Edit", "Change tags object by object, as one undo step: {changes: {\"n1\": {key: value|null}, \"w2\": {...}}}", None, &[("changes", "object {id: {key: value|null}}", true), ("name", "the undo step's name", false)], true),
         spec("edit.rename_key", "Rename a key", "Edit", "Rename one key (as written, not a pattern) on each object that has it, its own value moving with it; an object that already has the new key with another value keeps both as they are (listed in conflicts). One undo step", None, &[("from", "the key now", true), ("to", "its new name", true), ("ids", IDS, false)], true),
+        spec("edit.apply", "Apply edits", "Edit", "Makes several edits given as data, all or none, in one undo step: tags changed (a null value deletes the key) and new points, which the other edits and the selection can name", None, &[("edits", "list of {id, tags: {key: value|null}}; for a new point {id: \"new:1\", lat, lon, tags}", true), ("name", "the undo step's name", false), ("select", "ids to select afterwards, \"new:1\" too", false)], true),
         spec("edit.set_tags", "Change tags", "Edit", "Change tags; a null value deletes the key", None, &[("tags", "object {key: value|null}", true), ("ids", IDS, false)], true),
         spec("edit.set_coords", "Move nodes to coordinates", "Edit", "Place nodes at exact coordinates", None, &[("coords", "object {\"n1\": [lat, lon]}", true)], true),
         spec("edit.revert", "Revert", "Edit", "Put changed objects back as they were loaded (a way with its untagged nodes that moved), in one undo step, so they have nothing left to upload. Only objects whose every change this session's history saw, and only changes of tags or a node's place: refused (saying which) for a way whose nodes or a relation whose members changed, a new or deleted object, or one changed before the history began (a recovered session)", None, &[("ids", IDS, false)], true),
@@ -414,7 +433,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("osm.update", "Update selection", "Data", "Downloads the server's current version of the selected objects (ways with their nodes): newer versions replace untouched objects, edited ones are kept (the upload checks them), and objects deleted on the server since are dropped when untouched and unused", None, &[("ids", "objects; default: the selection", false)], true),
         spec("osm.update_areas", "Update data", "Data", "Downloads the active layer's downloaded areas again, and runs again the queries that brought data into it, and merges them; untouched objects the new download of an area lacks are asked for by id and dropped if the server deleted them", None, &[], true),
         spec("osm.download_referrers", "Download parent ways and relations", "Data", "Downloads the ways and relations that use the selected objects (a node's ways and relations, a way's or relation's relations), ways with their nodes", None, &[("ids", "objects; default: the selection", false)], true),
-        spec("issue.ignore", "Ignore an issue", "Data", "Stop showing a warning or note of the last validation: this one (its check, on these objects) or, with all, every one like it. Errors can't be ignored", None, &[("index", "position in the issue list", true), ("all", "true: every issue of this kind", false)], true),
+        spec("issue.ignore", "Ignore an issue", "Data", "Stop showing a warning or note of the last validation: this one (its check, on these objects) or, with all, every one like it. Errors can't be ignored", None, &[("id", "the issue's id", false), ("index", "or its position in the issue list (not for a plugin's)", false), ("all", "true: every issue of this kind", false)], true),
         spec("issue.unignore", "Show ignored issues again", "Data", "Take an ignored issue (by its key) or, without one, every ignored issue off the ignore list", None, &[("key", "the key issue.ignore answered", false)], true),
         spec("validator.catalog", "Validator checks and rules", "Data", "The checks in code (built in, the packs' engine's, the modules'): whether each is on, its severity if set, whether the user changed it, the integrity checks always on; and the packs running, with their rules and the user's changes. With \"pack\", that running pack's rules: message, MapCSS file, the pack's severity, on, the user's severity", None, &[("pack", "a running pack's id, to list its rules", false)], false),
         spec("validator.set_enabled", "Turn a check or rule on or off", "Data", "Turn a check in code (its code) or a running pack's rule (pack and rule) on or off: kept as the user's change to the pack (Mapache's base pack for the checks in code), through updates. Integrity checks can't be turned off", None, &[("id", "a check's code", false), ("pack", "a running pack's id", false), ("rule", "its rule's id", false), ("enabled", "true or false", true)], false),
@@ -451,7 +470,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("osm.upload", "Upload changes", "File", "Uploads the pending changes of the active layer, in parts of 1000 and changesets of 10000 when there are more (needs a signed-in account; refuses while there are validation errors)", None, &[("comment", "changeset comment", true), ("source", "changeset source", false), ("review", "true: ask for a review of the edits (review_requested=yes)", false), ("tags", "object {key: value}: more changeset tags (hashtags, locale…)", false), ("changeset", "id of one of your open changesets to upload into (its own tags stay)", false), ("keep_open", "true: leave the changeset open afterwards", false), ACCOUNT], false),
         spec("data.review", "Review changes", "Data", "Lists what an upload would send, with preset names, a suggested changeset comment and the validator's issues", None, &[], false),
         spec("data.validate", "Validate", "Data", "Checks the data for problems (crossing roads, deprecated tags, untagged ways…) and lists them with fixes", None, &[("scope", "\"changes\" (default) or \"all\"", false)], false),
-        spec("issue.fix", "Fix issue", "Data", "Applies the suggested fix of an issue from the last validation; a fix that asks for a choice (untagged: choose a type) only selects its objects and answers {choose_type, next: \"preset.apply\"}", None, &[("index", "issue position", true)], false),
+        spec("issue.fix", "Fix issue", "Data", "Applies the suggested fix of an issue from the last validation; a fix that asks for a choice (untagged: choose a type) only selects its objects and answers {choose_type, next: \"preset.apply\"}", None, &[("id", "the issue's id", false), ("index", "or its position in the list (not for a plugin's)", false)], false),
         spec("data.info", "Data summary", "Data", "Count objects and changes in the active layer", None, &[], false),
         spec("app.actions", "List actions", "App", "Return all actions with their parameters", None, &[], false),
     ]
@@ -495,10 +514,13 @@ impl Editor {
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let idx = self.add_layer(Layer::new(name, ds, Some(path)));
+        if stats.renumbered > 0 {
+            self.emit(Event::Message(crate::trn("{n} new object renumbered, as its id was too low to load", "{n} new objects renumbered, as their ids were too low to load", stats.renumbered)));
+        }
         Ok(json!({
             "layer": idx,
             "nodes": stats.nodes, "ways": stats.ways, "relations": stats.relations,
-            "incomplete": stats.incomplete,
+            "incomplete": stats.incomplete, "renumbered": stats.renumbered,
             "millis": millis,
         }))
     }
@@ -744,17 +766,29 @@ impl Editor {
         self.run(&ActionCall::new(id, params))
     }
 
+    pub fn outside_selection(&self, command: &Command) -> usize {
+        let Some(l) = self.layer() else { return 0 };
+        let changed: std::collections::HashSet<Prim> = command.edits.iter().filter_map(|e| if let Edit::Tags { prim, .. } = e { Some(*prim) } else { None }).collect();
+        changed.into_iter().filter(|&p| l.ds.is_live(p) && !l.selection.contains(&p)).count()
+    }
+
     fn dispatch(&mut self, id: &str, p: &Value) -> Result<Value, String> {
         if let Some(tool) = id.strip_prefix("tool.") {
             self.check(id)?;
-            let (cmd, select) = self.preview_tool(tool, p)?;
+            let (cmd, select) = self.work_out(tool, p, false)?;
             let summary = cmd.name.clone();
+            let outside = if plugin_of(id).is_some() { self.outside_selection(&cmd) } else { 0 };
             let mechanical = self.tool(tool).is_some_and(|t| t.mechanical());
             let changed = self.commit(cmd, select);
             if changed && mechanical && let Some(l) = self.layer_mut() {
                 l.history.mark_mechanical();
             }
-            return Ok(json!({ "changed": changed, "summary": summary }));
+            let mut done = json!({ "changed": changed, "summary": summary });
+            if changed && outside > 0 {
+                done["outside_selection"] = json!(outside);
+                self.emit(Event::Message(crate::trn("⚠ The plugin also changed {n} object that wasn't selected", "⚠ The plugin also changed {n} objects that weren't selected", outside)));
+            }
+            return Ok(done);
         }
         if let Some(work) = self.detached(id, p) {
             return work();
@@ -1421,6 +1455,17 @@ impl Editor {
                     self.emit(Event::Message(crate::trn("{n} key not renamed because the object already has the new key with another value", "{n} keys not renamed because the objects already have the new key with another value", n)));
                 }
                 Ok(summary)
+            }
+            "edit.apply" => {
+                let edits = mapache_tools::proposal::from_json(p.get("edits").unwrap_or(&Value::Null))?;
+                let select: Vec<String> = match p.get("select") {
+                    None | Some(Value::Null) => Vec::new(),
+                    Some(v) => serde_json::from_value(v.clone()).map_err(|_| "expected a list of ids in \"select\"")?,
+                };
+                let name = p.get("name").and_then(Value::as_str).unwrap_or("Apply edits").to_string();
+                let l = self.layer_mut().ok_or("no layer")?;
+                let out = mapache_tools::proposal::command(&mut l.ds, name, edits, &select)?;
+                Ok(json!({ "changed": self.commit(out.command, out.select) }))
             }
             "edit.set_tags" => {
                 let targets = self.ids_param(p, true)?;
@@ -2141,7 +2186,13 @@ impl Editor {
                         let now = mapache_packs::manage::pack_rules(pack).into_iter().find(|r| r.id == rule).ok_or_else(|| format!("{pack} has no rule {rule} running"))?;
                         mapache_packs::manage::set_rule(pack, rule, enabled.map_or(now.off, |e| !e), severity.unwrap_or(now.set))?;
                     }
-                    _ => mapache_validator::set_check(str_param(p, "id")?, enabled, severity)?,
+                    _ => {
+                        let code = str_param(p, "id")?;
+                        if severity == Some(Some(mapache_packs::pack::Severity::Error)) && mapache_validator::plugin_of(code).is_some() {
+                            return Err("A plugin's check can be a warning at most, because errors block uploads".into());
+                        }
+                        mapache_validator::set_check(code, enabled, severity)?
+                    }
                 }
                 self.invalidate_issues();
                 self.emit(Event::DataChanged);
@@ -2207,6 +2258,9 @@ impl Editor {
             "module.set" => {
                 let id = str_param(p, "id")?.to_string();
                 let on = bool_param(p, "enabled")?;
+                if self.module_only_by_user(&id) {
+                    return Err("Only you turn a plugin on or off, in Settings → Plugins".into());
+                }
                 self.set_module_enabled(&id, on)?;
                 Ok(json!({ "id": id, "enabled": on }))
             }
@@ -2445,10 +2499,12 @@ impl Editor {
                 }
             }
             "data.review" => {
+                self.settle_checks();
                 let l = self.layer().ok_or("no layer")?;
                 let changes = l.ds.changes();
                 let r = crate::review::review(&l.ds, &self.presets, &changes);
-                let issues = mapache_validator::validate_since(&l.ds, mapache_validator::Scope::Changes, Some(&l.history));
+                let mut issues = mapache_validator::validate_since(&l.ds, mapache_validator::Scope::Changes, Some(&l.history));
+                issues.extend(self.found_now().iter().cloned());
                 let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
                 v["issues"] = mapache_validator::to_json(&l.ds, &issues);
                 if let Some((task, outside)) = self.task_check() {
@@ -2469,14 +2525,15 @@ impl Editor {
                 Ok(mapache_validator::to_json(&l.ds, &self.issues))
             }
             "issue.fix" => {
-                let i = u64_param(p, "index")? as usize;
                 if self.issues_stale() {
                     return Err("the data changed since the last validation; validate again".into());
                 }
-                let issue = self.issues().get(i).cloned().ok_or("no such issue")?;
+                let issue = self.issue_named(p)?;
                 let fix = issue.fix.ok_or("this issue has no automatic fix")?;
-                let ids: Vec<String> = issue.prims.iter().filter_map(|&p| self.osm_id(p)).map(|i| i.to_string()).collect();
-                self.set_selection(issue.prims.clone());
+                let l = self.layer().ok_or("no layer")?;
+                let live: Vec<Prim> = issue.prims.iter().copied().filter(|&p| l.ds.is_live(p)).collect();
+                let ids: Vec<String> = live.iter().filter_map(|&p| self.osm_id(p)).map(|i| i.to_string()).collect();
+                self.set_selection(live);
                 if fix.action == mapache_validator::CHOOSE_TYPE {
                     self.journal.push(ActionCall::new("selection.set", json!({ "ids": ids })));
                     return Ok(json!({ "choose_type": true, "ids": ids, "next": "preset.apply" }));
@@ -2488,9 +2545,8 @@ impl Editor {
                 Ok(r)
             }
             "issue.ignore" => {
-                let i = u64_param(p, "index")? as usize;
                 let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
-                let issue = self.issues().get(i).cloned().ok_or("no such issue")?;
+                let issue = self.issue_named(p)?;
                 if issue.severity == mapache_validator::Severity::Error {
                     return Err("Errors can't be ignored, so fix them before uploading".into());
                 }
@@ -2628,6 +2684,9 @@ pub type Detached = Box<dyn FnOnce() -> Result<Value, String> + Send>;
 
 impl Editor {
     pub fn detached(&self, id: &str, p: &Value) -> Option<Detached> {
+        if let Some(work) = self.modules.iter().filter(|(_, on)| *on).find_map(|(m, _)| m.action_job(id, p)) {
+            return Some(work);
+        }
         if !matches!(id, "gpx.mine" | "place.search" | "tag.wiki" | "tag.wiki_offline" | "osm.history" | "changeset.list" | "changeset.get" | "changeset.close" | "changeset.comment" | "note.list" | "note.create" | "note.comment" | "note.close" | "note.reopen") {
             return None;
         }
@@ -3312,6 +3371,41 @@ mod tests {
         assert!(after.as_array().unwrap().iter().all(|i| i["code"] != "deprecated_tags"));
         let j: Vec<&str> = e.journal().iter().map(|c| c.action.as_str()).collect();
         assert!(j.ends_with(&["selection.set", "edit.set_tags"]), "{j:?}");
+    }
+
+    #[test]
+    fn a_route_downloaded_after_its_way_was_deleted_is_fixed_by_taking_it_out() {
+        use mapache_core::{LatLon, Member, Meta, Sym, Tags};
+        let path = |ds: &mut mapache_core::DataSet| {
+            let v1 = |id| Meta { id, version: 1, ..Default::default() };
+            let ns: Vec<_> = (1..=2).map(|i| ds.load_node(v1(i), Tags::default(), LatLon::from_degrees(1.0, 1.0 + i as f64 * 0.001))).collect();
+            let t = ds.make_tags([("highway", "path")]);
+            ds.load_way(v1(10), t, ns)
+        };
+        let mut ds = mapache_core::DataSet::new();
+        path(&mut ds);
+        ds.finish_load();
+        let mut e = Editor::new();
+        e.add_layer(crate::Layer::new("t", ds, None));
+        e.run_id("selection.set", json!({"ids": ["w10"]})).unwrap();
+        e.run_id("tool.delete", Value::Null).unwrap();
+        let mut down = mapache_core::DataSet::new();
+        let w = path(&mut down);
+        let t = down.make_tags([("type", "route"), ("route", "hiking"), ("name", "Chemin de Trèves")]);
+        down.load_relation(Meta { id: 20, version: 2, ..Default::default() }, t, vec![Member { prim: mapache_core::Prim::Way(w), role: Sym::EMPTY }]);
+        down.finish_load();
+        e.layer_mut().unwrap().ds.merge(&down);
+        let issues = e.run_id("data.validate", Value::Null).unwrap();
+        let issues = issues.as_array().unwrap();
+        let i = issues.iter().position(|i| i["code"] == "deleted_reference").expect("the route lists the deleted path");
+        assert_eq!(issues[i]["detail"], "r20 (Chemin de Trèves) still lists w10, which is deleted");
+        e.run_id("issue.fix", json!({"index": i})).unwrap();
+        let l = e.layer().unwrap();
+        let r = l.ds.find(mapache_core::OsmId { kind: mapache_core::OsmType::Relation, id: 20 }).unwrap();
+        assert!(l.ds.relation(r.relation().unwrap()).members.is_empty(), "taken out of the route");
+        assert_eq!(l.selection, [r], "only what is on the map is selected");
+        let after = e.run_id("data.validate", Value::Null).unwrap();
+        assert!(after.as_array().unwrap().iter().all(|i| i["code"] != "deleted_reference"), "{after}");
     }
 
     #[test]
@@ -4114,6 +4208,23 @@ mod tests {
         assert!(codes(&e).contains(&"untagged_way"));
         e.run_id("edit.set_tags", json!({"tags": {"highway": "residential"}})).unwrap();
         assert!(!codes(&e).contains(&"untagged_way"));
+    }
+
+    #[test]
+    fn a_file_with_ids_too_low_opens_renumbered() {
+        let dir = std::env::temp_dir().join(format!("mapache-low-ids-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("low.osm");
+        let min = i64::MIN;
+        std::fs::write(&path, format!("<osm version='0.6'><node id='{min}' lat='1' lon='2'/><node id='{}' lat='1.001' lon='2'/><way id='{min}'><nd ref='{min}'/><nd ref='{}'/><tag k='highway' v='path'/></way></osm>", min + 1, min + 1)).unwrap();
+        let mut e = Editor::new();
+        let v = e.run_id("file.open", json!({"path": path})).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!((v["ways"].as_u64(), v["renumbered"].as_u64()), (Some(1), Some(3)), "{v}");
+        let said = e.take_events().into_iter().any(|ev| matches!(ev, Event::Message(m) if m == "3 new objects renumbered, as their ids were too low to load"));
+        assert!(said);
+        let w = e.layer().unwrap().ds.way_indices().next().unwrap();
+        assert_eq!(e.layer().unwrap().ds.way(w).nodes.len(), 2);
     }
 
     #[test]

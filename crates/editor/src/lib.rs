@@ -1,4 +1,5 @@
 mod actions;
+mod check_jobs;
 pub mod clipboard;
 pub mod module;
 pub mod config;
@@ -23,6 +24,7 @@ use serde_json::Value;
 
 pub use actions::{tag_wiki, tags_from_text, ActionSpec, Detached, Param};
 pub use mapache_tools::{bbox, bbox_param, bool_param, lat_lon_params, latlon, latlon_param, num_param, str_param, u64_param};
+pub use check_jobs::{CheckJob, FoundIssue, Validated};
 pub use grants::Grants;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -239,6 +241,10 @@ pub struct Editor {
     ref_selection: Option<(usize, usize)>,
     issues: Vec<mapache_validator::Issue>,
     issues_for: Option<(u64, u64)>,
+    own_issues: (usize, usize),
+    check_jobs: check_jobs::CheckJobs,
+    pub check_waker: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
+    pub check_wait: std::time::Duration,
     object_issues: std::sync::Mutex<Option<((u64, u64, Prim), Vec<mapache_validator::Issue>)>>,
     pub ignored: std::collections::BTreeSet<String>,
     pub ignored_hidden: usize,
@@ -432,7 +438,7 @@ pub fn is_ignored(ds: &DataSet, ignored: &std::collections::BTreeSet<String>, is
     if ignored.is_empty() {
         return false;
     }
-    if issue.source.is_none() {
+    if issue.source.is_none() && mapache_validator::plugin_of(issue.code).is_none() {
         return ignored.contains(&issue_key(ds, issue, true)) || ignored.contains(&issue_key(ds, issue, false));
     }
     let head = format!("{}|", issue_head(issue));
@@ -513,6 +519,10 @@ impl Editor {
             issues: Vec::new(),
             issues_for: None,
             object_issues: Default::default(),
+            own_issues: (0, 0),
+            check_jobs: Default::default(),
+            check_waker: None,
+            check_wait: std::time::Duration::ZERO,
             ignored: Default::default(),
             ignored_hidden: 0,
             accounts: Vec::new(),
@@ -581,6 +591,18 @@ impl Editor {
 
     pub fn modules(&self) -> impl Iterator<Item = (module::ModuleInfo, bool)> + '_ {
         self.modules.iter().map(|(m, on)| (m.info(), *on))
+    }
+
+    pub fn remove_module(&mut self, id: &str) {
+        let before = self.modules.len();
+        self.modules.retain(|(m, _)| m.info().id != id);
+        if self.modules.len() != before {
+            self.rebuild_modules();
+        }
+    }
+
+    pub fn module_only_by_user(&self, id: &str) -> bool {
+        self.modules.iter().any(|(m, _)| m.info().id == id && m.only_by_user())
     }
 
     pub fn set_module_enabled(&mut self, id: &str, on: bool) -> Result<(), String> {
@@ -784,6 +806,7 @@ impl Editor {
         for (m, _) in &self.modules {
             m.set_language(lang);
         }
+        self.rebuild_modules();
         self.emit(Event::DataChanged);
     }
 
@@ -814,6 +837,10 @@ impl Editor {
     }
 
     pub fn preview_tool(&mut self, id: &str, params: &Value) -> Result<(Command, Option<Vec<Prim>>), String> {
+        self.work_out(id, params, true)
+    }
+
+    pub(crate) fn work_out(&mut self, id: &str, params: &Value, preview: bool) -> Result<(Command, Option<Vec<Prim>>), String> {
         let ti = self.tools.iter().position(|t| t.info().id == id).ok_or("unknown tool")?;
         mapache_tools::check_params(&self.tools[ti].info(), params)?;
         let l = self.active.ok_or("no data open")?;
@@ -824,7 +851,8 @@ impl Editor {
         }
         let sel = self.layers[l].selection.clone();
         let from = self.layers[l].ds.alloc_mark();
-        let out = self.tools[ti].run(&mut self.layers[l].ds, &sel, params);
+        let (tool, ds) = (&self.tools[ti], &mut self.layers[l].ds);
+        let out = if preview { tool.preview(ds, &sel, params) } else { tool.run(ds, &sel, params) };
         let to = self.layers[l].ds.alloc_mark();
         self.preview_allocs = Some((self.layers[l].uid, from, to));
         let out = out?;
@@ -877,6 +905,7 @@ impl Editor {
         }
         let mut found = mapache_validator::validate_selected(&l.ds, p);
         found.retain(|i| i.severity == mapache_validator::Severity::Error || !is_ignored(&l.ds, &self.ignored, i));
+        found.extend(self.found_now().iter().filter(|i| i.prims.contains(&p)).cloned());
         *cache = Some((key, found.clone()));
         found
     }
@@ -931,9 +960,13 @@ impl Editor {
             }
             None => (Vec::new(), 0, None),
         };
-        self.ignored_hidden = hidden;
+        self.own_issues = (issues.len(), hidden);
         self.issues = issues;
         self.issues_for = key;
+        self.start_check_jobs(scope);
+        if !self.check_wait.is_zero() {
+            self.wait_for_checks(self.check_wait);
+        }
         &self.issues
     }
 

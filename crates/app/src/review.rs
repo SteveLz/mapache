@@ -1,9 +1,9 @@
 use eframe::egui::{self, Color32, RichText, Vec2};
-use mapache_core::{Changes, Prim};
+use mapache_core::{Changes, DataSet, Prim};
 use mapache_editor::review::{ChangeItem, ChangeKind, Review};
 use mapache_editor::{ActionCall, Editor};
 use mapache_io::upload_limit::Allowance;
-use mapache_validator::Severity;
+use mapache_validator::{Issue, Severity};
 use serde_json::json;
 
 use crate::icons;
@@ -18,6 +18,27 @@ pub fn automated_edit_hint(ui: &mut egui::Ui) {
         crate::ui::notice_raw(ui, crate::ui::Status::Warning, tr("Changing many objects at once is an automated edit, so OpenStreetMap expects it documented and agreed first."));
         crate::ui::web_link(ui, tr("Automated Edits code of conduct"), CODE_OF_CONDUCT).on_hover_text(CODE_OF_CONDUCT);
     });
+}
+
+const NAMED_ROUTES: usize = 3;
+
+fn affected_routes(ds: &DataSet, issues: &[Issue]) -> Option<String> {
+    let mut routes: Vec<Prim> = Vec::new();
+    for i in issues.iter().filter(|i| matches!(i.code, "route_broken" | "route_end_moved")) {
+        if let Some(&r) = i.prims.first()
+            && !routes.contains(&r)
+        {
+            routes.push(r);
+        }
+    }
+    if routes.is_empty() {
+        return None;
+    }
+    let mut names = routes.iter().take(NAMED_ROUTES).map(|&r| crate::props::called(ds, r)).collect::<Vec<_>>().join(", ");
+    if routes.len() > NAMED_ROUTES {
+        names = format!("{names} {}", trn("and {n} more", "and {n} more", routes.len() - NAMED_ROUTES));
+    }
+    Some(trnf("Your edits affect {n} route: {names}", "Your edits affect {n} routes: {names}", routes.len(), &[("names", &names)]))
 }
 
 fn over_limit(a: &Allowance, n: usize, now: i64) -> Option<(String, Option<String>)> {
@@ -400,6 +421,16 @@ impl ReviewPanel {
 
                     if !editor.conflicts.is_empty() {
                         conflicts_ui(ui, editor, &mut out);
+                        ui.add_space(crate::theme::space::M);
+                    }
+
+                    if let Some(text) = affected_routes(&l.ds, issues) {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(icons::with("triangle-alert", &text)).color(ink(ui, MODIFIED)));
+                            if ui.button(tr("Show")).clicked() {
+                                out.push(Out::App("ui.show_issues"));
+                            }
+                        });
                         ui.add_space(crate::theme::space::M);
                     }
 
@@ -872,6 +903,22 @@ mod tests {
         add_source(&mut typed, "PNOA");
         assert_eq!(typed, "survey; PNOA");
         assert!(in_source("survey ; PNOA", "PNOA") && !in_source("PNOA 2020", "PNOA"));
+    }
+
+    #[test]
+    fn the_routes_the_edits_broke_are_named() {
+        let mut ds = DataSet::new();
+        let mut route = |id: i64, tags: &[(&str, &str)]| {
+            let t = ds.make_tags([("type", "route")].into_iter().chain(tags.iter().copied()));
+            Prim::Relation(ds.load_relation(mapache_core::Meta { id, version: 1, ..Default::default() }, t, Vec::new()))
+        };
+        let [tour, numbered, bare, fourth, fifth] = [route(1, &[("name", "Grand Tour")]), route(2, &[("ref", "GR 37")]), route(3, &[]), route(4, &[("name", "D")]), route(5, &[("name", "E")])];
+        let of = |code: &'static str, r: Prim| mapache_validator::issue(Severity::Warning, code, "X", String::new(), vec![r], None);
+        assert_eq!(affected_routes(&ds, &[of("route_access_no", tour)]), None);
+        assert_eq!(affected_routes(&ds, &[of("route_broken", tour), of("route_end_moved", tour)]).unwrap(), "Your edits affect 1 route: Grand Tour");
+        let all = [tour, numbered, bare, fourth, fifth].map(|r| of("route_broken", r));
+        let text = affected_routes(&ds, &all).unwrap();
+        assert!(text.starts_with("Your edits affect 5 routes: Grand Tour, ") && text.contains("GR 37") && text.contains("r3") && text.ends_with(" and 2 more"), "{text}");
     }
 
     fn tags(t: &[(&str, &str)]) -> Vec<(String, String)> {

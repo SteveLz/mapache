@@ -410,6 +410,7 @@ fn module_texts(c: &mut Collector) {
         .chain(["lib.rs", "checks.rs"].map(|f| ("mod-ontology", f)))
         .chain(["lib.rs", "checks.rs"].map(|f| ("mod-phone", f)))
         .chain(["checks.rs"].map(|f| ("packs", f)))
+        .chain(["messages.rs"].map(|f| ("plugins", f)))
         .chain(["lib.rs"].map(|f| ("mod-analysis", f)))
         .chain(["lib.rs"].map(|f| ("mod-view3d", f)))
         .chain(["lib.rs"].map(|f| ("mod-shapes", f)))

@@ -1,0 +1,27 @@
+{
+  "data": "street.osm",
+  "check": "spaces",
+  "expect": {
+    "issues": [
+      {
+        "detail": "Calle  Mayor",
+        "fix": {
+          "edits": [
+            {
+              "id": "w1",
+              "tags": {
+                "name": "Calle Mayor"
+              }
+            }
+          ],
+          "label": "Change to “Calle Mayor”"
+        },
+        "ids": [
+          "w1"
+        ],
+        "key": "name",
+        "severity": "warning"
+      }
+    ]
+  }
+}

@@ -118,6 +118,7 @@ acciones especializadas que aportan los módulos activados.
 | Vista previa de buscar y reemplazar | `tag.replace_preview` | `find` `replace` |  |
 | Cambiar las etiquetas de cada uno | `edit.set_tags_each` | `changes` [`name`] |  |
 | Renombrar una clave | `edit.rename_key` | `from` `to` [`ids`] |  |
+| Aplicar ediciones | `edit.apply` | `edits` [`name`] [`select`] |  |
 | Cambiar etiquetas | `edit.set_tags` | `tags` [`ids`] |  |
 | Mover nodos a coordenadas | `edit.set_coords` | `coords` |  |
 | Revertir | `edit.revert` | [`ids`] |  |
@@ -215,7 +216,7 @@ acciones especializadas que aportan los módulos activados.
 | Actualizar selección | `osm.update` | [`ids`] | red |
 | Actualizar datos | `osm.update_areas` |  | red |
 | Descargar vías y relaciones que lo usan | `osm.download_referrers` | [`ids`] | red |
-| Ignorar un problema | `issue.ignore` | `index` [`all`] |  |
+| Ignorar un problema | `issue.ignore` | [`id`] [`index`] [`all`] |  |
 | Volver a mostrar los problemas ignorados | `issue.unignore` | [`key`] |  |
 | Comprobaciones y reglas del validador | `validator.catalog` | [`pack`] |  |
 | Activar o desactivar una comprobación o regla | `validator.set_enabled` | [`id`] [`pack`] [`rule`] `enabled` | archivos |
@@ -235,7 +236,7 @@ acciones especializadas que aportan los módulos activados.
 | Consultar una etiqueta en la wiki de OSM | `tag.wiki` | `key` [`value`] [`lang`] | red |
 | Revisar cambios | `data.review` |  |  |
 | Validar | `data.validate` | [`scope`] |  |
-| Corregir problema | `issue.fix` | `index` |  |
+| Corregir problema | `issue.fix` | [`id`] [`index`] |  |
 | Resumen de los datos | `data.info` |  |  |
 
 ### Preajustes
@@ -306,39 +307,11 @@ acciones especializadas que aportan los módulos activados.
 | Clasificar con packs | `ontology.classify` | [`ids`] [`pack`] |  |
 | Comprobar con packs | `ontology.check` | [`scope`] [`ids`] [`packs`] [`limit`] |  |
 
-### Transformación
-
-| Acción | id | Parámetros | Accede a |
-| --- | --- | --- | --- |
-| Mover | `tool.move` | [`east`] [`north`] |  |
-| Rotar | `tool.rotate` | [`angle`] |  |
-| Escalar | `tool.scale` | [`percent`] |  |
-| Reflejar horizontalmente | `tool.mirror` | [`north_south`] |  |
-| Reflejar verticalmente | `tool.mirror_vertical` |  |  |
-
-### Geometría
-
-| Acción | id | Parámetros | Accede a |
-| --- | --- | --- | --- |
-| Alinear en línea | `tool.align_line` |  |  |
-| Distribuir nodos | `tool.distribute` |  |  |
-| Alinear en círculo | `tool.align_circle` |  |  |
-| Crear círculo | `tool.create_circle` | [`nodes`] |  |
-| Ortogonalizar | `tool.orthogonalize` |  |  |
-| Redondear esquinas | `tool.round_corners` | [`radius`] [`nodes`] |  |
-| Hacer perpendicular | `tool.perpendicular` |  |  |
-| Simplificar vía | `tool.simplify_way` | [`tolerance`] |  |
-| Invertir vía | `tool.reverse_way` |  |  |
-| Vía paralela | `tool.parallel` | [`distance`] |  |
-| Extruir | `tool.extrude` | [`distance`] |  |
-| Unir partes | `tool.building_merge_parts` |  |  |
-| Dividir en partes por una línea | `tool.building_split_line` |  |  |
-| Dividir una acera por fachadas | `tool.sidewalk_split_facades` | [`reach`] [`min_length`] |  |
-
 ### Paneles
 
 | Acción | id | Parámetros | Accede a |
 | --- | --- | --- | --- |
+| Quitar objetos eliminados | `tool.drop_deleted` | `…` |  |
 | Apuntar hacia | `tool.aim_direction` | `…` |  |
 | Poner las etiquetas de una marca | `tool.brand_set` | `…` |  |
 | Poner altura y tejado del edificio | `tool.building_set` | `…` |  |
@@ -367,6 +340,35 @@ acciones especializadas que aportan los módulos activados.
 | Desplazar una acera en paralelo | `tool.sidewalk_shift` | `…` |  |
 | Poner una acera paralela a su calle | `tool.sidewalk_parallel` | `…` |  |
 | Cambiar un giro | `tool.turn_set` | `…` |  |
+
+### Transformación
+
+| Acción | id | Parámetros | Accede a |
+| --- | --- | --- | --- |
+| Mover | `tool.move` | [`east`] [`north`] |  |
+| Rotar | `tool.rotate` | [`angle`] |  |
+| Escalar | `tool.scale` | [`percent`] |  |
+| Reflejar horizontalmente | `tool.mirror` | [`north_south`] |  |
+| Reflejar verticalmente | `tool.mirror_vertical` |  |  |
+
+### Geometría
+
+| Acción | id | Parámetros | Accede a |
+| --- | --- | --- | --- |
+| Alinear en línea | `tool.align_line` |  |  |
+| Distribuir nodos | `tool.distribute` |  |  |
+| Alinear en círculo | `tool.align_circle` |  |  |
+| Crear círculo | `tool.create_circle` | [`nodes`] |  |
+| Ortogonalizar | `tool.orthogonalize` |  |  |
+| Redondear esquinas | `tool.round_corners` | [`radius`] [`nodes`] |  |
+| Hacer perpendicular | `tool.perpendicular` |  |  |
+| Simplificar vía | `tool.simplify_way` | [`tolerance`] |  |
+| Invertir vía | `tool.reverse_way` |  |  |
+| Vía paralela | `tool.parallel` | [`distance`] |  |
+| Extruir | `tool.extrude` | [`distance`] |  |
+| Unir partes | `tool.building_merge_parts` |  |  |
+| Dividir en partes por una línea | `tool.building_split_line` |  |  |
+| Dividir una acera por fachadas | `tool.sidewalk_split_facades` | [`reach`] [`min_length`] |  |
 
 ### Topología
 

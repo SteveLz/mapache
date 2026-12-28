@@ -1,0 +1,15 @@
+package mapache:plugin@0.1.0;
+
+// The world of the engine that runs a plugin.js: Mapache's own, of the same
+// package as plugins/api/plugin.wit.
+world engine {
+  import host;
+  import net;
+  use types.{id, outcome, object, issue, area, finding};
+
+  // Read a plugin's source: which of "run", "check" and "act" it has.
+  export load: func(source: string) -> result<list<string>, string>;
+  export run: func(tool: string, selection: list<id>, params: string) -> result<outcome, string>;
+  export check: func(check: string, objects: list<object>) -> result<list<issue>, string>;
+  export act: func(action: string, area: area) -> result<list<finding>, string>;
+}
