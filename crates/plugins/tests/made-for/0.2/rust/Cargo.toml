@@ -1,0 +1,23 @@
+[package]
+name = "made-in-rust"
+description = "All that version 0.2 of the plugin interface has"
+version = "0.2.0"
+edition = "2024"
+license = "CC0-1.0"
+publish = false
+
+# A project of its own, not built again (README.md).
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+mapache-plugin = { path = "../../../../../../plugins/sdk" }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

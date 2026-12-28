@@ -71,11 +71,16 @@ pub struct ToolInfo {
 pub struct Output {
     pub command: Command,
     pub select: Option<Vec<Prim>>,
+    pub message: Option<String>,
 }
 
 impl Output {
     pub fn new(command: Command) -> Self {
-        Output { command, select: None }
+        Output { command, select: None, message: None }
+    }
+
+    pub fn selecting(command: Command, select: Vec<Prim>) -> Self {
+        Output { command, select: Some(select), message: None }
     }
 }
 

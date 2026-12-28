@@ -9,7 +9,7 @@
 //! line and answers with the trees to add. Mapache checks them, previews
 //! them and adds them as one step the user can undo.
 
-use mapache_plugin::{Edit, Outcome, Place, Plugin, Tag, host, read_params};
+use mapache_plugin::{Edit, Outcome, Place, Plugin, Tag, geometry, host, read_params};
 
 /// The most trees at once.
 const MOST: f64 = 500.0;
@@ -35,7 +35,7 @@ impl Plugin for TreeRow {
         let way = host::get(selection).pop().ok_or("The line isn't there any more")?;
         let line = way.line().ok_or("Download the whole line first")?;
 
-        let length: f64 = line.windows(2).map(|s| host::distance(s[0], s[1])).sum();
+        let length = geometry::length(&line);
         let count = params.count.map_or(length / params.spacing, f64::from).round().clamp(1.0, MOST);
         // Half a gap at each end, so that a row goes on evenly in the next.
         let gap = length / count;
@@ -43,7 +43,7 @@ impl Plugin for TreeRow {
             return Err("The line is too short for so many trees".into());
         }
 
-        let mut outcome = Outcome { edits: Vec::new(), select: Vec::new() };
+        let mut outcome = Outcome::default();
         for i in 0..count as u32 {
             let at = tree(&line, gap * (f64::from(i) + 0.5)).ok_or("The line has no length")?;
             let id = format!("new:{}", i + 1);
@@ -56,6 +56,6 @@ impl Plugin for TreeRow {
 
 /// The place `metres` along the line, or just past a node that is there.
 fn tree(line: &[Place], metres: f64) -> Option<Place> {
-    let at = host::along(line, metres)?;
-    if line.iter().all(|&node| host::distance(node, at) >= CLEAR) { Some(at) } else { host::along(line, metres + 2.0 * CLEAR) }
+    let at = geometry::along(line, metres)?;
+    if line.iter().all(|&node| geometry::distance(node, at) >= CLEAR) { Some(at) } else { geometry::along(line, metres + 2.0 * CLEAR) }
 }

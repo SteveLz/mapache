@@ -166,10 +166,12 @@ pub struct Issue {
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+    #[serde(skip)]
+    pub at: Option<LatLon>,
 }
 
 pub fn issue(severity: Severity, code: &'static str, message: &str, detail: String, prims: Vec<Prim>, fix: Option<Fix>) -> Issue {
-    Issue { severity, code, message: message.into(), detail, prims, context: 0, fix, source: None, key: None }
+    Issue { severity, code, message: message.into(), detail, prims, context: 0, fix, source: None, key: None, at: None }
 }
 
 impl Issue {
@@ -801,6 +803,7 @@ fn connection_checks(ds: &DataSet, w: WayIdx, issues: &mut Vec<Issue>) {
                 fix: Some(Fix::new("Connect", "tool.connect_ends", json!({ "max": (dist + 0.5).max(NEAR_M) }))),
                 source: None,
                 key: None,
+                at: None,
             });
         }
     }
@@ -1357,6 +1360,7 @@ pub fn issue_id(ds: &DataSet, i: &Issue) -> String {
     (i.code, &i.message, &i.detail, &i.key, ds.id_strings(i.prims.iter().copied())).hash(&mut h);
     i.source.as_ref().map(|s| (&s.pack, &s.rule)).hash(&mut h);
     i.fix.as_ref().map(|f| (&f.action, f.params.to_string())).hash(&mut h);
+    i.at.map(|p| (p.lat().to_bits(), p.lon().to_bits())).iter().for_each(|at| at.hash(&mut h));
     format!("{:016x}", h.finish())
 }
 
@@ -1372,6 +1376,9 @@ pub fn to_json(ds: &DataSet, issues: &[Issue]) -> Value {
                 let mut v = serde_json::to_value(i).unwrap_or(Value::Null);
                 v["ids"] = ids(ds, &i.prims);
                 v["id"] = json!(issue_id(ds, i));
+                if let Some(p) = i.at {
+                    v["at"] = json!([p.lat(), p.lon()]);
+                }
                 if let Some(p) = plugin_of(i.code) {
                     v["plugin"] = json!(p);
                 }

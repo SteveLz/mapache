@@ -8,7 +8,8 @@ use mapache_io::atomic::{write_bytes, Keep};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{messages, Manifest, Plugin};
+use crate::address::{Address, Get};
+use crate::{messages, net, Manifest, Plugin};
 
 const FORMAT: &str = "mapache-plugins/1";
 const LIST: &str = "accepted.json";
@@ -26,10 +27,32 @@ struct List {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Source {
+    Address(Address),
+    Folder(PathBuf),
+}
+
+impl std::fmt::Display for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Source::Address(a) => a.fmt(f),
+            Source::Folder(d) => d.display().fmt(f),
+        }
+    }
+}
+
+impl Source {
+    fn folder(&self) -> Option<&Path> {
+        if let Source::Folder(d) = self { Some(d) } else { None }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Accepted {
     pub id: String,
     pub hash: String,
-    pub source: PathBuf,
+    pub source: Source,
     pub on: bool,
     #[serde(default)]
     pub follow: bool,
@@ -46,6 +69,13 @@ impl Files {
         let text = Manifest::text(folder)?;
         let manifest = Manifest::parse(&text)?;
         let code = manifest.code(folder)?;
+        Ok(Files { text, manifest, code })
+    }
+
+    fn download(address: &Address, get: Get) -> Result<Files, String> {
+        let text = address.manifest(get)?;
+        let manifest = Manifest::parse(&text)?;
+        let code = address.code(&manifest.file, get)?;
         Ok(Files { text, manifest, code })
     }
 
@@ -72,7 +102,7 @@ impl Files {
 }
 
 pub struct Candidate {
-    source: PathBuf,
+    source: Source,
     files: Files,
     plugin: Plugin,
 }
@@ -80,8 +110,26 @@ pub struct Candidate {
 impl Candidate {
     pub fn read(source: &Path, lang: &str) -> Result<Candidate, String> {
         let files = Files::read(source)?;
+        let source = source.canonicalize().map_err(|e| e.to_string())?;
+        Candidate::of(Source::Folder(source), files, lang)
+    }
+
+    pub fn download(address: Address, lang: &str) -> Result<Candidate, String> {
+        Candidate::download_by(address, lang, &net::download)
+    }
+
+    fn download_by(address: Address, lang: &str, get: Get) -> Result<Candidate, String> {
+        let files = Files::download(&address, get)?;
+        Candidate::of(Source::Address(address), files, lang)
+    }
+
+    fn of(source: Source, files: Files, lang: &str) -> Result<Candidate, String> {
         let plugin = Plugin::new(&files, lang)?;
-        Ok(Candidate { source: source.canonicalize().map_err(|e| e.to_string())?, files, plugin })
+        Ok(Candidate { source, files, plugin })
+    }
+
+    pub fn source(&self) -> &Source {
+        &self.source
     }
 
     pub fn manifest(&self) -> &Manifest {
@@ -110,7 +158,8 @@ impl Entry {
     }
 
     fn modified(&self) -> Option<(SystemTime, SystemTime)> {
-        let at = |f: &str| self.accepted.source.join(f).metadata().and_then(|m| m.modified()).ok();
+        let folder = self.accepted.source.folder()?;
+        let at = |f: &str| folder.join(f).metadata().and_then(|m| m.modified()).ok();
         let manifest = at(crate::manifest::FILE)?;
         Some((manifest, self.manifest.as_ref().map_or(Some(manifest), |m| at(&m.file))?))
     }
@@ -148,7 +197,7 @@ impl Plugins {
                 },
                 State::On,
             );
-            let accepted = Accepted { id, hash: String::new(), source: source.to_path_buf(), on: true, follow: true };
+            let accepted = Accepted { id, hash: String::new(), source: Source::Folder(source.to_path_buf()), on: true, follow: true };
             let mut e = Entry { accepted, manifest, state, reload_error: None, trying: true, seen: None };
             e.seen = e.modified();
             tried = Some(e.accepted.id.clone());
@@ -181,7 +230,7 @@ impl Plugins {
     }
 
     pub fn actions(&self) -> Vec<(ActionSpec, String)> {
-        let on = self.entries.iter().filter_map(|e| if let State::On(p) = &e.state { Some(p) } else { None }).filter(|p| !p.failed());
+        let on = self.entries.iter().filter_map(|e| if let State::On(p) = &e.state { Some(p) } else { None });
         on.flat_map(|p| p.actions().into_iter().map(|a| (a, p.info().name.to_string()))).collect()
     }
 
@@ -292,6 +341,15 @@ impl Plugins {
         self.entries.iter().position(|e| e.accepted.id == id && !e.trying).ok_or_else(|| format!("there is no plugin {id}"))
     }
 
+    pub fn differs(&self, id: &str, now: &Candidate) -> Result<bool, String> {
+        if now.files.manifest.id != id {
+            return Err(messages::another_there(&now.files.manifest.id));
+        }
+        let hash = now.files.hash();
+        let kept = self.root().and_then(|r| Files::read(&r.join(id))).is_ok_and(|f| f.hash() == hash);
+        Ok(!kept || self.position(id).is_ok_and(|i| self.entries[i].accepted.hash != hash))
+    }
+
     pub fn add(&mut self, editor: &mut Editor, candidate: Candidate) -> Result<(), String> {
         let Candidate { source, files, plugin } = candidate;
         plugin.try_out()?;
@@ -400,7 +458,8 @@ impl Plugins {
 
     fn reload(&mut self, i: usize, lang: &str, held: Option<&File>) -> Result<bool, String> {
         let e = &self.entries[i];
-        let files = Files::read(&e.accepted.source)?;
+        let folder = e.accepted.source.folder().ok_or("it was added from an address")?;
+        let files = Files::read(folder)?;
         let hash = files.hash();
         let unknown = e.trying && e.manifest.is_none();
         if files.manifest.id != e.accepted.id && !unknown {
@@ -485,6 +544,76 @@ mod tests {
             State::On(_) => panic!("on"),
             State::Off => panic!("off"),
         }
+    }
+
+    const ADDRESS: &str = "https://example.org/trees/plugin.json";
+
+    fn site(source: &Folder) -> impl Fn(&str, u64) -> Result<Option<Vec<u8>>, String> + '_ {
+        |url, _| Ok(url.strip_prefix("https://example.org/trees/").and_then(|file| std::fs::read(source.0.join(file)).ok()))
+    }
+
+    fn download(source: &Folder) -> Result<Candidate, String> {
+        Candidate::download_by(Address::parse(ADDRESS).unwrap(), "en", &site(source))
+    }
+
+    #[test]
+    fn one_from_an_address_is_kept_as_one_from_a_folder() {
+        let (source, root) = folders("address");
+        let (mut e, mut p) = start(&root);
+        let c = download(&source).unwrap();
+        assert_eq!((c.source().to_string(), c.manifest().id.as_str()), (ADDRESS.to_string(), "hand-made"));
+        assert!(!has_tool(&e), "read, not accepted");
+        p.add(&mut e, c).unwrap();
+        assert!(has_tool(&e));
+        let (mut e, mut p) = start(&root);
+        assert!(has_tool(&e), "the next time too, without the site");
+        assert_eq!(p.entries()[0].accepted.source, Source::Address(Address::parse(ADDRESS).unwrap()));
+        add(&mut e, &mut p, &source);
+        p.set_follow(&mut e, "hand-made", true).unwrap();
+        assert!(matches!(p.entries()[0].accepted.source, Source::Folder(_)) && p.following());
+        p.add(&mut e, download(&source).unwrap()).unwrap();
+        assert!(p.entries().len() == 1 && !p.following());
+    }
+
+    #[test]
+    fn a_new_version_at_its_address_waits_for_the_user() {
+        let (source, root) = folders("new-version");
+        let (mut e, mut p) = start(&root);
+        let differs = |p: &Plugins| p.differs("hand-made", &download(&source).unwrap()).unwrap();
+        let version_of = |p: &Plugins| p.entries()[0].manifest.as_ref().unwrap().version.clone();
+        p.add(&mut e, download(&source).unwrap()).unwrap();
+        assert!(!differs(&p));
+        write(&source.0, &version("2.0.0"));
+        assert!(differs(&p) && has_tool(&e));
+        assert_ne!(version_of(&p), "2.0.0", "the one before goes on until it is accepted");
+        p.add(&mut e, download(&source).unwrap()).unwrap();
+        assert!(version_of(&p) == "2.0.0" && !differs(&p) && p.entries().len() == 1);
+        std::fs::write(root.0.join("hand-made/code.wasm"), b"other").unwrap();
+        assert!(differs(&p));
+        assert_eq!(p.differs("trees", &download(&source).unwrap()), Err(messages::another_there("hand-made")));
+    }
+
+    #[test]
+    fn what_is_at_an_address_may_not_be_a_plugin() {
+        let (source, _root) = folders("not-one");
+        let said = |source: &Folder| download(source).err().unwrap();
+        std::fs::remove_file(source.0.join("code.wasm")).unwrap();
+        assert_eq!(said(&source), messages::no_code("code.wasm"));
+        std::fs::write(source.0.join("plugin.json"), "<!DOCTYPE html>").unwrap();
+        assert_eq!(said(&source), messages::not_a_plugin());
+        std::fs::write(source.0.join("plugin.json"), "{}").unwrap();
+        assert!(said(&source).starts_with("plugin.json: "));
+        std::fs::remove_file(source.0.join("plugin.json")).unwrap();
+        assert_eq!(said(&source), messages::not_there());
+    }
+
+    #[test]
+    fn a_list_from_before_addresses_is_read() {
+        let of = |source: &str| serde_json::from_value::<Accepted>(json!({ "id": "a", "hash": "0", "source": source, "on": true })).unwrap().source;
+        for folder in ["/home/ana/trees", "C:\\plugins\\trees", "\\\\server\\trees"] {
+            assert_eq!(of(folder), Source::Folder(folder.into()));
+        }
+        assert_eq!(of(ADDRESS), Source::Address(Address::parse(ADDRESS).unwrap()));
     }
 
     #[test]

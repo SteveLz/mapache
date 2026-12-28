@@ -156,6 +156,8 @@ pub struct StreetSide {
     pub smoothness: Option<String>,
     pub separate_nearby: bool,
     pub separate: Vec<String>,
+    pub takers: Vec<String>,
+    pub footways: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -189,6 +191,7 @@ pub struct CrossingArm {
 pub struct GenerateForm {
     pub ways: Vec<String>,
     pub drawn: usize,
+    pub footways: Vec<String>,
     pub action: String,
 }
 
@@ -568,6 +571,9 @@ pub trait Module: Send + Sync {
         Err(format!("unknown action: {id}"))
     }
     fn action_job(&self, _id: &str, _params: &Value) -> Option<crate::Detached> {
+        None
+    }
+    fn review_job(&self, _id: &str, _found: &Value, _ds: &DataSet) -> Option<crate::ReviewJob> {
         None
     }
     fn checks(&self) -> Vec<mapache_validator::Check> {

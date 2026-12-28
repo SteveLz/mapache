@@ -222,7 +222,7 @@ impl Tool for ApplyShape {
             }
             done.push(p);
         }
-        Ok(Output { command: cmd, select: Some(done) })
+        Ok(Output::selecting(cmd, done))
     }
 }
 

@@ -58,9 +58,7 @@ impl ReplaceWindow {
                 field(ui, tr("Keys (whole key, a regular expression; empty for any)"), &mut self.key, "name|addr:street", false);
             }
             let f = field(ui, tr("Find (regular expression)"), &mut self.find, "^C/\\s*", false);
-            if std::mem::take(&mut self.focus) {
-                f.request_focus();
-            }
+            crate::ui::focus_once(&f, &mut self.focus);
             field(ui, tr("Replace with ($1 for a group; empty removes what matches)"), &mut self.replace, "Calle ", false);
             ui.add_space(crate::theme::space::S);
             ui.horizontal(|ui| {
@@ -138,5 +136,20 @@ impl ReplaceWindow {
             self.open = false;
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_ready_to_type_in() {
+        let mut editor = Editor::new();
+        editor.run_id("file.new", json!({})).unwrap();
+        let mut win = ReplaceWindow::default();
+        win.show(false);
+        crate::ui::inputs::type_on_opening(|ctx| drop(win.ui(ctx, &mut editor)));
+        assert_eq!(win.find, "typed");
     }
 }

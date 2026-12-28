@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6">
+  <bounds minlat="39.999" minlon="-0.001" maxlat="40.002" maxlon="0.004"/>
+  <node id="1" version="1" lat="40.0005" lon="0.0010"/>
+  <node id="2" version="1" lat="40.0005" lon="0.0012"/>
+  <node id="9" version="1" action="modify" lat="40.0006" lon="0.0012">
+    <tag k="highway" v="crossing"/>
+  </node>
+  <way id="5" version="1">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="highway" v="residential"/>
+  </way>
+</osm>

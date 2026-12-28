@@ -1,0 +1,50 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.2",
+  "id": "parking-spaces",
+  "name": { "en": "Parking spaces", "es": "Plazas de aparcamiento" },
+  "description": {
+    "en": "Draws parking spaces one by one beside a line",
+    "es": "Dibuja plazas de aparcamiento una a una junto a una línea"
+  },
+  "version": "0.1.0",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "file": "plugin.js",
+  "tools": [
+    {
+      "id": "draw",
+      "name": { "en": "Parking spaces along a line", "es": "Plazas de aparcamiento a lo largo de una línea" },
+      "description": {
+        "en": "Draws the parking spaces that fit along one side of the selected line, such as a parking aisle, but not over buildings and other spaces. Check them against the imagery: only map spaces that are there",
+        "es": "Dibuja las plazas de aparcamiento que caben a un lado de la línea seleccionada, como un pasillo de aparcamiento, pero no sobre edificios ni otras plazas. Compruébalas con la imagen: mapea solo plazas que existan"
+      },
+      "icon": "square-parking",
+      "applies": {
+        "types": ["way"],
+        "max": 1,
+        "hint": { "en": "Select one line", "es": "Selecciona una línea" }
+      },
+      "params": [
+        {
+          "name": "side",
+          "label": { "en": "Side", "es": "Lado" },
+          "kind": "choice",
+          "default": "right",
+          "options": [{ "value": "left", "label": { "en": "Left", "es": "Izquierda" } }, { "value": "right", "label": { "en": "Right", "es": "Derecha" } }]
+        },
+        {
+          "name": "placed",
+          "label": { "en": "Placed", "es": "Colocadas" },
+          "kind": "choice",
+          "default": "across",
+          "options": [{ "value": "across", "label": { "en": "Side by side", "es": "En batería" } }, { "value": "along", "label": { "en": "End to end", "es": "En línea" } }]
+        },
+        { "name": "count", "label": { "en": "Spaces", "es": "Plazas" }, "kind": "count", "min": 1, "max": 200 },
+        { "name": "gap", "label": { "en": "From the line", "es": "Desde la línea" }, "kind": "number", "default": 3, "min": 0, "max": 20, "unit": "m" },
+        { "name": "width", "label": { "en": "Width", "es": "Ancho" }, "kind": "number", "default": 2.5, "min": 1.5, "max": 5, "unit": "m" },
+        { "name": "length", "label": { "en": "Length", "es": "Largo" }, "kind": "number", "default": 5, "min": 3, "max": 20, "unit": "m" }
+      ]
+    }
+  ]
+}

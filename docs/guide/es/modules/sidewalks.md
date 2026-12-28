@@ -25,6 +25,21 @@ y, con el módulo [Ontologías](ontologies.md) activado, las claves
 adicionales que esperan los packs activos (como la falta de `surface` o
 un paso peatonal sin unir).
 
+Al marcar un lado como **Dibujada aparte**, su superficie, ancho y estado pasan
+a la acera que discurre junto a él, que conserva los que ya tenga. Se quedan en
+la calle mientras no haya ninguna, o si discurre sobre todo junto a otras calles.
+El panel muestra entonces lo que está **Todavía en la calle**, con **Pasar a la
+acera** cuando haya una que pueda recibirlo.
+
+Si una calle dice que la acera de un lado está **Dibujada aparte** y ahí no hay
+ninguna `footway=sidewalk`, **Problemas** te avisa. Cuando junto a ese borde
+hay una `highway=footway` sin más, **Corregir** la etiqueta como acera; si no,
+dibuja una. Pasa antes el puntero por **Corregir**: una vía peatonal cercana a
+la calle no siempre es su acera, y la etiqueta se pone en toda ella. Divídela
+antes si una parte se aleja de la calle. El panel ofrece lo mismo con
+**Etiquetarla como acera**, que además marca el lado como **Dibujada aparte**.
+Si esa vía peatonal no es la acera, dibújala con **Crear vía de acera**.
+
 **Crear vía de acera** dibuja una vía `footway=sidewalk` a lo largo de
 ese lado; pasa el puntero sobre el botón para previsualizarla en el mapa.
 Abre **Opciones**, debajo, para elegir la **Distancia a la calle** y la
@@ -80,6 +95,11 @@ Selecciona varias calles (`Mayús` + arrastrar un recuadro) y pulsa
 con `no`, pasos peatonales en las intersecciones y esquinas conectadas:
 una red peatonal completa en un solo paso deshacible. Los pasos
 generados empiezan sin tipo definido para que revises cada uno.
+
+No se dibuja acera junto a una `highway=footway` sin más, que puede ser ya
+una. El panel dice cuántas hay, con un botón para seleccionarlas.
+Compruébalas, etiqueta con `footway=sidewalk` las que sean aceras y genera
+después: los pasos peatonales solo se unen a las que tienen esa etiqueta.
 
 Generar las aceras de muchas calles cuenta como edición automatizada si
 no compruebas cada una, así que el panel y **Revisar y subir** te lo

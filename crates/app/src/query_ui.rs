@@ -80,9 +80,7 @@ impl QueryWindow {
                     .hint_text("building -addr:housenumber")
                     .layouter(&mut layouter),
             );
-            if std::mem::take(&mut self.focus) {
-                r.request_focus();
-            }
+            crate::ui::focus_once(&r, &mut self.focus);
             ui.add_space(space::M);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(space::S, space::S);
@@ -373,6 +371,15 @@ fn ql_job(ui: &egui::Ui, text: &str, bad: Option<usize>) -> LayoutJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opens_ready_to_type_in() {
+        let mut win = QueryWindow::default();
+        win.show();
+        let area = BBox::from_degrees(19.40, -99.15, 19.45, -99.10);
+        crate::ui::inputs::type_on_opening(|ctx| drop(win.ui(ctx, area, false, &Ok(mapache_io::osm_auth::Server::live()))));
+        assert_eq!(win.text, "typed");
+    }
 
     #[test]
     fn overpass_errors_name_their_line() {

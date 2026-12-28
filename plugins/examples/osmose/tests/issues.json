@@ -1,14 +1,19 @@
 {
   "action": "issues",
+  "answers": {
+    "https://osmose.openstreetmap.fr/api/0.3/issues/18/131072/99241.geojson": "issues-1.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/18/131072/99242.geojson": "issues-2.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/18/131073/99241.geojson": "issues-3.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/18/131073/99242.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/items": "kinds.json"
+  },
   "area": [
-    40,
-    0,
+    40.0,
+    0.0,
     40.001,
     0.002
   ],
-  "answers": {
-    "https://osmose.openstreetmap.fr/api/0.3/issues?bbox=0.00000,40.00000,0.00200,40.00100&full=true&limit=500": "answer.json"
-  },
+  "data": "empty.osm",
   "expect": {
     "findings": [
       {
@@ -16,12 +21,9 @@
           40.0005,
           0.0011
         ],
-        "detail": "",
-        "ids": [
-          "r7",
-          "w5"
-        ],
-        "link": "https://osmose.openstreetmap.fr/en/issue/11111111-2222-3333-4444-555555555555",
+        "detail": "Relation",
+        "ids": [],
+        "link": "https://osmose.openstreetmap.fr/en/issue/00000001-0000-0000-0000-000000000000",
         "severity": "warning",
         "title": "Missing outer way"
       },
@@ -30,14 +32,24 @@
           40.0007,
           0.0014
         ],
-        "detail": "highway=raod",
-        "ids": [
-          "n9"
-        ],
-        "link": "https://osmose.openstreetmap.fr/en/issue/66666666-7777-8888-9999-000000000000",
+        "detail": "Tag value",
+        "ids": [],
+        "link": "https://osmose.openstreetmap.fr/en/issue/00000002-0000-0000-0000-000000000000",
         "severity": "info",
-        "title": "Bad value"
+        "title": "Bad value of …, or …"
+      },
+      {
+        "at": [
+          40.0002,
+          0.0004
+        ],
+        "detail": "",
+        "ids": [],
+        "link": "https://osmose.openstreetmap.fr/en/issue/00000003-0000-0000-0000-000000000000",
+        "severity": "info",
+        "title": "9999/5"
       }
-    ]
+    ],
+    "left_out": 0
   }
 }

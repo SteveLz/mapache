@@ -1,4 +1,4 @@
-use mapache_core::{Command, DataSet, Edit, Prim};
+use mapache_core::{Command, DataSet, Edit, Prim, WayIdx};
 use mapache_tools::{Category, Output, Tool, ToolInfo};
 use serde_json::Value;
 
@@ -12,7 +12,7 @@ impl Tool for SetSidewalk {
             id: "sidewalk_set",
             icon: "footprints",
             name: "Set a street's sidewalk",
-            description: "Say whether a side of the street has a sidewalk and how it is (params: way, side: left, right or both, key: presence, surface, width or smoothness, value; null clears)",
+            description: "Say whether a side of the street has a sidewalk and how it is (params: way, side: left, right or both, key: presence, surface, width or smoothness, value; null clears). With presence separate, how the side was goes to its sidewalk drawn apart, where that says nothing else",
             category: Category::Panel,
             shortcut: None,
             params: vec![],
@@ -60,12 +60,31 @@ impl Tool for SetSidewalk {
                 sides[i].presence = Presence::Yes;
             }
         }
-        let changes = tags::write(ds, w, &sides);
         let mut cmd = Command::new("Set a street's sidewalk");
+        if key == "presence" {
+            hand_over(ds, &mut cmd, w, which, &mut sides);
+        }
+        let changes = tags::write(ds, w, &sides);
         if !changes.is_empty() {
             let tags = ds.tags_with(Prim::Way(w), changes.iter());
             cmd.push(Edit::Tags { prim: Prim::Way(w), tags });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
+    }
+}
+
+fn hand_over(ds: &mut DataSet, cmd: &mut Command, w: WayIdx, which: &[usize], sides: &mut [tags::Side; 2]) {
+    let sidewalks = crate::own_sidewalks(ds, w);
+    for &i in which {
+        if sides[i].presence != Presence::Separate || sidewalks[i].is_empty() {
+            continue;
+        }
+        let side = std::mem::replace(&mut sides[i], tags::Side { presence: Presence::Separate, ..Default::default() });
+        for prim in sidewalks[i].iter().map(|&o| Prim::Way(o)) {
+            let new: Vec<(&str, Option<&str>)> = tags::ATTRS.iter().filter(|k| ds.tag(prim, k).is_none()).filter_map(|&k| Some((k, Some(side.attr(k)?.as_str())))).collect();
+            if !new.is_empty() {
+                cmd.push(Edit::Tags { prim, tags: ds.tags_with(prim, &new) });
+            }
+        }
     }
 }

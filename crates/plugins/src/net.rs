@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use ureq::config::Config;
@@ -8,6 +8,7 @@ use ureq::http::Uri;
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
+use crate::kept::{self, Kept};
 use crate::messages;
 
 const WAIT: Duration = Duration::from_secs(60);
@@ -40,13 +41,22 @@ impl Net {
             return Err(messages::no_answer(&host, "it takes too long"));
         }
         let began = Instant::now();
-        let answer = follow(url, &self.hosts, &|url| get(url, &self.lang, left.saturating_sub(began.elapsed())));
+        let answer = follow(url, &|url| permitted(url, &self.hosts).map(drop), &|url| once(&KEPT, url, &self.lang, &|| get(url, &self.lang, left.saturating_sub(began.elapsed()))));
         self.waited += began.elapsed();
-        answer
+        answer.map(|(text, _)| text)
     }
 }
 
 pub(crate) fn permitted(url: &str, hosts: &[String]) -> Result<String, String> {
+    let host = site(url)?;
+    if hosts.contains(&host) { Ok(host) } else { Err(format!("{url} can't be asked for: {host} isn't one of the sites in plugin.json")) }
+}
+
+pub(crate) fn public(url: &str) -> Result<(), String> {
+    check_host(&site(url)?)
+}
+
+fn site(url: &str) -> Result<String, String> {
     let bad = |why: &str| format!("{url} can't be asked for: {why}");
     let uri: Uri = url.parse().map_err(|e| bad(&format!("{e}")))?;
     if uri.scheme_str() != Some("https") {
@@ -56,8 +66,7 @@ pub(crate) fn permitted(url: &str, hosts: &[String]) -> Result<String, String> {
     if authority.as_str().contains('@') || authority.port_u16().is_some_and(|p| p != 443) {
         return Err(bad("it has a user name or a port"));
     }
-    let host = authority.host().to_ascii_lowercase();
-    if hosts.contains(&host) { Ok(host) } else { Err(bad(&format!("{host} isn't one of the sites in plugin.json"))) }
+    Ok(authority.host().to_ascii_lowercase())
 }
 
 pub(crate) fn check_host(host: &str) -> Result<(), String> {
@@ -68,15 +77,31 @@ pub(crate) fn check_host(host: &str) -> Result<(), String> {
     if fine { Ok(()) } else { Err(format!("\"{host}\" isn't a site's name, such as \"example.org\" (in lower case, without https://)")) }
 }
 
-enum Answer {
-    Body(String),
+static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(Default::default);
+
+fn once(kept: &Mutex<Kept>, url: &str, lang: &str, ask: &dyn Fn() -> Result<Answer<Page>, String>) -> Result<Answer<Page>, String> {
+    let kept = || kept.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(text) = kept().find(url, lang, Instant::now()) {
+        return Ok(Answer::Body((text, None)));
+    }
+    let answer = ask()?;
+    if let Answer::Body((text, Some(time))) = &answer {
+        kept().keep(url, lang, text, *time, Instant::now());
+    }
+    Ok(answer)
+}
+
+type Page = (String, Option<Duration>);
+
+enum Answer<T> {
+    Body(T),
     Elsewhere(String),
 }
 
-fn follow(url: &str, hosts: &[String], ask: &dyn Fn(&str) -> Result<Answer, String>) -> Result<String, String> {
+fn follow<T>(url: &str, allowed: &dyn Fn(&str) -> Result<(), String>, ask: &dyn Fn(&str) -> Result<Answer<T>, String>) -> Result<T, String> {
     let mut url = url.to_string();
     for _ in 0..=MOST_REDIRECTS {
-        permitted(&url, hosts)?;
+        allowed(&url)?;
         match ask(&url)? {
             Answer::Body(b) => return Ok(b),
             Answer::Elsewhere(to) => url = url::Url::parse(&url).and_then(|u| u.join(&to)).map_err(|e| format!("{to} can't be asked for: {e}"))?.into(),
@@ -85,7 +110,40 @@ fn follow(url: &str, hosts: &[String], ask: &dyn Fn(&str) -> Result<Answer, Stri
     Err(format!("{url}: too many redirects"))
 }
 
-fn get(url: &str, lang: &str, left: Duration) -> Result<Answer, String> {
+pub(crate) fn download(url: &str, most: u64) -> Result<Option<Vec<u8>>, String> {
+    let began = Instant::now();
+    follow(url, &public, &|url| {
+        let host = mapache_io::http::host(url);
+        let mut answer = match ask(url, "en", WAIT.saturating_sub(began.elapsed()))? {
+            Ok(answer) => answer,
+            Err(to) => return Ok(Answer::Elsewhere(to)),
+        };
+        match answer.status().as_u16() {
+            404 | 410 => Ok(Answer::Body(None)),
+            200..=299 => match answer.body_mut().with_config().limit(most).read_to_vec() {
+                Ok(bytes) => Ok(Answer::Body(Some(bytes))),
+                Err(ureq::Error::BodyExceedsLimit(_)) => Err(messages::too_large(most.div_ceil(1 << 20))),
+                Err(e) => Err(messages::no_answer(host, &e.to_string())),
+            },
+            status => Err(messages::refused(host, status)),
+        }
+    })
+}
+
+fn get(url: &str, lang: &str, left: Duration) -> Result<Answer<Page>, String> {
+    let host = mapache_io::http::host(url);
+    let mut answer = match ask(url, lang, left)? {
+        Ok(answer) => answer,
+        Err(to) => return Ok(Answer::Elsewhere(to)),
+    };
+    if !answer.status().is_success() {
+        return Err(messages::refused(host, answer.status().as_u16()));
+    }
+    let time = kept::time(answer.headers());
+    answer.body_mut().with_config().limit(MOST_BODY).read_to_string().map(|text| Answer::Body((text, time))).map_err(|e| messages::no_answer(host, &e.to_string()))
+}
+
+fn ask(url: &str, lang: &str, left: Duration) -> Result<Result<ureq::http::Response<ureq::Body>, String>, String> {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     let agent = AGENT.get_or_init(|| {
         let config = mapache_io::http::config(WAIT).https_only(true).max_redirects(0).http_status_as_error(false).build();
@@ -93,17 +151,13 @@ fn get(url: &str, lang: &str, left: Duration) -> Result<Answer, String> {
     });
     let host = mapache_io::http::host(url);
     let answered = agent.get(url).header("Accept-Language", format!("{lang}, en;q=0.5")).config().timeout_global(Some(left.max(Duration::from_millis(1)))).build().call();
-    let mut answer = answered.map_err(|e| messages::no_answer(host, &e.to_string()))?;
-    let status = answer.status();
-    if status.is_redirection()
+    let answer = answered.map_err(|e| messages::no_answer(host, &e.to_string()))?;
+    if answer.status().is_redirection()
         && let Some(to) = answer.headers().get("location").and_then(|v| v.to_str().ok())
     {
-        return Ok(Answer::Elsewhere(to.to_string()));
+        return Ok(Err(to.to_string()));
     }
-    if !status.is_success() {
-        return Err(messages::refused(host, status.as_u16()));
-    }
-    answer.body_mut().with_config().limit(MOST_BODY).read_to_string().map(Answer::Body).map_err(|e| messages::no_answer(host, &e.to_string()))
+    Ok(Ok(answer))
 }
 
 #[derive(Debug)]
@@ -201,8 +255,8 @@ mod tests {
 
     #[test]
     fn a_redirect_is_looked_at_too() {
-        let to = |place: &'static str| move |url: &str| Ok(if url.ends_with("/start") { Answer::Elsewhere(place.into()) } else { Answer::Body(url.into()) });
-        let go = |place| follow("https://example.org/start", &hosts(), &to(place));
+        let to = |place: &'static str| move |url: &str| Ok(if url.ends_with("/start") { Answer::Elsewhere(place.into()) } else { Answer::Body(url.to_string()) });
+        let go = |place| follow("https://example.org/start", &|url| permitted(url, &hosts()).map(drop), &to(place));
         assert_eq!(go("/there").unwrap(), "https://example.org/there");
         assert_eq!(go("there").unwrap(), "https://example.org/there");
         assert_eq!(go("?page=2").unwrap(), "https://example.org/start?page=2");
@@ -211,6 +265,25 @@ mod tests {
             assert!(go(bad).is_err(), "{bad}");
         }
         assert!(go("/start").unwrap_err().contains("too many"));
+    }
+
+    #[test]
+    fn a_page_its_site_lets_keep_is_asked_for_once() {
+        let (kept, asked) = (Mutex::default(), std::cell::Cell::new(0));
+        let ask = |url: &str, lang: &str, time: Option<Duration>| {
+            let answer = once(&kept, url, lang, &|| {
+                asked.set(asked.get() + 1);
+                Ok(Answer::Body((format!("{url} {lang}"), time)))
+            });
+            assert!(matches!(answer, Ok(Answer::Body((text, _))) if text == format!("{url} {lang}")));
+            asked.get()
+        };
+        let minute = Some(Duration::from_secs(60));
+        assert_eq!([ask("a", "en", minute), ask("a", "en", minute)], [1, 1]);
+        assert_eq!(ask("a", "es", minute), 2, "in another language");
+        assert_eq!([ask("b", "en", None), ask("b", "en", None)], [3, 4], "it doesn't let it");
+        assert!(once(&kept, "c", "en", &|| Err("no".into())).is_err());
+        assert_eq!(ask("c", "en", minute), 5);
     }
 
     #[test]

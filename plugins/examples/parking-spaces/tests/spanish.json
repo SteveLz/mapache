@@ -1,0 +1,11 @@
+{
+  "data": "parking.osm",
+  "expect": {
+    "error": "Ahí no cabe ninguna plaza"
+  },
+  "language": "es",
+  "select": [
+    "w4"
+  ],
+  "tool": "draw"
+}

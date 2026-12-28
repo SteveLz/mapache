@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32, CursorIcon, Key, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use crate::finding_marks::{self, Mark, RowId, Spot};
 use crate::lanes_mesh::{owner_tile, tile_area, tile_content, tile_roads, way_box, LANE_TILE_M};
 use mapache_core::geo::ring_contains;
 use mapache_core::{flags, BBox, Command, DataSet, EastNorth, Edit, LatLon, NodeIdx, Prim, WayIdx};
@@ -279,6 +280,11 @@ pub struct MapView {
     pub note_lit: Option<i64>,
     pub note_clicked: Option<i64>,
     pub new_note_at: Option<LatLon>,
+    pub findings: Vec<Mark>,
+    pub findings_lit: Vec<RowId>,
+    pub finding_hover: Vec<RowId>,
+    pub finding_clicked: Option<RowId>,
+    finding_spots: Vec<Spot>,
     pub placing_note: bool,
     pub note_placed: Option<LatLon>,
     pub placing_shape: bool,
@@ -312,6 +318,13 @@ pub struct MapView {
 type StyleCache<K, V> = std::cell::RefCell<((u64, u64, usize, usize), FxHashMap<K, V>)>;
 
 type StyleImages = std::sync::Arc<FxHashMap<String, Vec<u8>>>;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Marker {
+    Note(usize),
+    Finding(usize),
+    Photo(usize),
+}
 
 impl Default for MapView {
     fn default() -> Self {
@@ -408,6 +421,11 @@ impl Default for MapView {
             note_lit: None,
             note_clicked: None,
             new_note_at: None,
+            findings: Vec::new(),
+            findings_lit: Vec::new(),
+            finding_hover: Vec::new(),
+            finding_clicked: None,
+            finding_spots: Vec::new(),
             placing_note: false,
             note_placed: None,
             placing_shape: false,
@@ -1094,7 +1112,8 @@ impl MapView {
             self.draw_overlays(&painter, &l.ds, l.selection(), preview);
             self.draw_marks(&painter, &l.ds);
         }
-        self.draw_markers(&painter);
+        self.finding_spots = finding_marks::spots(self.findings.iter().map(|m| self.to_screen(m.at.project())));
+        self.finding_hover = self.draw_markers(ui, &painter);
         self.help_rect = self.draw_mode_help(&painter);
         if self.placing_note
             && let Some(p) = response.hover_pos()
@@ -1527,7 +1546,8 @@ impl MapView {
             return;
         }
         let finished_at = if response.clicked() || response.double_clicked() { self.draw_finished_at.take() } else { self.draw_finished_at };
-        if response.double_clicked() {
+        let on_marker = self.drawing.is_none() && self.rect_mode.is_none() && finished_at.is_none() && !shift && click_pos.is_some_and(|p| self.marker_at(p).is_some());
+        if response.double_clicked() && !on_marker {
             if let Some(p) = click_pos
                 && !finished_at.is_some_and(|f| f.distance(p) < PICK_PX)
             {
@@ -2016,28 +2036,37 @@ impl MapView {
         painter.extend(shapes);
     }
 
-    fn marker_at(&self, p: Pos2) -> Option<Result<usize, usize>> {
+    fn marker_at(&self, p: Pos2) -> Option<Marker> {
         let closest = |pts: &mut dyn Iterator<Item = Pos2>, max: f32| pts.enumerate().map(|(i, q)| (i, q.distance(p))).filter(|(_, d)| *d <= max).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(i, _)| i);
         if let Some(i) = closest(&mut self.notes.iter().map(|(_, at, _)| self.to_screen(at.project()) - Vec2::new(0.0, 14.0)), 10.0) {
-            return Some(Ok(i));
+            return Some(Marker::Note(i));
         }
-        closest(&mut self.photos.iter().map(|(at, ..)| self.to_screen(at.project())), 8.0).map(Err)
+        if let Some(i) = self.finding_spots.iter().rposition(|s| s.is_on(p)) {
+            return Some(Marker::Finding(i));
+        }
+        closest(&mut self.photos.iter().map(|(at, ..)| self.to_screen(at.project())), 8.0).map(Marker::Photo)
     }
 
     fn marker_click(&mut self, p: Pos2) -> bool {
         match self.marker_at(p) {
-            Some(Ok(i)) => self.note_clicked = self.notes.get(i).map(|n| n.0),
-            Some(Err(i)) => self.photo_clicked = Some(i),
+            Some(Marker::Note(i)) => self.note_clicked = self.notes.get(i).map(|n| n.0),
+            Some(Marker::Finding(i)) => {
+                let row = |i: usize| self.findings.get(i).map(|m| m.row);
+                self.finding_clicked = self.finding_spots[i].next(|i| row(i).is_some_and(|r| self.findings_lit.contains(&r))).and_then(row);
+            }
+            Some(Marker::Photo(i)) => self.photo_clicked = Some(i),
             None => return false,
         }
         true
     }
 
-    fn draw_markers(&self, painter: &egui::Painter) {
+    fn draw_markers(&self, ui: &egui::Ui, painter: &egui::Painter) -> Vec<RowId> {
         let mut shapes = Vec::new();
         let busy = self.is_drawing() || self.picking_area || self.zooming_area || self.placing_note || self.placing_shape;
-        let hovered = painter.ctx().pointer_hover_pos().filter(|p| self.rect.contains(*p) && !busy).and_then(|p| self.marker_at(p));
-        let on_map = painter.ctx().pointer_hover_pos().and_then(|p| painter.ctx().layer_id_at(p)).is_some_and(|l| l.order == egui::Order::Background);
+        let hook = pointer_hook().map(|ll| self.to_screen(ll.project()));
+        let pointer = hook.or_else(|| painter.ctx().pointer_hover_pos());
+        let hovered = pointer.filter(|p| self.rect.contains(*p) && !busy).and_then(|p| self.marker_at(p));
+        let on_map = hook.is_some() || pointer.and_then(|p| painter.ctx().layer_id_at(p)).is_some_and(|l| l.order == egui::Order::Background);
         if hovered.is_some() && on_map {
             painter.ctx().set_cursor_icon(CursorIcon::Default);
         }
@@ -2050,7 +2079,7 @@ impl MapView {
                     continue;
                 }
                 let q = self.to_screen(at.project());
-                let hot = hovered == Some(Err(i));
+                let hot = hovered == Some(Marker::Photo(i));
                 if !hot && !taken.insert(((q.x / 7.0) as i32, (q.y / 7.0) as i32)) {
                     continue;
                 }
@@ -2072,10 +2101,30 @@ impl MapView {
                 }
             }
         }
+        painter.extend(std::mem::take(&mut shapes));
+        let pointed = match hovered {
+            Some(Marker::Finding(i)) if on_map => Some(i),
+            _ => None,
+        };
+        let of = |s: &Spot| s.marks.iter().filter_map(|&i| self.findings.get(i)).collect::<Vec<_>>();
+        let in_view = self.rect.expand(2.0 * crate::theme::ROW);
+        let mut on_top = Vec::new();
+        for (i, spot) in self.finding_spots.iter().enumerate().filter(|(_, s)| in_view.contains(s.at)) {
+            let marks = of(spot);
+            let Some(worst) = finding_marks::worst(&marks) else { continue };
+            if pointed == Some(i) || marks.iter().any(|m| self.findings_lit.contains(&m.row)) {
+                on_top.push((spot, worst));
+            } else {
+                finding_marks::draw(ui, painter, spot, worst, false);
+            }
+        }
+        for (spot, worst) in on_top {
+            finding_marks::draw(ui, painter, spot, worst, true);
+        }
         let pins = self.notes.iter().map(|&(id, at, open)| (Some(id), at, if open { Color32::from_rgb(0xe0, 0x45, 0x45) } else { Color32::from_rgb(0x4c, 0xb8, 0x5e) }));
         for (i, (id, at, color)) in pins.chain(self.new_note_at.map(|a| (None, a, Color32::from_rgb(0x47, 0x72, 0xb3)))).enumerate() {
             let q = self.to_screen(at.project());
-            let hot = hovered == Some(Ok(i)) || (id.is_some() && self.note_lit == id);
+            let hot = hovered == Some(Marker::Note(i)) || (id.is_some() && self.note_lit == id);
             let (r, lift) = if hot { (9.0, 17.0) } else { (7.0, 14.0) };
             let head = q - Vec2::new(0.0, lift);
             shapes.push(Shape::convex_polygon(vec![q, head + Vec2::new(-r * 0.7, 3.0), head + Vec2::new(r * 0.7, 3.0)], color, Stroke::NONE));
@@ -2084,6 +2133,22 @@ impl MapView {
             shapes.push(Shape::circle_filled(head, if hot { 2.8 } else { 2.2 }, Color32::WHITE));
         }
         painter.extend(shapes);
+        let Some(spot) = pointed.map(|i| &self.finding_spots[i]) else { return Vec::new() };
+        let marks = of(spot);
+        egui::Tooltip::always_open(painter.ctx().clone(), painter.layer_id(), egui::Id::unique("finding_mark"), egui::PopupAnchor::Position(spot.at)).gap(crate::theme::space::S).show(|ui| {
+            ui.set_max_width(crate::theme::ROW * 12.0);
+            const MOST: usize = 5;
+            for m in marks.iter().take(MOST) {
+                ui.label(&*m.title);
+            }
+            if marks.len() > MOST {
+                ui.label(crate::theme::hint(crate::i18n::trn("and {n} more", "and {n} more", marks.len() - MOST)));
+            }
+            if marks.len() > 1 {
+                ui.label(crate::theme::hint(crate::i18n::tr("Each click goes to the next one")));
+            }
+        });
+        marks.iter().map(|m| m.row).collect()
     }
 
     fn draw_note_cursor(&self, painter: &egui::Painter, at: Pos2) {
@@ -4422,6 +4487,27 @@ mod scroll_tests {
         assert!(scroll_from_pad(U::Point, Vec2::new(0.0, 3.0), S::Unknown, None));
         assert!(!scroll_from_pad(U::Line, Vec2::new(0.0, 0.5), S::Wheel, Some(true)));
         assert!(scroll_from_pad(U::Line, Vec2::new(0.0, 1.0), S::Momentum, None));
+    }
+}
+
+#[cfg(test)]
+mod marker_tests {
+    use super::*;
+
+    #[test]
+    fn a_click_on_a_findings_mark_is_for_its_list() {
+        let at = LatLon::from_degrees(0.0, 0.0);
+        let mark = |n: usize, at: LatLon| Mark { row: (0, n), at, severity: mapache_validator::Severity::Info, title: "x".into() };
+        let mut m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0)), center: at.project(), scale: 1.0, ..Default::default() };
+        m.findings = vec![mark(0, at), mark(1, LatLon::from_degrees(0.0, 0.002))];
+        let place = m.to_screen(at.project());
+        m.finding_spots = finding_marks::spots(m.findings.iter().map(|f| m.to_screen(f.at.project())));
+        assert!(!m.marker_click(place) && !m.marker_click(place - Vec2::new(0.0, 60.0)));
+        assert!(m.marker_click(place - Vec2::new(0.0, 18.0)));
+        assert_eq!(m.finding_clicked.take(), Some((0, 0)));
+        m.notes = vec![(7, at, true)];
+        assert!(m.marker_click(place - Vec2::new(0.0, 16.0)));
+        assert_eq!((m.note_clicked, m.finding_clicked), (Some(7), None));
     }
 }
 

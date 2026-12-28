@@ -434,10 +434,23 @@ impl ReviewPanel {
                         ui.add_space(crate::theme::space::M);
                     }
 
+                    let unchecked = editor.unchecked();
+                    if !unchecked.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(icons::with("triangle-alert", &crate::outliner::unchecked_text(&unchecked))).color(ink(ui, MODIFIED))).on_hover_text(crate::outliner::unchecked_why(&unchecked));
+                            if ui.button(tr("Show")).clicked() {
+                                out.push(Out::App("ui.show_issues"));
+                            }
+                        });
+                        ui.add_space(crate::theme::space::M);
+                    }
+
                     let (icon, color, text) = if errors > 0 {
                         ("circle-x", DELETED, trn("{n} error must be fixed before uploading", "{n} errors must be fixed before uploading", errors))
                     } else if warnings > 0 {
                         ("triangle-alert", MODIFIED, trn("{n} warning worth a look", "{n} warnings worth a look", warnings))
+                    } else if !unchecked.is_empty() {
+                        ("info", MODIFIED, tr("The other checks found no problems.").to_string())
                     } else {
                         ("circle-check", CREATED, tr("No problems found").to_string())
                     };

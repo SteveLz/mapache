@@ -72,6 +72,8 @@ pub struct Field {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub option_descriptions: BTreeMap<String, Text>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub option_icons: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub key_labels: BTreeMap<String, Text>,
     #[serde(default, skip_serializing_if = "Text::is_empty")]
     pub placeholder: Text,
@@ -173,6 +175,7 @@ impl Field {
             options: pick(&self.options, &over.options, |v| listed(v)),
             option_labels: pick(&self.option_labels, &over.option_labels, full),
             option_descriptions: pick(&self.option_descriptions, &over.option_descriptions, full),
+            option_icons: pick(&self.option_icons, &over.option_icons, full),
             key_labels: pick(&self.key_labels, &over.key_labels, full),
             placeholder: pick(&self.placeholder, &over.placeholder, |t| !t.is_empty()),
             universal: pick(&self.universal, &over.universal, some),
@@ -196,6 +199,7 @@ impl Field {
             options: self.options.clone(),
             option_labels: texts(&self.option_labels),
             option_descriptions: texts(&self.option_descriptions),
+            option_icons: self.option_icons.clone(),
             key_labels: texts(&self.key_labels),
             placeholder: self.placeholder.get(lang).unwrap_or_default().to_string(),
             universal: self.universal.unwrap_or(false),
@@ -296,6 +300,7 @@ pub(crate) fn from_languages(en: &mp::Pack, others: &[(&str, mp::Pack)]) -> (Vec
             options: f.options.clone(),
             option_labels: texts(&f.option_labels, &|p| at(p).map(|x| x.option_labels).unwrap_or_default()),
             option_descriptions: texts(&f.option_descriptions, &|p| at(p).map(|x| x.option_descriptions).unwrap_or_default()),
+            option_icons: f.option_icons.clone(),
             key_labels: texts(&f.key_labels, &|p| at(p).map(|x| x.key_labels).unwrap_or_default()),
             placeholder: text(&f.placeholder, &|p| at(p).map(|x| x.placeholder)),
             universal: f.universal.then_some(true),

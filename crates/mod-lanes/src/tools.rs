@@ -294,7 +294,7 @@ impl Tool for SetLanes {
                 let changes = tags::write_cycle(ds, w, &cycle, &oneway);
                 return Ok(lanes_output(ds, w, &changes));
             }
-            "tidy" if !l.tagged => return Ok(Output { command: Command::new("Set a road's lanes"), select: None }),
+            "tidy" if !l.tagged => return Ok(Output::new(Command::new("Set a road's lanes"))),
             "tidy" => {}
             k => return Err(format!("unknown key {k}")),
         }
@@ -376,7 +376,7 @@ impl Tool for SplitLanes {
         cmd.edits.extend(put);
         cmd.edits.extend(split.edits);
         let after = pieces.iter().find(|(_, ns)| ns.first() == Some(&cut)).map(|(p, _)| Prim::Way(*p));
-        Ok(Output { command: cmd, select: after.map(|p| vec![p]) })
+        Ok(Output { command: cmd, select: after.map(|p| vec![p]), message: None })
     }
 }
 
@@ -385,7 +385,7 @@ fn lanes_output(ds: &mut DataSet, w: mapache_core::WayIdx, changes: &[(String, O
     if !changes.is_empty() {
         cmd.push(Edit::Tags { prim: Prim::Way(w), tags: ds.tags_with(Prim::Way(w), changes.iter()) });
     }
-    Output { command: cmd, select: None }
+    Output::new(cmd)
 }
 
 fn markings(ds: &mut DataSet, w: mapache_core::WayIdx, l: &tags::Lanes, value: Option<&str>) -> Result<Output, String> {
@@ -414,7 +414,7 @@ fn oneway(ds: &mut DataSet, w: mapache_core::WayIdx, mut l: tags::Lanes, value: 
         _ => return Err("oneway must be yes or no".into()),
     };
     if (l.oneway != 0) == on {
-        return Ok(Output { command: Command::new("Set a road's lanes"), select: None });
+        return Ok(Output::new(Command::new("Set a road's lanes")));
     }
     let mut changes = vec![("oneway".to_string(), Some(value.unwrap_or_default().to_string()))];
     if l.tagged {
@@ -593,7 +593,7 @@ impl Tool for SnapKerbs {
         for (n, to) in moves {
             cmd.push(Edit::Coord { node: n, coord: to });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 

@@ -1,0 +1,35 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.0011,
+     40.0005
+    ]
+   },
+   "properties": {
+    "uuid": "00000001-0000-0000-0000-000000000000",
+    "item": 1170,
+    "class": 11703
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.0011,
+     40.00115
+    ]
+   },
+   "properties": {
+    "uuid": "00000004-0000-0000-0000-000000000000",
+    "item": 3040,
+    "class": 1
+   }
+  }
+ ]
+}

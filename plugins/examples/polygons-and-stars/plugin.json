@@ -1,0 +1,43 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.2",
+  "id": "polygons-and-stars",
+  "name": { "en": "Polygons and stars", "es": "Polígonos y estrellas" },
+  "description": {
+    "en": "Draws a regular polygon or a star around a point",
+    "es": "Dibuja un polígono regular o una estrella alrededor de un punto"
+  },
+  "version": "0.1.0",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "file": "plugin.js",
+  "tools": [
+    {
+      "id": "draw",
+      "name": { "en": "Polygon or star", "es": "Polígono o estrella" },
+      "description": {
+        "en": "Draws a regular polygon or a star around the selected point, such as a bandstand, a fountain or a fort. It has no tags: say what it is afterwards",
+        "es": "Dibuja un polígono regular o una estrella alrededor del punto seleccionado, como un quiosco de música, una fuente o un fuerte. No lleva etiquetas: di después qué es"
+      },
+      "icon": "star",
+      "applies": {
+        "types": ["node"],
+        "max": 1,
+        "hint": { "en": "Select one point, the center", "es": "Selecciona un punto, el centro" }
+      },
+      "params": [
+        {
+          "name": "shape",
+          "label": { "en": "Shape", "es": "Forma" },
+          "kind": "choice",
+          "default": "polygon",
+          "options": [{ "value": "polygon", "label": { "en": "Polygon", "es": "Polígono" } }, { "value": "star", "label": { "en": "Star", "es": "Estrella" } }]
+        },
+        { "name": "corners", "label": { "en": "Corners", "es": "Esquinas" }, "kind": "count", "min": 3, "max": 60 },
+        { "name": "radius", "label": { "en": "Center to corner", "es": "Del centro a la esquina" }, "kind": "number", "default": 5, "min": 0.5, "max": 500, "unit": "m" },
+        { "name": "turned", "label": { "en": "Turned", "es": "Giro" }, "kind": "number", "default": 0, "min": 0, "max": 360, "unit": "°" },
+        { "name": "inner", "label": { "en": "Inner corners (stars)", "es": "Esquinas interiores (estrellas)" }, "kind": "number", "default": 38, "min": 10, "max": 95, "unit": "%" }
+      ]
+    }
+  ]
+}

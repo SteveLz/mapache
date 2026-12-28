@@ -111,11 +111,23 @@ pub fn restore_pins(l: &mut mapache_editor::Layer, pins: &[PinEntry]) {
 pub struct ReferenceEntry {
     pub name: String,
     pub path: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
     pub visible: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub task_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
+}
+
+impl ReferenceEntry {
+    pub fn of(r: &mapache_editor::ReferenceLayer) -> Self {
+        ReferenceEntry { name: r.name.clone(), path: r.path.clone(), url: r.url.clone(), visible: r.visible, task_url: r.task.as_ref().map(|t| t.boundary_url()), site: r.task.as_ref().and_then(|t| t.site.clone()) }
+    }
+
+    pub fn address(&self) -> Option<&str> {
+        self.url.as_deref().or_else(|| self.task_url.as_deref().filter(|_| !self.path.is_file()))
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -178,6 +190,24 @@ mod tests {
         ed.run_id("selection.set", serde_json::json!({"ids": ["n2", "n-1"]})).unwrap();
         ed.run_id("tool.delete", serde_json::json!({})).unwrap();
         assert_eq!(pins(ed.layer().unwrap()), [PinEntry { name: "Plaza".into(), objects: vec!["n1".into()] }]);
+    }
+
+    #[test]
+    fn downloaded_references_keep_their_address() {
+        let mut e = mapache_editor::Editor::new();
+        let data = || mapache_io::vector::read_geojson(r#"{"type":"Point","coordinates":[6,45]}"#).unwrap();
+        let task = "https://tm.example.org/api/v2/projects/5/tasks/queries/xml/?tasks=1";
+        e.add_reference_from("https://example.org/a%20walk.gpx?v=2", data(), None, None);
+        e.add_reference_from(task, data(), Some("Task 1".into()), Some("https://tasks.example.org"));
+        e.add_reference("/tmp/mine.gpx".into(), data());
+        let saved = serde_json::to_string(&e.references().iter().map(ReferenceEntry::of).collect::<Vec<_>>()).unwrap();
+        let back: Vec<ReferenceEntry> = serde_json::from_str(&saved).unwrap();
+        assert_eq!(back.iter().map(|r| (r.name.as_str(), r.address())).collect::<Vec<_>>(), [("a walk.gpx", Some("https://example.org/a%20walk.gpx?v=2")), ("Task 1", Some(task)), ("mine.gpx", None)]);
+        assert_eq!(back[1].site.as_deref(), Some("https://tasks.example.org"));
+
+        let old = |path: &str| serde_json::from_value::<ReferenceEntry>(serde_json::json!({ "name": "Task 1", "path": path, "visible": true, "task_url": task })).unwrap();
+        assert_eq!(old("/nowhere/mapache-1-reference-0.osm").address(), Some(task));
+        assert_eq!(old(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).address(), None);
     }
 
     #[test]

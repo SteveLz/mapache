@@ -994,7 +994,7 @@ fn gaps(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, aft
             use mapache_mod_analysis::coverage::Heuristic as H;
             let layer = g.layer;
             let refs: Vec<mapache_editor::ReferenceLayer> = match (g.rule, editor.references().get(layer)) {
-                (GapRule::Reference, Some(r)) => vec![mapache_editor::ReferenceLayer { uid: r.uid, name: r.name.clone(), path: r.path.clone(), data: r.data.clone(), visible: r.visible, task: None }],
+                (GapRule::Reference, Some(r)) => vec![mapache_editor::ReferenceLayer { uid: r.uid, name: r.name.clone(), path: r.path.clone(), url: None, data: r.data.clone(), visible: r.visible, task: None }],
                 _ => Vec::new(),
             };
             let h = match g.rule {

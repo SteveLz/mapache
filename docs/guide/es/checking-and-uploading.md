@@ -78,7 +78,8 @@ propiedades. Con clic derecho en un problema, **Copiar ids** copia los
 ids de todos sus objetos. La pestaña abarca lo que has cambiado y las
 relaciones que lo contienen; para comprobar todos los datos cargados, usa
 [Análisis](modules/analysis.md). **Corregir** repara un problema mediante
-una edición que puedes deshacer. El icono del ojo ignora
+una edición que puedes deshacer. Antes, pasa el puntero por él para ver qué
+cambiaría, en palabras y en el mapa. El icono del ojo ignora
 un aviso (con clic derecho puedes ignorar todos los de ese tipo o
 desactivar su comprobación o la regla del pack de forma permanente); los
 errores no se pueden ignorar. En **Ajustes → Validación** puedes ver lo
@@ -88,7 +89,7 @@ origen, junto con un botón para seleccionarlos todos.
 
 Un problema que afecta a una sola clave también aparece bajo su campo y
 su etiqueta en el panel de propiedades al seleccionar el objeto, con su
-corrección como botón: un valor que no encaja con su campo (una web o un
+corrección como botón (pasa el puntero por él para ver qué cambiaría): un valor que no encaja con su campo (una web o un
 correo que no son una dirección), un teléfono o un horario no válidos,
 la comprobación de un módulo sobre una etiqueta o la regla de un pack.
 La clave sale de la propia regla: la que cambia su corrección, la que

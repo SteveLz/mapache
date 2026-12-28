@@ -38,7 +38,7 @@ make good data that follows the community's practices.
   as you pan and zoom.
 - **Dark or light, in your language.** Pick the theme you like, or let
   it follow your computer's, and use the interface in English, Spanish
-  or Brazilian Portuguese (German in progress).
+  or Brazilian Portuguese (German and Japanese in progress).
 
   ![The light theme](docs/images/light.webp)
 
@@ -121,7 +121,7 @@ started](https://oxcar.github.io/mapache/guide/getting-started) has the first st
 - [User guide](https://oxcar.github.io/mapache/guide/): getting started, editing, presets,
   the map, checking and uploading, modules, automation, and a reference of
   every action and MCP tool.
-- [Writing a plugin](plugins/README.md): what one can do, three examples
+- [Writing a plugin](plugins/README.md): what one can do, five examples
   explained, and a [reference](plugins/REFERENCE.md) of every field and limit.
 - [Writing a pack](packs/README.md): presets, fields and rules, with no code.
 
@@ -172,6 +172,7 @@ translations 🌐 and documentation 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/hanming5"><img src="https://avatars.githubusercontent.com/u/249250047?v=4?s=80" width="80px;" alt="Han Ming"/><br /><sub><b>Han Ming</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3Ahanming5" title="Bug reports">🪲</a> <a href="https://github.com/oxcar/mapache/commits?author=hanming5" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Hungtof"><img src="https://avatars.githubusercontent.com/u/370360852?v=4?s=80" width="80px;" alt="Hungtof"/><br /><sub><b>Hungtof</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3AHungtof" title="Bug reports">🪲</a> <a href="#translation-Hungtof" title="Translation">🌐</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/SteveLz"><img src="https://avatars.githubusercontent.com/u/16166770?v=4?s=80" width="80px;" alt="SteveLz"/><br /><sub><b>SteveLz</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3ASteveLz" title="Bug reports">🪲</a> <a href="#ideas-SteveLz" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/soba-n-256"><img src="https://avatars.githubusercontent.com/u/288570736?v=4?s=80" width="80px;" alt="soba-n"/><br /><sub><b>soba-n</b></sub></a><br /><a href="#translation-soba-n-256" title="Translation">🌐</a></td>
     </tr>
   </tbody>
 </table>

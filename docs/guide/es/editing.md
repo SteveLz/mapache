@@ -271,8 +271,17 @@ ambos editores. Consulta la referencia completa en
   **Descargar vías y relaciones que lo usan** antes de editar cerca del
   borde de la zona descargada.
 - **Capas de referencia (`Ctrl+⇧+O` / `⇧⌘O`)**: abre archivos GeoJSON,
-  KML, KMZ o Shapefile. Haz clic en un polígono para **Descargar datos
-  de OSM dentro**, o en una línea para **Descargar a lo largo**.
+  KML, KMZ o Shapefile. Mientras tus capas de datos estén vacías, el mapa
+  va a la capa nueva. Haz clic en un polígono para **Descargar datos de
+  OSM dentro**, o en una línea para **Descargar a lo largo**.
+- **Capas de referencia de la web** (**Archivo → Abrir capa de referencia
+  desde una dirección…**, o **Capas → Referencia → + → Abrir desde una
+  dirección…**): pega la dirección de un archivo GPX, GeoJSON, KML, KMZ u
+  OSM (hasta 64 MB) que se abra sin iniciar sesión. Tiene que ser la del
+  propio archivo, no la de la página que lo enlaza. Una sesión guardada
+  lo descarga de nuevo al abrirla. Que un archivo se pueda ver no
+  significa que sus datos puedan ir a OSM: comprueba su licencia antes de
+  copiar nada de él.
 - **Sesiones y capas**: **Archivo → Guardar sesión…** guarda todas las
   capas abiertas, ediciones, imágenes y la vista en un único archivo
   `.mapache`. Cada capa de datos solo puede subirse al servidor del que
@@ -373,6 +382,12 @@ que tienen opciones ajustables se aplican al instante con los últimos
 valores usados; junto a la columna de herramientas aparece un panel con
 el nombre de la herramienta para ajustar sus parámetros y ver el
 resultado en vivo.
+
+Si hay herramientas que nunca usas, haz clic derecho en una de la columna
+→ **Ocultar esta herramienta**, o elígelas en **Ajustes → Herramientas**,
+una a una o por grupos enteros. Dejan de aparecer en la columna de
+herramientas y en el menú radial. Siguen en el menú **Herramientas** y en
+la barra de comandos, y sus atajos funcionan.
 
 ## Relaciones
 

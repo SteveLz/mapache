@@ -14,3 +14,6 @@ mapache-validator.workspace = true
 mapache-editor.workspace = true
 serde_json.workspace = true
 rustc-hash.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"

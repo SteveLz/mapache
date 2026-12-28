@@ -61,6 +61,8 @@ pub struct Settings {
     pub tag_hints_off: bool,
     #[serde(default)]
     pub mode_help_off: bool,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub hidden_tools: std::collections::BTreeSet<String>,
     #[serde(default)]
     pub overpass: String,
     #[serde(default)]
@@ -783,6 +785,19 @@ mod file_tests {
         std::fs::write(&path, serde_json::to_string(&s).unwrap()).unwrap();
         let back = load_settings(&path);
         assert_eq!((back.empty_drag.as_str(), back.trackpad_scroll.as_str(), back.scroll_reversed), ("pan", "pan", true));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn hidden_tools_are_kept() {
+        let d = temp("tools");
+        let path = d.join("settings.json");
+        std::fs::write(&path, "{}").unwrap();
+        let s = load_settings(&path);
+        assert!(s.hidden_tools.is_empty() && !serde_json::to_string(&s).unwrap().contains("hidden_tools"));
+        let s = Settings { hidden_tools: ["rotate".to_string()].into(), ..s };
+        std::fs::write(&path, serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(load_settings(&path).hidden_tools, ["rotate".to_string()].into());
         let _ = std::fs::remove_dir_all(&d);
     }
 

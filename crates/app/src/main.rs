@@ -47,6 +47,8 @@ mod object_menu;
 mod ontology_ui;
 mod analysis_ui;
 mod outliner;
+mod finding_marks;
+mod fix_preview;
 mod plugin_lists;
 mod plugins_ui;
 mod panel_order;
@@ -54,14 +56,16 @@ mod pictures;
 mod photos;
 mod query_ui;
 mod download_object_ui;
+mod reference_address_ui;
 mod remote;
 mod agent;
 
-const AGENT_TASKS: &[&str] = &["file.open", "reference.open", "osm.download", "osm.update", "osm.download_referrers", "osm.download_object", "osm.update_areas", "relation.download_members", "osm.download_query", "osm.download_along", "osm.download_polygon", "osm.conflicts", "validator.get_josm_rules", "pack.install", "pack.restore"];
+const AGENT_TASKS: &[&str] = &["file.open", "reference.open", "reference.download", "osm.download", "osm.update", "osm.download_referrers", "osm.download_object", "osm.update_areas", "relation.download_members", "osm.download_query", "osm.download_along", "osm.download_polygon", "osm.conflicts", "validator.get_josm_rules", "pack.install", "pack.restore"];
 mod review;
 mod session;
 mod settings_ui;
 mod tag_hints;
+mod tools_ui;
 mod junction_ui;
 mod connections_ui;
 mod lanes_ui;
@@ -196,7 +200,7 @@ enum Job {
     Conflicts(String, Vec<(mapache_core::OsmType, i64, u32)>),
     History(mapache_core::OsmId, Option<String>),
     Import(String),
-    ImportReference(String, loader::RefMeta),
+    ReferenceFrom { url: String, name: Option<String>, site: Option<String> },
     JosmRules,
     InstallStyle(String, String, String),
     StyleFile(style_files::Copy),
@@ -247,7 +251,7 @@ struct App {
     room_bottom: f32,
     editor: Editor,
     plugins: mapache_plugins::Plugins,
-    plugin_asked: Option<mapache_plugins::Candidate>,
+    plugin_adding: plugins_ui::Adding,
     map: MapView,
     props: Props,
     palette: Palette,
@@ -260,6 +264,7 @@ struct App {
     style_files_looked: Option<std::time::Instant>,
     style_file_seen: Option<(String, u64)>,
     preview: Option<((String, u64, u64), Result<Command, String>)>,
+    preview_trial: u64,
     preview_asked: Option<String>,
     had_focus: bool,
     focus_seen: Option<egui::Id>,
@@ -326,6 +331,7 @@ struct App {
     wikidata_facts: Option<std::sync::mpsc::Receiver<()>>,
     query_win: query_ui::QueryWindow,
     object_win: download_object_ui::ObjectWindow,
+    reference_address: reference_address_ui::ReferenceAddress,
     replace_win: replace_ui::ReplaceWindow,
     recent: recent_selections::RecentSelections,
     wiki: wiki_ui::Wiki,
@@ -465,7 +471,7 @@ impl App {
             room_bottom: 0.0,
             editor,
             plugins,
-            plugin_asked: None,
+            plugin_adding: Default::default(),
             map: MapView::default(),
             props: Props::default(),
             palette: Palette::default(),
@@ -478,6 +484,7 @@ impl App {
             style_files_looked: None,
             style_file_seen: None,
             preview: None,
+            preview_trial: 0,
             preview_asked: None,
             had_focus: false,
             focus_seen: None,
@@ -542,6 +549,7 @@ impl App {
             tool_params: Default::default(),
             query_win: Default::default(),
             object_win: Default::default(),
+            reference_address: Default::default(),
             replace_win: Default::default(),
             recent: Default::default(),
             wiki: Default::default(),
@@ -1038,6 +1046,14 @@ impl App {
                 }
                 return;
             }
+            "reference.download" => {
+                let text = |k: &str| call.params.get(k).and_then(Value::as_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+                match text("url") {
+                    Some(url) => self.queue_job(Job::ReferenceFrom { url, name: text("name"), site: text("site") }),
+                    None => self.warn("missing \"url\""),
+                }
+                return;
+            }
             "photos.add_folder" => {
                 let dir = call.params.get("path").and_then(Value::as_str).map(PathBuf::from).or_else(|| crate::file_dialog::FileDialog::new().set_title(tr("Folder with geotagged photos")).pick_folder());
                 if let Some(d) = dir {
@@ -1175,6 +1191,9 @@ impl App {
                     self.keep_view = false;
                     let secs = v["millis"].as_f64().unwrap_or(0.0) / 1000.0;
                     self.set_status(trf("Opened in {s} s", &[("s", &format!("{secs:.1}"))]));
+                }
+                if call.action == "gpx.open" {
+                    self.frame_new_reference();
                 }
                 let _ = is_goto;
                 if let Some(id) = preset_used {
@@ -1360,7 +1379,11 @@ impl App {
     }
 
     fn start_next_load(&mut self) {
-        if self.loading.is_some() || self.open_queue.is_empty() {
+        if self.loading.is_some() {
+            return;
+        }
+        if self.open_queue.is_empty() {
+            self.keep_view = false;
             return;
         }
         let ctx = self.ctx.clone();
@@ -1369,7 +1392,7 @@ impl App {
         self.loading = Some(match job {
             Job::Open(p) => loader::Loading::open(p, self.map.look.clone(), ctx),
             Job::Reference(p, meta) => loader::Loading::reference(p, meta, ctx),
-            Job::ImportReference(url, meta) => loader::Loading::import_reference(url, meta, ctx),
+            Job::ReferenceFrom { url, name, site } => loader::Loading::reference_from(url, name, site, ctx),
             Job::Download(d) => {
                 log::write(&download_line(&d));
                 loader::Loading::download(d, ctx)
@@ -1414,6 +1437,11 @@ impl App {
             && e != "cancelled"
         {
             self.query_win.show_failed(q, e);
+        }
+        if let (Some(url), Err(e)) = (&l.reference, &result)
+            && e != "cancelled"
+        {
+            self.reference_address.download_failed(url, e);
         }
         let for_window = l.objects.is_some() && l.objects.as_ref() == self.object_win.waiting();
         if let (true, Err(e)) = (for_window, &result) {
@@ -1488,23 +1516,21 @@ impl App {
                 }
             }
             Ok(loader::Done::Reference { path, data, meta }) => {
-                let bbox = data.bbox();
-                let n = data.features.len();
-                let name = meta.name.clone().unwrap_or_else(|| path.file_name().unwrap_or_default().to_string_lossy().into_owned());
                 self.editor.record(ActionCall::new("reference.open", meta.params(&path)));
                 let task = meta.task_url.as_deref().and_then(|u| mapache_editor::tasking::TaskArea::from_url(u, meta.site.as_deref()));
-                let task_msg = task.as_ref().map(|t| trf("Task {tasks} of Tasking Manager project #{project}. The review points out changes outside it", &[("tasks", &t.task_list()), ("project", &t.project)]));
                 self.editor.add_reference_as(path, data, meta.name, task);
-                if !self.keep_view {
-                    self.outliner.tab = outliner::Tab::Layers;
+                self.reference_added();
+            }
+            Ok(loader::Done::ReferenceFrom { url, data, name, site }) => {
+                let mut call = ActionCall::new("reference.download", json!({ "url": url }));
+                for (k, v) in [("name", &name), ("site", &site)] {
+                    if let Some(v) = v {
+                        call.params[k] = json!(v);
+                    }
                 }
-                if self.editor.layer().is_none() && !self.keep_view {
-                    self.zoom_target = Some(bbox);
-                }
-                match task_msg {
-                    Some(m) => self.set_status(m),
-                    None => self.set_status(i18n::trnf("{name}: {n} feature · click a line or polygon to download the OSM data along or inside it", "{name}: {n} features · click a line or polygon to download the OSM data along or inside it", n, &[("name", &name)])),
-                }
+                self.editor.record(call);
+                self.editor.add_reference_from(&url, data, name, site.as_deref());
+                self.reference_added();
             }
             Ok(loader::Done::SignedIn(account, wanted)) => {
                 'signed: {
@@ -1735,10 +1761,7 @@ impl App {
                 self.remote_after = Some((ids, add_tags, true));
                 self.run(ActionCall::new("osm.download_object", json!({ "ids": list, "new_layer": new_layer, "members": members, "referrers": referrers, "server": server })));
             }
-            C::Import { url, read_only: true, name, origin, .. } => {
-                let task_url = mapache_editor::tasking::TaskArea::from_url(&url, None).map(|_| url.clone());
-                self.queue_job(Job::ImportReference(url, loader::RefMeta { name, task_url, site: origin }));
-            }
+            C::Import { url, read_only: true, name, origin, .. } => self.queue_job(Job::ReferenceFrom { url, name, site: origin }),
             C::Import { url, .. } => self.queue_job(Job::Import(url)),
             C::AddNode { at, tags } => {
                 self.ensure_layer();
@@ -2204,7 +2227,7 @@ impl App {
         let done = match self.agents.as_ref().and_then(|a| a.waiting.as_ref()) {
             Some(agent::Waiting::Task(_)) => tasks_idle,
             Some(agent::Waiting::Thread(rx)) => !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)),
-            Some(agent::Waiting::Then(..)) => true,
+            Some(agent::Waiting::Then(..) | agent::Waiting::Found(..)) => true,
             Some(agent::Waiting::Checks { since, .. }) => !self.editor.checking() || since.elapsed() > agent::CHECKS_WAIT,
             None => false,
         };
@@ -2223,6 +2246,31 @@ impl App {
                     }
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => call.answer(Err("the download stopped".into())),
+            }
+        }
+        if done && matches!(self.agents.as_ref().and_then(|a| a.waiting.as_ref()), Some(agent::Waiting::Found(..)))
+            && let Some(agent::Waiting::Found(rx, call)) = self.agents.as_mut().and_then(|a| a.waiting.take())
+        {
+            let next = match rx.try_recv() {
+                Ok(Ok(found)) => match self.editor.review_with(&ActionCall::new(call.action.clone(), call.params.clone()), &found) {
+                    Some(review) => Some(answer_away(ctx, call, review)),
+                    None => {
+                        call.answer(Ok(found));
+                        None
+                    }
+                },
+                Ok(Err(e)) => {
+                    call.answer(Err(e));
+                    None
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => Some(agent::Waiting::Found(rx, call)),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    call.answer(Err("the plugin stopped".into()));
+                    None
+                }
+            };
+            if let Some(a) = self.agents.as_mut() {
+                a.waiting = next;
             }
         }
         match self.agents.as_ref().and_then(|a| a.waiting.as_ref()) {
@@ -2246,7 +2294,7 @@ impl App {
                     } else if call.action == "data.review" {
                         self.agent_run(&client, &grants, &call.action, call.params.clone())
                     } else {
-                        Ok(self.editor.layer().map_or(Value::Null, |l| mapache_validator::to_json(&l.ds, self.editor.issues())))
+                        Ok(self.editor.issues_json())
                     };
                     call.answer(r);
                 }
@@ -2317,15 +2365,15 @@ impl App {
                 match self.editor.refusal(&c, &grants) {
                     Some(why) => call.answer(Err(why)),
                     None => {
-                        let (tx, rx) = std::sync::mpsc::channel();
-                        let ctx = ctx.clone();
-                        std::thread::spawn(move || {
-                            call.answer(work());
-                            let _ = tx.send(());
-                            ctx.request_repaint();
-                        });
+                        let waiting = if call.action.starts_with("plugin.") {
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            loader::reply(&tx, ctx, work);
+                            agent::Waiting::Found(rx, call)
+                        } else {
+                            answer_away(ctx, call, work)
+                        };
                         if let Some(a) = self.agents.as_mut() {
-                            a.waiting = Some(agent::Waiting::Thread(rx));
+                            a.waiting = Some(waiting);
                         }
                         break;
                     }
@@ -2873,6 +2921,7 @@ impl App {
             }
             "app.query_download" => self.query_win.show(),
             "app.download_object" => self.object_win.show(None),
+            "app.reference_address" => self.reference_address.show(),
             "app.add_pack" => {
                 if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Packs, rule files and preset files"), &["json", "ttl", "owl", "xml", "mapcss"]).pick_file() {
                     self.install_pack(json!({ "path": p.to_string_lossy() }));
@@ -3308,6 +3357,28 @@ impl App {
     }
 
     fn update_preview(&mut self) {
+        if self.preview_trial != self.editor.trials() {
+            self.preview = None;
+        }
+        self.work_out_preview();
+        self.preview_trial = self.editor.trials();
+    }
+
+    fn work_out_preview(&mut self) {
+        let mut pointed = None;
+        for fixes in [&mut self.outliner.fixes, &mut self.props.key_issues.fixes] {
+            if fixes.take_asked() {
+                pointed = Some(fixes);
+            }
+        }
+        if let Some(fixes) = pointed {
+            let Some(l) = self.editor.layer() else { return };
+            let key = ("a fix".to_string(), l.selection_version(), l.ds.generation());
+            if !fixes.is_said() || self.preview.as_ref().is_none_or(|(k, _)| *k != key) {
+                self.preview = fixes.work_out(&mut self.editor).map(|r| (key, r));
+            }
+            return;
+        }
         let asked = self.props.preview_call.as_ref().or(self.map.click_preview.as_ref()).and_then(|c| c.action.strip_prefix("tool.").map(|t| (t.to_string(), c.params.clone())));
         self.preview_asked = asked.as_ref().map(|(t, p)| format!("{t}|{p}"));
         let (tool, params) = match (self.hovered_tool.clone(), asked) {
@@ -3384,7 +3455,7 @@ impl App {
         for (_, list) in self.editor.tool_sections() {
             let mut group = Vec::new();
             for i in list {
-                if matches!(i.id, "move" | "purge") || i.category == mapache_tools::Category::Panel || !self.tool_applies(i.id) {
+                if !tools_ui::can_show(i) || self.settings.hidden_tools.contains(i.id) || !self.tool_applies(i.id) {
                     continue;
                 }
                 let t = (i.id.to_string(), i.name.to_string(), keymap::display(&format!("tool.{}", i.id)), i.icon);
@@ -3467,6 +3538,25 @@ impl App {
         }
     }
 
+    fn frame_new_reference(&mut self) {
+        if !self.keep_view && !self.editor.has_data() {
+            self.zoom_target = self.editor.references().last().map(|r| r.data.bbox());
+        }
+    }
+
+    fn reference_added(&mut self) {
+        if !self.keep_view {
+            self.outliner.tab = outliner::Tab::Layers;
+        }
+        self.frame_new_reference();
+        let Some(r) = self.editor.references().last() else { return };
+        let said = match &r.task {
+            Some(t) => trf("Task {tasks} of Tasking Manager project #{project}. The review points out changes outside it", &[("tasks", &t.task_list()), ("project", &t.project)]),
+            None => i18n::trnf("{name}: {n} feature · click a line or polygon to download the OSM data along or inside it", "{name}: {n} features · click a line or polygon to download the OSM data along or inside it", r.data.features.len(), &[("name", &r.name)]),
+        };
+        self.set_status(said);
+    }
+
     fn save_session(&mut self, path: PathBuf) {
         let center = LatLon::from_en(self.map.center);
         let file = session::SessionFile {
@@ -3478,7 +3568,7 @@ impl App {
                 .editor
                 .references()
                 .iter()
-                .map(|r| session::ReferenceEntry { name: r.name.clone(), path: r.path.clone(), visible: r.visible, task_url: r.task.as_ref().map(|t| t.boundary_url()), site: r.task.as_ref().and_then(|t| t.site.clone()) })
+                .map(session::ReferenceEntry::of)
                 .collect(),
             imagery: self.imagery.entries(),
             photos: self.photos.layers.iter().filter(|(s, _)| *s != photos::Source::Local).map(|(s, _)| s.name().to_string()).chain(self.photos.local_dirs.iter().map(|d| format!("folder:{}", d.display()))).collect(),
@@ -3551,7 +3641,9 @@ impl App {
             self.run(ActionCall::new("layer.activate", json!({ "index": i })));
         }
         for r in &file.references {
-            if r.path.is_file() {
+            if let Some(url) = r.address() {
+                self.queue_job(Job::ReferenceFrom { url: url.to_string(), name: Some(r.name.clone()), site: r.site.clone() });
+            } else if r.path.is_file() {
                 self.queue_job(Job::Reference(r.path.clone(), loader::RefMeta { name: Some(r.name.clone()), task_url: r.task_url.clone(), site: r.site.clone() }));
             } else {
                 problems.push(trf("{name} isn't at {path} any more", &[("name", &r.name), ("path", &r.path.display().to_string())]));
@@ -3575,7 +3667,7 @@ impl App {
         self.handle_events();
         let (lat, lon, scale) = file.view;
         self.set_view(lat, lon, scale);
-        self.keep_view = true;
+        self.keep_view = self.loading.is_some();
         let w = &file.windows;
         if let Some(v) = w.left {
             self.show_left = v;
@@ -3632,10 +3724,17 @@ impl App {
             files.push(s.clone());
         } else {
             files.extend(self.editor.layers().iter().filter_map(|l| l.path.clone()));
-            files.extend(self.editor.references().iter().map(|r| r.path.clone()));
+            files.extend(self.editor.references().iter().filter(|r| r.url.is_none()).map(|r| r.path.clone()));
         }
         let imagery = session::imagery_values(&self.imagery.entries());
-        let downloads = if self.session_path.is_some() { Vec::new() } else { self.session_downloads.clone() };
+        let mut downloads = Vec::new();
+        if self.session_path.is_none() {
+            downloads.extend(self.session_downloads.iter().cloned());
+            downloads.extend(self.editor.references().iter().filter_map(|r| {
+                let params = json!({ "url": r.url.as_ref()?, "name": r.name, "site": r.task.as_ref().and_then(|t| t.site.clone()) });
+                Some(mapache_editor::config::RecentDownload { action: "reference.download".into(), params, label: r.name.clone(), at: cache::now(), server: self.editor.server.key() })
+            }));
+        }
         mapache_editor::config::LastWork { files, downloads, imagery, view: Some((center.lat(), center.lon(), self.map.scale)), server: self.editor.server.key() }
     }
 
@@ -3661,6 +3760,7 @@ impl App {
         if let Some((lat, lon, scale)) = w.view {
             self.set_view(lat, lon, scale);
             self.zoom_pending = false;
+            self.keep_view = self.loading.is_some();
         }
     }
 
@@ -3761,6 +3861,7 @@ impl App {
         self.wiki = Default::default();
         self.query_win = Default::default();
         self.object_win = Default::default();
+        self.reference_address = Default::default();
         self.notes = Default::default();
         let token = std::mem::take(&mut self.photos.mapillary_token);
         self.photos = Default::default();
@@ -3809,7 +3910,7 @@ impl App {
     }
 
     fn plugins_out(&mut self, out: plugins_ui::Out) {
-        use plugins_ui::Out;
+        use plugins_ui::{Adding, Out};
         self.settings_win.said = None;
         let done = match out {
             Out::Choose => {
@@ -3818,13 +3919,24 @@ impl App {
                 }
                 return;
             }
-            Out::Refuse => {
-                self.plugin_asked = None;
+            Out::Download(typed) => {
+                match mapache_plugins::Address::parse(&typed) {
+                    Ok(address) => self.plugin_adding = Adding::download(&self.ctx, address, None),
+                    Err(e) => self.plugin_refused(&e),
+                }
                 return;
             }
-            Out::Accept => match self.plugin_asked.take() {
-                Some(c) => self.plugins.add(&mut self.editor, c).map_err(|e| trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
-                None => return,
+            Out::Look(id, address) => {
+                self.plugin_adding = Adding::download(&self.ctx, address, Some(id));
+                return;
+            }
+            Out::Refuse => {
+                self.plugin_adding = Adding::None;
+                return;
+            }
+            Out::Accept => match std::mem::take(&mut self.plugin_adding) {
+                Adding::Asked(c) => self.plugins.add(&mut self.editor, *c).map_err(|e| trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+                _ => return,
             },
             Out::SetOn(id, on) => self.plugins.set_on(&mut self.editor, &id, on),
             Out::SetFollow(id, on) => self.plugins.set_follow(&mut self.editor, &id, on),
@@ -3838,9 +3950,13 @@ impl App {
 
     fn ask_plugin(&mut self, folder: &std::path::Path) {
         match mapache_plugins::Candidate::read(folder, i18n::current()) {
-            Ok(c) => self.plugin_asked = Some(c),
-            Err(e) => self.settings_win.say("plugins", trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+            Ok(c) => self.plugin_adding = plugins_ui::Adding::Asked(Box::new(c)),
+            Err(e) => self.plugin_refused(&e),
         }
+    }
+
+    fn plugin_refused(&mut self, why: &str) {
+        self.settings_win.say("plugins", trf("It can't be added: {why}", &[("why", &i18n::tr_msg(why))]));
     }
 
     fn follow_plugins(&mut self, ctx: &egui::Context) {
@@ -4465,6 +4581,9 @@ impl eframe::App for App {
         self.poll_pack_install();
         self.follow_pack_files(&ctx);
         self.follow_plugins(&ctx);
+        if let Err(why) = self.plugin_adding.poll(&self.plugins) {
+            self.plugin_refused(&why);
+        }
         self.follow_style_files(&ctx);
         self.keep_default_packs(&ctx);
         self.poll_wikidata_facts();
@@ -4922,7 +5041,7 @@ impl eframe::App for App {
         }
 
         let format = frame.wgpu_render_state().map(|rs| rs.target_format);
-        let preview = self.preview.as_ref().and_then(|(_, r)| r.as_ref().ok()).cloned();
+        let preview = self.preview.as_ref().filter(|_| self.preview_trial == self.editor.trials()).and_then(|(_, r)| r.as_ref().ok()).cloned();
         let hovered = self.outliner.change_hover.take().or_else(|| self.debug.change_hover.as_deref().and_then(|id| self.editor.resolve(id).ok()));
         self.map.before_after = hovered.and_then(|p| self.editor.layer().and_then(|l| before_after(l, p)));
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
@@ -4938,7 +5057,19 @@ impl eframe::App for App {
             self.map.keys_elsewhere = self.palette.open;
             self.map.arrows_taken = self.adjusting().and_then(|id| self.editor.tool(id)).map_or([false; 2], |t| t.arrow_params().map(|p| p.is_some()));
             self.map.mode_help = if self.settings.mode_help_off { None } else { self.mode_hint() };
+            let lists = &mut self.outliner.plugin_lists;
+            self.map.findings = std::mem::take(&mut lists.marks);
+            self.map.findings_lit = std::mem::take(&mut lists.lit);
             calls.extend(self.map.ui(ui, &mut self.editor, format, preview.as_ref(), &mut self.imagery));
+            let lists = &mut self.outliner.plugin_lists;
+            if lists.pointed != self.map.finding_hover {
+                lists.pointed.clone_from(&self.map.finding_hover);
+                ui.ctx().request_repaint();
+            }
+            if let Some(row) = self.map.finding_clicked.take() {
+                lists.picked(row, &self.editor, &mut calls);
+                ui.ctx().request_repaint();
+            }
             if std::mem::take(&mut self.map.click_used) && self.props.click_once {
                 self.props.stop_map_mode();
             }
@@ -4965,6 +5096,7 @@ impl eframe::App for App {
         self.tool_bar_rect = None;
         self.tool_rects.clear();
         let mut column_hover = false;
+        let mut tool_menu = None;
         let mut radial_why = false;
         let adjusting = self.adjusting().map(str::to_string);
         if !groups.is_empty() && !self.map.is_drawing() {
@@ -5032,6 +5164,9 @@ impl eframe::App for App {
                                     if r.clicked() {
                                         calls.push(ActionCall::new(format!("tool.{id}"), Value::Null));
                                     }
+                                    if let Some(ask) = tools_ui::button_menu(&r) {
+                                        tool_menu = Some((ask, id.clone(), name.clone()));
+                                    }
                                 }
                             });
                         }
@@ -5039,6 +5174,15 @@ impl eframe::App for App {
                 });
             });
             self.tool_bar_rect = Some(shown.response.rect);
+        }
+        match tool_menu {
+            Some((tools_ui::Ask::Hide, id, name)) => {
+                tools_ui::set_hidden(&mut self.settings.hidden_tools, &id, true);
+                self.save_settings();
+                self.set_status(trf("{tool} is hidden. It is still in the Tools menu; show it again in Settings → Tools", &[("tool", &tr(&name))]));
+            }
+            Some((tools_ui::Ask::Choose, ..)) => self.settings_win.show_section("tools"),
+            None => {}
         }
         self.map.covered = self.tool_bar_rect.into_iter().collect();
 
@@ -5480,6 +5624,9 @@ impl eframe::App for App {
             Some(download_object_ui::Ask::Cancel) => self.cancel_loading(),
             None => {}
         }
+        if let Some(url) = self.reference_address.ui(&ctx) {
+            self.run(ActionCall::new("reference.download", json!({ "url": url })));
+        }
         self.imagery_world();
         if !self.imagery.refused.is_empty() {
             let names = std::mem::take(&mut self.imagery.refused).join(", ");
@@ -5637,8 +5784,9 @@ impl eframe::App for App {
             let server = self.settings.server();
             let st = settings_ui::State {
                 editor: &self.editor,
+                hidden_tools: &self.settings.hidden_tools,
                 plugins: &self.plugins,
-                plugin_asked: self.plugin_asked.as_ref(),
+                plugin_adding: &self.plugin_adding,
                 icon_rules: &self.settings.icon_rules,
                 style_layers: &self.settings.style_layers,
                 style_stats: &self.style_stats,
@@ -5793,6 +5941,10 @@ impl eframe::App for App {
                     }
                     settings_ui::Out::SetModeHelp(on) => {
                         self.settings.mode_help_off = !on;
+                        self.save_settings();
+                    }
+                    settings_ui::Out::SetHiddenTools(hidden) => {
+                        self.settings.hidden_tools = hidden;
                         self.save_settings();
                     }
                     settings_ui::Out::SetCheckUpdates(on) => {
@@ -6095,7 +6247,7 @@ impl eframe::App for App {
             ctx.request_repaint_after(std::time::Duration::from_secs(5));
         }
         let asked = self.props.preview_call.as_ref().or(self.map.click_preview.as_ref()).filter(|c| c.action.starts_with("tool.")).map(|c| format!("{}|{}", &c.action[5..], c.params));
-        if asked != self.preview_asked {
+        if asked != self.preview_asked || self.outliner.fixes.is_changing() || self.props.key_issues.fixes.is_changing() {
             ctx.request_repaint();
         }
         self.had_focus = ctx.memory(|m| m.focused().is_some());
@@ -6212,6 +6364,12 @@ impl App {
             self.set_status(i18n::trnf("{n} object deselected, {how} selects it again", "{n} objects deselected, {how} selects them again", n, &[("how", &how)]));
         }
     }
+}
+
+fn answer_away(ctx: &egui::Context, call: agent::Call, work: mapache_editor::Detached) -> agent::Waiting {
+    let (tx, rx) = std::sync::mpsc::channel();
+    loader::reply(&tx, ctx, move || call.answer(work()));
+    agent::Waiting::Thread(rx)
 }
 
 fn status_shown(text: &str, said_for: u64, now: u64) -> bool {

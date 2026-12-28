@@ -54,7 +54,7 @@ impl Tool for Duplicate {
             cmd.push(Edit::Tags { prim: Prim::Way(nw), tags });
             select.push(Prim::Way(nw));
         }
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 
@@ -99,7 +99,7 @@ impl Tool for ExtractPoint {
         let n = new_node(ds, &mut cmd, l.ll(c), Some(go_tags));
         let stay_tags = ds.make_tags(stay.iter());
         cmd.push(Edit::Tags { prim: Prim::Way(w), tags: stay_tags });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Node(n)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Node(n)]))
     }
 }
 

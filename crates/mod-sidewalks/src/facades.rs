@@ -225,6 +225,6 @@ impl Tool for SplitFacades {
         let mut cmd = Command::new("Split a sidewalk by facades");
         cmd.edits.extend(put);
         cmd.edits.extend(split.edits);
-        Ok(Output { command: cmd, select: Some(pieces.iter().map(|p| Prim::Way(p.0)).collect()) })
+        Ok(Output::selecting(cmd, pieces.iter().map(|p| Prim::Way(p.0)).collect()))
     }
 }

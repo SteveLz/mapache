@@ -124,9 +124,7 @@ impl ObjectWindow {
             });
             ui.add_space(space::S);
             let r = ui.add(crate::ui::TextEdit::multiline(&mut self.text).font(egui::TextStyle::Monospace).desired_rows(3).desired_width(f32::INFINITY).hint_text("w123, n456, https://www.openstreetmap.org/relation/789"));
-            if std::mem::take(&mut self.focus) {
-                r.request_focus();
-            }
+            crate::ui::focus_once(&r, &mut self.focus);
             if r.changed() {
                 self.outcome = None;
             }
@@ -268,4 +266,18 @@ fn outcome_ui(ui: &mut egui::Ui, o: &Outcome, server: &str) -> Option<OsmId> {
         }
     }
     history
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_ready_to_type_in() {
+        let mut win = ObjectWindow::default();
+        win.show(None);
+        let server = Server::live();
+        crate::ui::inputs::type_on_opening(|ctx| drop(win.ui(ctx, &server, std::slice::from_ref(&server), None)));
+        assert_eq!(win.text, "typed");
+    }
 }

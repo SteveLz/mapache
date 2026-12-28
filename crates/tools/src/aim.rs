@@ -51,7 +51,7 @@ impl Tool for AimDirection {
                 cmd.push(Edit::Tags { prim: p, tags });
             }
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 

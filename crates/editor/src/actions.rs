@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::Instant;
 
 use mapache_core::{Command, DataSet, Edit, LatLon, NodeIdx, OsmId, Prim};
@@ -70,6 +72,9 @@ pub fn param_schema(action: &str, name: &str) -> Option<Value> {
             "tags": tags(),
             "lat": { "type": "number", "minimum": -90, "maximum": 90 },
             "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+            "nodes": { "type": "array", "items": t("string") },
+            "members": { "type": "array", "items": { "type": "object", "properties": { "id": t("string"), "role": t("string") }, "required": ["id"] } },
+            "delete": t("boolean"),
         }, "required": ["id"], "additionalProperties": false } }),
         ("edit.apply", "select") => json!({ "type": "array", "items": t("string") }),
         (_, "tags") => tags(),
@@ -191,7 +196,7 @@ pub fn access_for(id: &str) -> &'static [&'static str] {
         "pack.install" | "pack.restore" => &["files", "network"],
         "pack.catalog" => &["network"],
         "pack.remove" | "pack.enable" | "pack.duplicate" | "pack.extend" | "validator.set_my_rules" | "validator.set_my_mapcss" | "validator.set_enabled" | "validator.set_severity" | "validator.discard_changes" => &["files"],
-        "osm.download" | "osm.download_query" | "osm.download_polygon" | "osm.download_along" | "relation.download_members" | "osm.update" | "osm.update_areas" | "osm.download_referrers" | "osm.download_object" | "osm.match_server" | "osm.history" | "osm.conflicts" | "tag.wiki" | "place.search" | "gpx.mine" | "gpx.open" | "gpx.area" => &["network"],
+        "osm.download" | "osm.download_query" | "osm.download_polygon" | "osm.download_along" | "relation.download_members" | "osm.update" | "osm.update_areas" | "osm.download_referrers" | "osm.download_object" | "osm.match_server" | "osm.history" | "osm.conflicts" | "tag.wiki" | "place.search" | "gpx.mine" | "gpx.open" | "gpx.area" | "reference.download" => &["network"],
         _ => &[],
     }
 }
@@ -234,7 +239,7 @@ fn icon_for(id: &str) -> Option<&'static str> {
         "osm.update" | "osm.update_areas" => "refresh-cw",
         "changeset.list" | "changeset.get" | "changeset.close" | "changeset.comment" => "git-commit-horizontal",
         "note.list" | "note.create" | "note.comment" | "note.close" | "note.reopen" => "message-square",
-        "reference.open" | "reference.close" | "reference.select" | "reference.clear" | "reference.rename" | "reference.set_visible" => "map",
+        "reference.open" | "reference.download" | "reference.close" | "reference.select" | "reference.clear" | "reference.rename" | "reference.set_visible" => "map",
         "reference.to_data" => "file-input",
         "layer.rename" => "pencil",
         "layer.set_visible" => "eye",
@@ -334,6 +339,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("osm.download_polygon", "Download OSM data inside a polygon", "File", "Downloads everything inside a polygon (via Overpass on openstreetmap.org; the polygon's bounding box from the API on the development server) and merges it into the active layer", None, &[("polygon", "[[lat, lon], ...] ring; default: the selected reference feature", false), ("new_layer", "download into a new layer instead", false), ("name", "the new layer's name", false), ("server", "\"live\" or \"dev\"; default: the configured one", false)], true),
         spec("osm.download_along", "Download OSM data along a line", "File", "Downloads everything within a distance of a line (default: the selected reference feature, e.g. a GPS trace): via Overpass on openstreetmap.org, in small boxes from the API on the development server", None, &[("line", "[[lat, lon], ...]; default: the selected reference feature", false), ("width", "meters on each side; default 100", false), ("new_layer", "download into a new layer instead", false), ("server", "\"live\" or \"dev\"; default: the configured one", false)], true),
         spec("reference.open", "Open reference layer", "Layers", "Opens a GeoJSON, KML, KMZ, Shapefile, GPX or OSM file as a read-only reference layer", None, &[("path", "file path", true), ("name", "the layer's name (default: the file's)", false), ("task_url", "a Tasking Manager task boundary's URL, when it is one", false), ("site", "that Tasking Manager's site", false)], true),
+        spec("reference.download", "Open a reference layer from an address", "Layers", "Downloads a GPX, GeoJSON, KML, KMZ or OSM file (at most 64 MB) from its web address and opens it as a read-only reference layer; what it is is told by its content", None, &[("url", "the file's address (http or https)", true), ("name", "the layer's name (default: the file's)", false), ("site", "the Tasking Manager's site, when the file is a task's boundary", false)], true),
         spec("reference.close", "Close reference layer", "Layers", "Closes a reference layer", None, &[("index", "position of the reference layer", true)], true),
         spec("reference.select", "Select reference feature", "Layers", "Selects a feature of a reference layer (e.g. a polygon to download)", None, &[("layer", "reference layer index", true), ("feature", "feature index", true)], true),
         spec("reference.clear", "Deselect reference feature", "Layers", "Clears the reference selection", None, &[], true),
@@ -352,7 +358,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("tag.replace_preview", "Preview a find and replace", "Edit", "What tag.replace would change (same params), without changing anything", None, &[("find", "regular expression", true), ("replace", "replacement", true)], false),
         spec("edit.set_tags_each", "Change each one's tags", "Edit", "Change tags object by object, as one undo step: {changes: {\"n1\": {key: value|null}, \"w2\": {...}}}", None, &[("changes", "object {id: {key: value|null}}", true), ("name", "the undo step's name", false)], true),
         spec("edit.rename_key", "Rename a key", "Edit", "Rename one key (as written, not a pattern) on each object that has it, its own value moving with it; an object that already has the new key with another value keeps both as they are (listed in conflicts). One undo step", None, &[("from", "the key now", true), ("to", "its new name", true), ("ids", IDS, false)], true),
-        spec("edit.apply", "Apply edits", "Edit", "Makes several edits given as data, all or none, in one undo step: tags changed (a null value deletes the key) and new points, which the other edits and the selection can name", None, &[("edits", "list of {id, tags: {key: value|null}}; for a new point {id: \"new:1\", lat, lon, tags}", true), ("name", "the undo step's name", false), ("select", "ids to select afterwards, \"new:1\" too", false)], true),
+        spec("edit.apply", "Apply edits", "Edit", "Makes several edits given as data, all or none, in one undo step: tags (a null value deletes the key), where points are, the nodes of ways and the members of relations (each list whole), new objects, which the edits after and the selection can name, and deletions, which leave no loose nodes", None, &[("edits", "list of {id, tags: {key: value|null}, lat, lon, nodes: [ids], members: [{id, role}], delete: true}, only what changes; an id \"new:1\" makes a point (lat, lon), a way (nodes) or a relation (members)", true), ("name", "the undo step's name", false), ("select", "ids to select afterwards, \"new:1\" too", false)], true),
         spec("edit.set_tags", "Change tags", "Edit", "Change tags; a null value deletes the key", None, &[("tags", "object {key: value|null}", true), ("ids", IDS, false)], true),
         spec("edit.set_coords", "Move nodes to coordinates", "Edit", "Place nodes at exact coordinates", None, &[("coords", "object {\"n1\": [lat, lon]}", true)], true),
         spec("edit.revert", "Revert", "Edit", "Put changed objects back as they were loaded (a way with its untagged nodes that moved), in one undo step, so they have nothing left to upload. Only objects whose every change this session's history saw, and only changes of tags or a node's place: refused (saying which) for a way whose nodes or a relation whose members changed, a new or deleted object, or one changed before the history began (a recovered session)", None, &[("ids", IDS, false)], true),
@@ -468,8 +474,8 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("conflict.choose", "Choose a side in a conflict", "File", "Keep mine or take theirs for one clashing part (or all parts with \"part\" omitted)", None, &[("index", "conflict position", true), ("side", "\"mine\" or \"theirs\"", true), ("part", "e.g. \"tag:name\", \"position\", \"nodes\", \"members\", \"existence\"", false)], false),
         spec("conflict.apply", "Apply conflict choices", "File", "Applies the decided conflicts; the next upload then goes through", None, &[], false),
         spec("osm.upload", "Upload changes", "File", "Uploads the pending changes of the active layer, in parts of 1000 and changesets of 10000 when there are more (needs a signed-in account; refuses while there are validation errors)", None, &[("comment", "changeset comment", true), ("source", "changeset source", false), ("review", "true: ask for a review of the edits (review_requested=yes)", false), ("tags", "object {key: value}: more changeset tags (hashtags, locale…)", false), ("changeset", "id of one of your open changesets to upload into (its own tags stay)", false), ("keep_open", "true: leave the changeset open afterwards", false), ACCOUNT], false),
-        spec("data.review", "Review changes", "Data", "Lists what an upload would send, with preset names, a suggested changeset comment and the validator's issues", None, &[], false),
-        spec("data.validate", "Validate", "Data", "Checks the data for problems (crossing roads, deprecated tags, untagged ways…) and lists them with fixes", None, &[("scope", "\"changes\" (default) or \"all\"", false)], false),
+        spec("data.review", "Review changes", "Data", "Lists what an upload would send, with preset names, a suggested changeset comment, the validator's issues and, if any, the plugins' checks that couldn't be made (unchecked)", None, &[], false),
+        spec("data.validate", "Validate", "Data", "Checks the data for problems (crossing roads, deprecated tags, untagged ways…) and lists them with fixes, and any plugin's check that couldn't be made (unchecked: true)", None, &[("scope", "\"changes\" (default) or \"all\"", false)], false),
         spec("issue.fix", "Fix issue", "Data", "Applies the suggested fix of an issue from the last validation; a fix that asks for a choice (untagged: choose a type) only selects its objects and answers {choose_type, next: \"preset.apply\"}", None, &[("id", "the issue's id", false), ("index", "or its position in the list (not for a plugin's)", false)], false),
         spec("data.info", "Data summary", "Data", "Count objects and changes in the active layer", None, &[], false),
         spec("app.actions", "List actions", "App", "Return all actions with their parameters", None, &[], false),
@@ -699,12 +705,25 @@ impl Editor {
             uid: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             name,
             path,
+            url: None,
             data,
             visible: true,
             task,
         });
         self.emit(Event::LayersChanged);
         json!({ "index": self.references.len() - 1, "features": features })
+    }
+
+    pub fn add_reference_from(&mut self, url: &str, data: mapache_io::vector::VectorLayer, name: Option<String>, site: Option<&str>) -> Value {
+        let file = match mapache_io::url::decode(mapache_io::url::file_name(url)) {
+            f if f.is_empty() => mapache_io::http::host(url).to_string(),
+            f => f,
+        };
+        let added = self.add_reference_as(PathBuf::from(file), data, name, crate::tasking::TaskArea::from_url(url, site));
+        if let Some(r) = self.references.last_mut() {
+            r.url = Some(url.to_string());
+        }
+        added
     }
 
     pub fn task_check(&self) -> Option<(crate::tasking::TaskArea, Vec<mapache_core::Prim>)> {
@@ -721,7 +740,7 @@ impl Editor {
         }
         let needs_layer = !matches!(
             id,
-            "file.open" | "file.new" | "session.reset" | "app.actions" | "preset.packs" | "osm.download" | "osm.download_polygon" | "reference.open" | "reference.close" | "reference.select" | "reference.clear" | "reference.rename" | "reference.set_visible" | "reference.to_data"
+            "file.open" | "file.new" | "session.reset" | "app.actions" | "preset.packs" | "osm.download" | "osm.download_polygon" | "reference.open" | "reference.download" | "reference.close" | "reference.select" | "reference.clear" | "reference.rename" | "reference.set_visible" | "reference.to_data"
         );
         if id == "osm.download_polygon" && self.selected_feature().is_none_or(|f| !f.is_area()) {
             return Err("Select a polygon of a reference layer first".into());
@@ -768,30 +787,50 @@ impl Editor {
 
     pub fn outside_selection(&self, command: &Command) -> usize {
         let Some(l) = self.layer() else { return 0 };
-        let changed: std::collections::HashSet<Prim> = command.edits.iter().filter_map(|e| if let Edit::Tags { prim, .. } = e { Some(*prim) } else { None }).collect();
-        changed.into_iter().filter(|&p| l.ds.is_live(p) && !l.selection.contains(&p)).count()
+        let mut mine: std::collections::HashSet<Prim> = l.selection.iter().copied().collect();
+        mine.extend(l.selection.iter().filter_map(|p| p.way()).flat_map(|w| &l.ds.way(w).nodes).map(|&n| Prim::Node(n)));
+        let changed: std::collections::HashSet<Prim> = command.touched().into_iter().filter(|&p| l.ds.is_live(p) && !mine.contains(&p)).collect();
+        changed.len()
     }
 
     fn dispatch(&mut self, id: &str, p: &Value) -> Result<Value, String> {
         if let Some(tool) = id.strip_prefix("tool.") {
             self.check(id)?;
-            let (cmd, select) = self.work_out(tool, p, false)?;
+            let sel = self.selection().to_vec();
+            let mapache_tools::Output { command: cmd, select, message } = self.work_out(tool, p, &sel, false)?;
             let summary = cmd.name.clone();
             let outside = if plugin_of(id).is_some() { self.outside_selection(&cmd) } else { 0 };
             let mechanical = self.tool(tool).is_some_and(|t| t.mechanical());
+            let only_select = select.clone().filter(|_| plugin_of(id).is_some());
             let changed = self.commit(cmd, select);
+            if !changed && let Some(prims) = only_select {
+                self.set_selection(prims);
+            }
             if changed && mechanical && let Some(l) = self.layer_mut() {
                 l.history.mark_mechanical();
             }
             let mut done = json!({ "changed": changed, "summary": summary });
-            if changed && outside > 0 {
+            if let Some(message) = &message {
+                done["message"] = json!(message);
+            }
+            let said = if changed && outside > 0 {
                 done["outside_selection"] = json!(outside);
-                self.emit(Event::Message(crate::trn("⚠ The plugin also changed {n} object that wasn't selected", "⚠ The plugin also changed {n} objects that weren't selected", outside)));
+                let warning = match message {
+                    Some(message) => mapache_core::text::trnf("The plugin also changed {n} object that wasn't selected · {message}", "The plugin also changed {n} objects that weren't selected · {message}", outside, &[("message", &message)]),
+                    None => crate::trn("The plugin also changed {n} object that wasn't selected", "The plugin also changed {n} objects that weren't selected", outside),
+                };
+                Some(format!("⚠ {warning}"))
+            } else {
+                message
+            };
+            if let Some(said) = said {
+                self.emit(Event::Message(said));
             }
             return Ok(done);
         }
         if let Some(work) = self.detached(id, p) {
-            return work();
+            let found = work()?;
+            return self.review_job(id, &found).map_or(Ok(found), |review| review(&Default::default()));
         }
         if let Some(plan) = self.plan_download(id, p) {
             return self.download_here(plan?);
@@ -936,6 +975,11 @@ impl Editor {
                 let name = p.get("name").and_then(Value::as_str).map(str::to_string);
                 let task = p.get("task_url").and_then(Value::as_str).and_then(|u| crate::tasking::TaskArea::from_url(u, p.get("site").and_then(Value::as_str)));
                 Ok(self.add_reference_as(path, data, name, task))
+            }
+            "reference.download" => {
+                let url = str_param(p, "url")?.trim();
+                let data = mapache_io::vector::download(url, &mapache_io::progress::Progress::new(0))?;
+                Ok(self.add_reference_from(url, data, p.get("name").and_then(Value::as_str).map(str::to_string), p.get("site").and_then(Value::as_str)))
             }
             "layer.rename" | "layer.set_visible" => {
                 let i = match p.get("index").and_then(Value::as_u64) {
@@ -1456,31 +1500,10 @@ impl Editor {
                 }
                 Ok(summary)
             }
-            "edit.apply" => {
-                let edits = mapache_tools::proposal::from_json(p.get("edits").unwrap_or(&Value::Null))?;
-                let select: Vec<String> = match p.get("select") {
-                    None | Some(Value::Null) => Vec::new(),
-                    Some(v) => serde_json::from_value(v.clone()).map_err(|_| "expected a list of ids in \"select\"")?,
-                };
-                let name = p.get("name").and_then(Value::as_str).unwrap_or("Apply edits").to_string();
-                let l = self.layer_mut().ok_or("no layer")?;
-                let out = mapache_tools::proposal::command(&mut l.ds, name, edits, &select)?;
+            "edit.apply" | "edit.set_tags" | "edit.connect_node" | "relation.remove_members" => {
+                let sel = self.selection().to_vec();
+                let out = self.work_out_fix(id, p, &sel, false).ok_or("unknown action")??;
                 Ok(json!({ "changed": self.commit(out.command, out.select) }))
-            }
-            "edit.set_tags" => {
-                let targets = self.ids_param(p, true)?;
-                let tags = p.get("tags").and_then(Value::as_object).ok_or("missing \"tags\"")?;
-                let changes: Vec<(String, Option<String>)> = tags
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().map(str::to_string)))
-                    .collect();
-                let l = self.layer_mut().ok_or("no layer")?;
-                let mut cmd = Command::new(crate::trn("Change tags of {n} object", "Change tags of {n} objects", targets.len()));
-                for &t in &targets {
-                    let new = l.ds.tags_with(t, changes.iter());
-                    cmd.push(Edit::Tags { prim: t, tags: new });
-                }
-                Ok(json!({ "changed": self.commit(cmd, None) }))
             }
             "reference.transfer_tag" => {
                 let property = str_param(p, "property")?.to_string();
@@ -1558,46 +1581,6 @@ impl Editor {
                     cmd.push(Edit::Coord { node: n, coord: latlon(v)? });
                 }
                 Ok(json!({ "changed": self.commit(cmd, None) }))
-            }
-            "edit.connect_node" => {
-                let Prim::Node(n) = self.resolve(str_param(p, "node")?)? else { return Err("\"node\" is not a node".into()) };
-                match self.resolve(str_param(p, "to")?)? {
-                    Prim::Node(t) => {
-                        if t == n {
-                            return Err("a node can't connect to itself".into());
-                        }
-                        let ti = self.tools.iter().position(|x| x.info().id == "merge_nodes").ok_or("no merge tool")?;
-                        let l = self.active.ok_or("no layer")?;
-                        let out = self.tools[ti].run(&mut self.layers[l].ds, &[Prim::Node(n), Prim::Node(t)], &Value::Null)?;
-                        let mut cmd = out.command;
-                        cmd.name = "Connect node".into();
-                        Ok(json!({ "changed": self.commit(cmd, out.select) }))
-                    }
-                    Prim::Way(w) => {
-                        let between = p.get("between").and_then(Value::as_array).filter(|a| a.len() == 2).ok_or("missing \"between\": [a, b]")?;
-                        let ends: Vec<NodeIdx> = between
-                            .iter()
-                            .map(|v| match self.resolve(v.as_str().unwrap_or_default()) {
-                                Ok(Prim::Node(x)) => Ok(x),
-                                _ => Err("\"between\" must be two node ids".to_string()),
-                            })
-                            .collect::<Result<_, _>>()?;
-                        let ll = mapache_tools::lat_lon_params(p)?;
-                        let l = self.layer_mut().ok_or("no layer")?;
-                        let mut nodes = l.ds.way(w).nodes.clone();
-                        if nodes.contains(&n) {
-                            return Err("the node is already on that way".into());
-                        }
-                        if !mapache_tools::insert_between(&mut nodes, ends[0], ends[1], n) {
-                            return Err("those nodes are not a segment of the way".into());
-                        }
-                        let mut cmd = Command::new("Connect node");
-                        cmd.push(Edit::Coord { node: n, coord: ll });
-                        cmd.push(Edit::WayNodes { way: w, nodes });
-                        Ok(json!({ "changed": self.commit(cmd, Some(vec![Prim::Node(n)])) }))
-                    }
-                    _ => Err("\"to\" must be a node or a way".into()),
-                }
             }
             "draw.node" => {
                 let ll = mapache_tools::lat_lon_params(p)?;
@@ -2002,7 +1985,7 @@ impl Editor {
                 self.emit(Event::Message(format!("{} changes exported to {}", c.len(), path.display())));
                 Ok(json!({ "path": path, "changes": c.len() }))
             }
-            "relation.add_member" | "relation.toggle_member" | "relation.remove_member" | "relation.set_role" | "relation.set_roles" | "relation.move_member" | "relation.move_members" | "relation.shift_members" | "relation.reverse_members" | "relation.remove_members" => {
+            "relation.add_member" | "relation.toggle_member" | "relation.remove_member" | "relation.set_role" | "relation.set_roles" | "relation.move_member" | "relation.move_members" | "relation.shift_members" | "relation.reverse_members" => {
                 let Prim::Relation(r) = self.resolve(str_param(p, "relation")?)? else {
                     return Err("\"relation\" must be a relation id like r123".into());
                 };
@@ -2105,21 +2088,16 @@ impl Editor {
                         members = mapache_tools::members::apply(&members, &order);
                         crate::trn("Reverse the order of {n} member", "Reverse the order of {n} members", count)
                     }
-                    "relation.move_members" | "relation.remove_members" => {
+                    "relation.move_members" => {
                         if indices.is_empty() || indices.iter().any(|&i| i >= n) {
                             return Err("\"indices\" must be member positions".into());
                         }
                         let mut set = indices.clone();
                         set.sort_unstable();
                         set.dedup();
-                        if id == "relation.move_members" {
-                            let to = idx("to").ok_or("missing \"to\"")?;
-                            members = mapache_tools::members::apply(&members, &mapache_tools::members::moved_to(n, &set, to));
-                            crate::trn("Move {n} member", "Move {n} members", set.len())
-                        } else {
-                            members = members.iter().enumerate().filter(|(i, _)| set.binary_search(i).is_err()).map(|(_, m)| *m).collect();
-                            crate::trn("Remove {n} member", "Remove {n} members", set.len())
-                        }
+                        let to = idx("to").ok_or("missing \"to\"")?;
+                        members = mapache_tools::members::apply(&members, &mapache_tools::members::moved_to(n, &set, to));
+                        crate::trn("Move {n} member", "Move {n} members", set.len())
                     }
                     _ => {
                         let from = idx("from").filter(|&i| i < n).ok_or("no member at \"from\"")?;
@@ -2507,6 +2485,10 @@ impl Editor {
                 issues.extend(self.found_now().iter().cloned());
                 let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
                 v["issues"] = mapache_validator::to_json(&l.ds, &issues);
+                let unchecked = self.unchecked_json();
+                if !unchecked.is_empty() {
+                    v["unchecked"] = json!(unchecked);
+                }
                 if let Some((task, outside)) = self.task_check() {
                     v["task"] = json!({ "project": task.project, "tasks": task.tasks, "page": task.page() });
                     v["outside_task"] = json!(outside.iter().filter_map(|&p| self.osm_id(p)).map(|i| i.to_string()).collect::<Vec<_>>());
@@ -2521,8 +2503,7 @@ impl Editor {
                 };
                 self.layer().ok_or("no layer")?;
                 self.validate(scope);
-                let l = self.layer().ok_or("no layer")?;
-                Ok(mapache_validator::to_json(&l.ds, &self.issues))
+                Ok(self.issues_json())
             }
             "issue.fix" => {
                 if self.issues_stale() {
@@ -2682,7 +2663,15 @@ pub(crate) use mapache_tools::{bool_param, str_param, u64_param};
 
 pub type Detached = Box<dyn FnOnce() -> Result<Value, String> + Send>;
 
+pub type ReviewJob = Box<dyn FnOnce(&Arc<AtomicBool>) -> Result<Value, String> + Send>;
+
 impl Editor {
+    pub fn review_job(&self, id: &str, found: &Value) -> Option<ReviewJob> {
+        let none = DataSet::default();
+        let ds = self.layer().map_or(&none, |l| &l.ds);
+        self.modules.iter().filter(|(_, on)| *on).find_map(|(m, _)| m.review_job(id, found, ds))
+    }
+
     pub fn detached(&self, id: &str, p: &Value) -> Option<Detached> {
         if let Some(work) = self.modules.iter().filter(|(_, on)| *on).find_map(|(m, _)| m.action_job(id, p)) {
             return Some(work);
@@ -4617,5 +4606,20 @@ mod transfer_tests {
         e.add_reference(PathBuf::from("ai.geojson"), layer);
         let r = e.run_id("reference.transfer_tag", json!({ "property": "surface" })).unwrap();
         assert_eq!(r["changed"], 1);
+    }
+
+    #[test]
+    fn an_empty_layer_has_no_data() {
+        let mut e = Editor::new();
+        assert!(!e.has_data());
+        e.run_id("file.new", json!({})).unwrap();
+        assert!(!e.has_data());
+        let id = e.run_id("draw.node", json!({ "lat": 1.0, "lon": 2.0 })).unwrap()["id"].as_str().map(str::to_string);
+        assert!(e.has_data(), "{id:?}");
+        e.run_id("file.new", json!({})).unwrap();
+        assert!(e.has_data(), "in another layer");
+        e.run_id("layer.activate", json!({ "index": 0 })).unwrap();
+        e.run_id("edit.undo", json!({})).unwrap();
+        assert!(!e.has_data());
     }
 }

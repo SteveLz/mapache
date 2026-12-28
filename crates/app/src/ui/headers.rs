@@ -198,7 +198,8 @@ pub fn collapsible_with(ui: &mut egui::Ui, id: &str, title: impl Into<String>, c
             let click = |ui: &mut egui::Ui, label: egui::Label| ui.add(label.sense(egui::Sense::click()).selectable(false)).clicked();
             clicked |= click(ui, egui::Label::new(egui::RichText::new(crate::icons::icon(if open { "chevron-down" } else { "chevron-right" })).size(size::CAPS + 1.0).color(super::tokens::color::ink_tertiary(ui))));
             let text = section_text(ui, title);
-            clicked |= click(ui, egui::Label::new(text).truncate());
+            let room = count_room(ui, count);
+            clicked |= cut_before(ui, room, |ui| click(ui, egui::Label::new(text).truncate()));
             if let Some(n) = count {
                 clicked |= click(ui, egui::Label::new(hint(n.to_string())));
             }
@@ -216,6 +217,20 @@ pub fn collapsible_with(ui: &mut egui::Ui, id: &str, title: impl Into<String>, c
     open
 }
 
+fn count_room(ui: &egui::Ui, count: Option<usize>) -> f32 {
+    let Some(n) = count else { return 0.0 };
+    let text = egui::WidgetText::from(hint(n.to_string())).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
+    text.size().x + ui.spacing().item_spacing.x
+}
+
+fn cut_before<R>(ui: &mut egui::Ui, room: f32, title: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.scope(|ui| {
+        ui.set_max_width((ui.available_width() - room).max(0.0));
+        title(ui)
+    })
+    .inner
+}
+
 fn header(ui: &mut egui::Ui, title: egui::RichText, count: Option<usize>, about: Option<&str>, right: impl FnOnce(&mut egui::Ui)) {
     let w = ui.available_width();
     ui.allocate_ui_with_layout(egui::vec2(w, ROW), egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -223,7 +238,8 @@ fn header(ui: &mut egui::Ui, title: egui::RichText, count: Option<usize>, about:
         right(ui);
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             let full = title.text().to_string();
-            ui.add(egui::Label::new(title).truncate()).on_hover_text(full);
+            let room = count_room(ui, count) + if about.is_some() { ROW } else { 0.0 };
+            cut_before(ui, room, |ui| ui.add(egui::Label::new(title).truncate()).on_hover_text(full));
             if let Some(n) = count {
                 ui.label(hint(n.to_string()));
             }
@@ -271,5 +287,27 @@ mod tests {
         }
         assert!(widths.iter().all(|w| (*w - widths[0]).abs() < 0.5), "the panel's width changed: {widths:?}");
         assert!(widths[0] <= 341.0, "wider than it starts: {widths:?}");
+    }
+
+    #[test]
+    fn a_long_title_leaves_room_for_its_count() {
+        let ctx = egui::Context::default();
+        for folds in [true, false] {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(220.0, 200.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                let title = "Street says its sidewalk is drawn apart";
+                let right = |ui: &mut egui::Ui| {
+                    ui.label("Sidewalks");
+                };
+                if folds {
+                    collapsible(ui, "test.long", title, Some(248), right);
+                } else {
+                    section_title(ui, title, Some(248), right);
+                }
+            });
+            out.textures_delta.clear();
+            let at = |text: &str| out.shapes.iter().find_map(|s| if let egui::Shape::Text(t) = &s.shape { (t.galley.text() == text).then(|| t.visual_bounding_rect()) } else { None }).unwrap();
+            assert!(at("248").right() < at("Sidewalks").left(), "{:?} {:?}", at("248"), at("Sidewalks"));
+        }
     }
 }

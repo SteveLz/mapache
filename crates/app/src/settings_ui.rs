@@ -11,6 +11,7 @@ enum Section {
     General,
     Map,
     Keyboard,
+    Tools,
     Tagging,
     Modules,
     Plugins,
@@ -53,7 +54,8 @@ pub struct SettingsWindow {
     pack_licence: Option<(String, String, String)>,
     pub said: Option<(&'static str, String)>,
     focus_module: Option<String>,
-    plugin_removing: Option<String>,
+    tool_search: String,
+    plugins: crate::plugins_ui::Page,
 }
 
 const MODULE_PAGES: [&str; 2] = ["lanes", "sidewalks"];
@@ -78,6 +80,7 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
         (Section::Keyboard, "Reverse scrolling on the map"),
         (Section::Keyboard, "Ask before long drags"),
         (Section::Keyboard, "Shortcuts"),
+        (Section::Tools, "Tools"),
         (Section::Services, "Accounts"),
         (Section::Services, "If it's busy, try the other public instances"),
         (Section::Services, "Imagery keys"),
@@ -99,6 +102,7 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
         (Section::Packs, "Catalog"),
         (Section::Plugins, "Plugins"),
         (Section::Plugins, "Add from a folder…"),
+        (Section::Plugins, "Add from an address…"),
         (Section::Automation, "Remote control"),
         (Section::Automation, "AI agents"),
     ]
@@ -139,6 +143,7 @@ pub enum Out {
     SetLanguage(&'static str),
     SetTagHints(bool),
     SetModeHelp(bool),
+    SetHiddenTools(std::collections::BTreeSet<String>),
     SetCheckUpdates(bool),
     SetOverpass(String),
     SetOverpassFallback(bool),
@@ -205,8 +210,9 @@ pub struct LanesOptions {
 
 pub struct State<'a> {
     pub editor: &'a Editor,
+    pub hidden_tools: &'a std::collections::BTreeSet<String>,
     pub plugins: &'a mapache_plugins::Plugins,
-    pub plugin_asked: Option<&'a mapache_plugins::Candidate>,
+    pub plugin_adding: &'a crate::plugins_ui::Adding,
     pub icon_rules: &'a [mapache_editor::config::IconRule],
     pub style_layers: &'a [mapache_editor::config::StyleLayer],
     pub style_stats: &'a rustc_hash::FxHashMap<String, (usize, usize)>,
@@ -284,6 +290,7 @@ impl SettingsWindow {
         self.section = Some(match name {
             "map" => Section::Map,
             "keyboard" | "keymap" => Section::Keyboard,
+            "tools" => Section::Tools,
             "tagging" | "presets" => Section::Tagging,
             "modules" => Section::Modules,
             "validation" => Section::Validation,
@@ -357,6 +364,7 @@ impl SettingsWindow {
                         let sections = [
                             (Section::General, "panels-top-left", tr("General")),
                             (Section::Keyboard, "keyboard", tr("Keyboard and mouse")),
+                            (Section::Tools, "wrench", tr("Tools")),
                             (Section::Services, "server", tr("Services")),
                             (Section::Map, "map", tr("Map")),
                             (Section::Tagging, "tag", tr("Tagging")),
@@ -438,13 +446,18 @@ impl SettingsWindow {
                             crate::theme::group_title(ui, tr("Shortcuts"), None);
                             self.keymap(ui, keys, st, &mut out);
                         }
+                        Section::Tools => {
+                            if let Some(hidden) = crate::tools_ui::page(ui, st.editor.tool_sections(), st.hidden_tools, &mut self.tool_search) {
+                                out.push(Out::SetHiddenTools(hidden));
+                            }
+                        }
                         Section::Modules => {
                             page().show(ui, |ui| modules(ui, st, &mut out, &mut self.focus_module, &mut self.section));
                         }
                         Section::Plugins => {
                             page().show(ui, |ui| {
                                 let mut asked = Vec::new();
-                                crate::plugins_ui::page(ui, st.plugins, st.plugin_asked, said(&self.said, "plugins"), &mut self.plugin_removing, &mut asked);
+                                crate::plugins_ui::page(ui, st.plugins, st.plugin_adding, said(&self.said, "plugins"), &mut self.plugins, &mut asked);
                                 out.extend(asked.into_iter().map(Out::Plugins));
                             });
                         }
@@ -548,13 +561,11 @@ impl SettingsWindow {
     fn icon_rules(&mut self, ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
         crate::theme::group_title(ui, tr("Point icons"), Some(tr("Points show their preset's icon. Give some points another icon (or none). The first rule that matches wins.")));
         let atlas = crate::poi::atlas(ui.ctx());
-        let ink = ui.visuals().text_color();
-        let icon_image = move |name: &str, side: f32| atlas.find(name).map(|i| egui::Image::new((atlas.tex.id(), egui::vec2(side, side))).uv(atlas.uv(i)).tint(ink));
         let mut rules = st.icon_rules.to_vec();
         let mut remove = None;
         for (i, r) in rules.iter().enumerate() {
             ui.horizontal(|ui| {
-                match icon_image(&r.icon, 16.0) {
+                match atlas.image(&r.icon, 16.0, ui.visuals().text_color()) {
                     Some(img) => {
                         ui.add(img);
                     }
@@ -587,7 +598,7 @@ impl SettingsWindow {
                 });
                 ui.horizontal(|ui| {
                     ui.label(tr("Icon"));
-                    match icon_image(icon, 20.0) {
+                    match atlas.image(icon, 20.0, ui.visuals().text_color()) {
                         Some(img) => {
                             ui.add(img);
                             ui.label(RichText::new(icon.as_str()).monospace().weak());

@@ -376,6 +376,19 @@ fn filling_a_gap_finds_the_path_and_splits_where_the_route_turns() {
 }
 
 #[test]
+fn showing_how_gaps_are_filled_gives_up_when_it_takes_long() {
+    let mut g = grid(&[("highway", "residential")]);
+    let r = g.b.rel(&[(Prim::Way(g.west), ""), (Prim::Way(g.north), "")], BUS);
+    g.b.ds.finish_load();
+    let before = g.b.ds.generation();
+    let told = crate::edit::fill_gaps(&mut g.b.ds, r, None, Some(std::time::Duration::ZERO)).unwrap_err();
+    assert!(told.starts_with("No preview"), "{told}");
+    assert_eq!(g.b.ds.generation(), before, "nothing changed");
+    assert_eq!(route::analyze(&g.b.ds, r).gaps.len(), 1);
+    assert!(crate::edit::fill_gaps(&mut g.b.ds, r, None, None).is_ok(), "a click takes what it takes");
+}
+
+#[test]
 fn filling_respects_one_ways() {
     let mut g = grid(&[("highway", "residential"), ("oneway", "-1")]);
     let r = g.b.rel(&[(Prim::Way(g.west), ""), (Prim::Way(g.east), "")], BUS);

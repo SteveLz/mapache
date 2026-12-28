@@ -27,10 +27,10 @@ impl Tool for SetBrand {
         let index = crate::index().ok_or("The brand index isn't loaded yet")?;
         let item = index.item(id).ok_or_else(|| format!("No brand with the id {id}"))?;
         if params.get("remove").and_then(Value::as_bool).unwrap_or(false) {
-            return Ok(Output { command: remove(ds, sel, item), select: None });
+            return Ok(Output::new(remove(ds, sel, item)));
         }
         if params.get("not").and_then(Value::as_bool).unwrap_or(false) {
-            return Ok(Output { command: rule_out(ds, sel, item)?, select: None });
+            return Ok(Output::new(rule_out(ds, sel, item)?));
         }
         let mut cmd = Command::new(format!("Set the tags of {}", item.name));
         let not_key = item.not_key();
@@ -52,7 +52,7 @@ impl Tool for SetBrand {
             let tags = ds.tags_with(p, &set);
             cmd.push(Edit::Tags { prim: p, tags });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 

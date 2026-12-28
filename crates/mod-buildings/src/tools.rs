@@ -87,6 +87,6 @@ impl Tool for SetBuilding {
             let tags = ds.tags_with(p, [(key, value.as_deref())]);
             cmd.push(Edit::Tags { prim: p, tags });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }

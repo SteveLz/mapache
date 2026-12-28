@@ -1,0 +1,110 @@
+{
+  "data": "parking.osm",
+  "expect": {
+    "changes": [
+      {
+        "id": "n-1",
+        "lat": 40.000018,
+        "lon": 0.0000119,
+        "tags": {}
+      },
+      {
+        "id": "n-2",
+        "lat": 40.000018,
+        "lon": 0.0000705,
+        "tags": {}
+      },
+      {
+        "id": "n-3",
+        "lat": 40.000036,
+        "lon": 0.0000705,
+        "tags": {}
+      },
+      {
+        "id": "n-4",
+        "lat": 40.000036,
+        "lon": 0.0000119,
+        "tags": {}
+      },
+      {
+        "id": "n-6",
+        "lat": 40.000018,
+        "lon": 0.000129,
+        "tags": {}
+      },
+      {
+        "id": "n-7",
+        "lat": 40.000036,
+        "lon": 0.000129,
+        "tags": {}
+      },
+      {
+        "id": "n-9",
+        "lat": 40.000018,
+        "lon": 0.0001876,
+        "tags": {}
+      },
+      {
+        "id": "n-10",
+        "lat": 40.000036,
+        "lon": 0.0001876,
+        "tags": {}
+      },
+      {
+        "id": "w-5",
+        "nodes": [
+          "n-1",
+          "n-2",
+          "n-3",
+          "n-4",
+          "n-1"
+        ],
+        "tags": {
+          "amenity": "parking_space"
+        }
+      },
+      {
+        "id": "w-8",
+        "nodes": [
+          "n-2",
+          "n-6",
+          "n-7",
+          "n-3",
+          "n-2"
+        ],
+        "tags": {
+          "amenity": "parking_space"
+        }
+      },
+      {
+        "id": "w-11",
+        "nodes": [
+          "n-6",
+          "n-9",
+          "n-10",
+          "n-7",
+          "n-6"
+        ],
+        "tags": {
+          "amenity": "parking_space"
+        }
+      }
+    ],
+    "selected": [
+      "w-5",
+      "w-8",
+      "w-11"
+    ]
+  },
+  "params": {
+    "count": 3,
+    "gap": 2,
+    "placed": "along",
+    "side": "left",
+    "width": 2
+  },
+  "select": [
+    "w1"
+  ],
+  "tool": "draw"
+}

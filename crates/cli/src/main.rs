@@ -35,7 +35,7 @@ const USAGE: &str = "usage:
   mapache-cli plugin issues <folder> <file>
                                            what its checks say of all the data
                                            in a file, as JSON
-  mapache-cli plugin act <folder> <action> <min_lat,min_lon,max_lat,max_lon>
+  mapache-cli plugin act <folder> <action> <min_lat,min_lon,max_lat,max_lon> [file.osm]
                                            what one of its actions finds there,
                                            as JSON; it connects to its sites
   mapache-cli plugin run <folder> <tool> <file> <ids> [json]

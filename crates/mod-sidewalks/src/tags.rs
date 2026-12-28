@@ -117,8 +117,8 @@ pub fn write(ds: &DataSet, w: WayIdx, sides: &[Side; 2]) -> Vec<(String, Option<
         }
     }
     for k in ATTRS {
-        let lv = l.attr(k).filter(|_| l.presence == Yes);
-        let rv = r.attr(k).filter(|_| r.presence == Yes);
+        let lv = l.attr(k).filter(|_| matches!(l.presence, Yes | Separate));
+        let rv = r.attr(k).filter(|_| matches!(r.presence, Yes | Separate));
         match (lv, rv) {
             (Some(a), Some(b)) if a == b => want.push((format!("sidewalk:both:{k}"), a.clone())),
             _ => {

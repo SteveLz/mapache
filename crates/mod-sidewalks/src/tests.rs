@@ -123,6 +123,158 @@ fn finds_a_separate_sidewalk_alongside() {
     assert_eq!(crate::separate_nearby(&ds, w), [false, false], "only footway=sidewalk counts");
 }
 
+fn split_street(sides: [(&str, &str); 2], line: &[[f64; 2]], tags: &[(&str, &str)]) -> (DataSet, [WayIdx; 3]) {
+    let mut b = mapache_core::testkit::Builder::new();
+    let mut points = |line: &[[f64; 2]]| line.iter().map(|[x, y]| b.point(y / 110_574.0, x / 111_320.0)).collect::<Vec<_>>();
+    let (street, line) = (points(&[[0.0, 0.0], [60.0, 0.0], [120.0, 0.0], [180.0, 0.0]]), points(line));
+    let road = [("highway", "residential"), ("width", "6"), sides[0], sides[1]];
+    let ways = [0, 1, 2].map(|i| b.way(&street[i..i + 2], &road));
+    b.way(&line, tags);
+    (b.done(), ways)
+}
+
+const APART: [(&str, &str); 2] = [("sidewalk:left", "separate"), ("sidewalk:right", "no")];
+
+#[test]
+fn a_long_stretch_of_sidewalk_is_beside_each_way_of_a_split_street() {
+    let beside = |line: &[[f64; 2]]| {
+        let (ds, ways) = split_street(APART, line, &[("highway", "footway"), ("footway", "sidewalk")]);
+        ways.map(|w| crate::separate_nearby(&ds, w))
+    };
+    let (left, right, none) = ([true, false], [false, true], [false, false]);
+    assert_eq!(beside(&[[0.0, 6.0], [180.0, 6.0]]), [left; 3], "one stretch by the three");
+    assert_eq!(beside(&[[180.0, 6.0], [0.0, 6.0]]), [left; 3], "drawn the other way");
+    assert_eq!(beside(&[[0.0, -6.0], [180.0, -6.0]]), [right; 3]);
+    assert_eq!(beside(&[[0.0, 6.0], [70.0, 6.0]]), [left, none, none], "a little past a way's end");
+    assert_eq!(beside(&[[0.0, 6.0], [95.0, 6.0]]), [left, left, none], "by over half of the next");
+    assert_eq!(beside(&[[0.0, 40.0], [180.0, 40.0]]), [none; 3], "too far");
+    assert_eq!(beside(&[[90.0, 6.0], [90.0, 180.0]]), [none; 3], "going away from it");
+}
+
+#[test]
+fn a_plain_footway_is_the_sidewalk_of_each_way_of_a_split_street() {
+    let nodes: Vec<[f64; 2]> = (0..=9).map(|i| [i as f64 * 20.0, 6.0]).collect();
+    for line in [&[[0.0, 6.0], [180.0, 6.0]][..], &nodes] {
+        let (ds, ways) = split_street(APART, line, &[("highway", "footway")]);
+        let mut e = mapache_editor::Editor::new();
+        e.add_module(Box::new(crate::Sidewalks), true);
+        e.add_layer(mapache_editor::Layer::new("t", ds, None));
+        let issues = |e: &mut mapache_editor::Editor| -> Vec<serde_json::Value> {
+            let all = e.run_id("data.validate", json!({ "scope": "all" })).unwrap();
+            all.as_array().unwrap().iter().filter(|i| i["code"] == "sw_separate_missing").cloned().collect()
+        };
+        let found = issues(&mut e);
+        assert_eq!(found.len(), ways.len());
+        assert!(found.iter().all(|i| i["fix"]["label"] == "Tag it as a sidewalk"), "{found:?}");
+        e.run_id("issue.fix", json!({ "id": found[0]["id"] })).unwrap();
+        assert!(issues(&mut e).is_empty(), "with one click");
+    }
+    let (ds, ways) = split_street(APART, &[[0.0, 6.0], [20.0, 6.0], [20.0, 90.0]], &[("highway", "footway")]);
+    assert_eq!(crate::untagged_sidewalks(&ds, ways[0]), [vec![], vec![]]);
+}
+
+fn details(side: &[(&str, &str)], sidewalks: &[(f64, f64, &[(&str, &str)])], calls: &[(&str, &str, &str)]) -> Vec<Vec<String>> {
+    let mut b = mapache_core::testkit::Builder::new();
+    let mut line = |from: f64, to: f64, y: f64| [from, to].map(|x| b.point(y / 110_574.0, x / 111_320.0));
+    let street = line(0.0, 100.0, 0.0);
+    let ends: Vec<_> = sidewalks.iter().map(|&(from, to, _)| line(from, to, 6.0)).collect();
+    let mut ways = vec![b.way(&street, &[&[("highway", "residential"), ("width", "6")], side].concat())];
+    for (ends, (.., tags)) in ends.iter().zip(sidewalks) {
+        ways.push(b.way(ends, &[&[("highway", "footway"), ("footway", "sidewalk")], *tags].concat()));
+    }
+    let mut ds = b.done();
+    for (side, key, value) in calls {
+        let out = SetSidewalk.run(&mut ds, &[Prim::Way(ways[0])], &json!({ "side": side, "key": key, "value": value })).unwrap();
+        ds.apply_all(out.command.edits);
+    }
+    ways.iter()
+        .map(|&w| {
+            let mut tags: Vec<String> = ds.tag_pairs(Prim::Way(w)).map(|(k, v)| format!("{k}={v}")).filter(|t| !t.starts_with("highway=") && !t.starts_with("footway=") && t != "width=6").collect();
+            tags.sort();
+            tags
+        })
+        .collect()
+}
+
+#[test]
+fn how_a_side_is_goes_to_its_sidewalk_drawn_apart() {
+    let side = [("sidewalk:left", "yes"), ("sidewalk:left:surface", "concrete"), ("sidewalk:left:width", "2")];
+    let apart = [("left", "presence", "separate")];
+    let (on_street, on_sidewalk) = (vec!["sidewalk:left:surface=concrete", "sidewalk:left:width=2", "sidewalk:left=separate"], vec!["surface=concrete", "width=2"]);
+    assert_eq!(details(&side, &[(0.0, 100.0, &[])], &apart), [vec!["sidewalk:left=separate"], on_sidewalk.clone()]);
+    assert_eq!(details(&side, &[(0.0, 50.0, &[]), (50.0, 100.0, &[])], &apart), [vec!["sidewalk:left=separate"], on_sidewalk.clone(), on_sidewalk.clone()], "in two pieces");
+    assert_eq!(details(&side, &[(0.0, 100.0, &[("surface", "asphalt")])], &apart), [vec!["sidewalk:left=separate"], vec!["surface=asphalt", "width=2"]], "its own stays");
+    assert_eq!(details(&side, &[], &apart)[0], on_street, "none there yet");
+    assert_eq!(details(&side, &[(0.0, 300.0, &[])], &apart), [on_street, vec![]], "it is mostly others'");
+    assert_eq!(details(&side, &[(0.0, 100.0, &[])], &[("left", "presence", "no")]), [vec!["sidewalk:left=no"], vec![]], "no sidewalk, nothing of it");
+
+    let said = [("sidewalk:left", "separate"), ("sidewalk:left:surface", "concrete")];
+    assert_eq!(details(&said, &[(0.0, 100.0, &[])], &[("right", "presence", "no")]), [vec!["sidewalk:left:surface=concrete", "sidewalk:left=separate", "sidewalk:right=no"], vec![]]);
+}
+
+#[test]
+fn a_sidewalk_drawn_after_marking_the_side_has_what_it_said() {
+    let (mut ds, w) = ds_with(&[("highway", "residential"), ("sidewalk:left", "yes"), ("sidewalk:left:surface", "concrete")], None);
+    set(&mut ds, "left", "presence", Some("separate"));
+    let before = ds.way_count();
+    let out = crate::draw::DrawSidewalk.run(&mut ds, &[Prim::Way(w)], &json!({ "side": "left" })).unwrap();
+    ds.apply_all(out.command.edits);
+    let surfaces: Vec<_> = (before..ds.way_count()).map(|i| ds.tag(Prim::Way(WayIdx(i as u32)), "surface")).collect();
+    assert_eq!(surfaces, [Some("concrete")]);
+    assert_eq!(ds.tag(Prim::Way(w), "sidewalk:left:surface"), None);
+}
+
+#[test]
+fn generating_leaves_out_what_a_long_stretch_of_sidewalk_covers() {
+    let sides = [("sidewalk:left", "yes"), ("sidewalk:right", "no")];
+    let drawn = |line: &[[f64; 2]]| {
+        let (mut ds, ways) = split_street(sides, line, &[("highway", "footway"), ("footway", "sidewalk")]);
+        let before = ds.way_count();
+        let ids = ds.id_strings(ways.into_iter().map(Prim::Way));
+        let out = crate::generate::Generate.run(&mut ds, &[], &json!({ "ways": ids })).unwrap();
+        ds.apply_all(out.command.edits);
+        (before..ds.way_count()).filter(|&i| ds.is_live(Prim::Way(WayIdx(i as u32)))).count()
+    };
+    assert_eq!(drawn(&[[0.0, 6.0], [180.0, 6.0]]), 0);
+    assert!(drawn(&[[0.0, 40.0], [180.0, 40.0]]) > 0, "that one is another's");
+}
+
+#[test]
+fn generating_leaves_out_the_blocks_beside_a_plain_footway_and_says_so() {
+    let sides = [("sidewalk:left", "yes"), ("sidewalk:right", "yes")];
+    let generated = |line: &[[f64; 2]], tags: &[(&str, &str)]| {
+        let (mut ds, ways) = split_street(sides, line, tags);
+        let before = ds.way_count();
+        let sel: Vec<Prim> = ways.into_iter().map(Prim::Way).collect();
+        let form = crate::generate_inspector(&ds, &sel).generate.unwrap();
+        let out = crate::generate::Generate.run(&mut ds, &sel, &json!({})).unwrap();
+        ds.apply_all(out.command.edits);
+        let mut left: Vec<f64> = Vec::new();
+        let mut right = 0;
+        for w in (before..ds.way_count()).map(|i| WayIdx(i as u32)).filter(|&w| ds.is_live(Prim::Way(w))) {
+            let ns = &ds.way(w).nodes;
+            let (a, b) = (ds.coord(ns[0]), ds.coord(ns[ns.len() - 1]));
+            if a.lat() > 0.0 { left.push((a.lon() + b.lon()) / 2.0 * 111_320.0) } else { right += 1 }
+        }
+        left.sort_by(f64::total_cmp);
+        (left, right, form.footways.len(), out.message)
+    };
+    let plain = [("highway", "footway")];
+    let (left, right, shown, said) = generated(&[[0.0, 6.0], [180.0, 6.0]], &plain);
+    assert!(left.is_empty() && right > 0, "only the other side: {left:?}, {right}");
+    assert_eq!(shown, 1);
+    assert_eq!(said.as_deref(), Some("No sidewalk drawn along 1 footway without footway=sidewalk. Check whether it is one"));
+
+    let (left, _, shown, said) = generated(&[[0.0, 6.0], [58.0, 6.0]], &plain);
+    assert!(!left.is_empty() && left.iter().all(|&x| x > 60.0), "the other blocks: {left:?}");
+    assert!(shown == 1 && said.is_some());
+
+    let (left, _, shown, said) = generated(&[[0.0, 40.0], [180.0, 40.0]], &plain);
+    assert!(!left.is_empty() && shown == 0 && said.is_none(), "too far");
+    let (left, _, shown, said) = generated(&[[0.0, 6.0], [180.0, 6.0]], &[("highway", "footway"), ("footway", "sidewalk")]);
+    assert!(left.is_empty() && shown == 0 && said.is_none(), "it says it is one");
+}
+
 #[test]
 fn sidewalks_alongside_far_from_the_equator() {
     let near = |east: f64| {
@@ -613,8 +765,8 @@ mod draw_tests {
         let start = crossings::meters(LatLon::from_degrees(a.lat(), 0.0), a);
         assert!((start - 5.5).abs() < 0.2, "{start}");
         assert!((b.lon() - 0.001).abs() < 1e-6, "to the dead end");
-        let out = DrawSidewalk.run(&mut ds, &[], &json!({ "way": "w100", "side": "left" })).unwrap();
-        assert!(out.command.is_empty());
+        let again = DrawSidewalk.run(&mut ds, &[], &json!({ "way": "w100", "side": "left" }));
+        assert_eq!(again.err().as_deref(), Some("The sidewalk is already drawn there"));
     }
 
     #[test]
@@ -729,6 +881,90 @@ mod generate_tests {
         assert!(n >= 36 && n < touched, "{n} of {touched}");
         e.run_id("edit.undo", json!({})).unwrap();
         assert_eq!(automatic(&e), 0, "taken back");
+    }
+
+    #[test]
+    fn a_sidewalk_said_to_be_drawn_apart_is_drawn_when_it_is_not() {
+        let mut e = mapache_editor::Editor::new();
+        e.add_module(Box::new(crate::Sidewalks), true);
+        e.run_id("file.new", json!({})).unwrap();
+        e.run_id("draw.way", json!({ "nodes": [[0.0, 0.0], [0.0, 0.001]], "tags": { "highway": "residential", "sidewalk:both": "separate" } })).unwrap();
+        let street = e.selection()[0];
+        let state = |e: &mapache_editor::Editor| {
+            let ds = &e.layer().unwrap().ds;
+            let sidewalks = ds.way_indices().filter(|&w| ds.is_live(Prim::Way(w)) && ds.tag(Prim::Way(w), "footway") == Some("sidewalk")).count();
+            (sidewalks, crate::separate_nearby(ds, street.way().unwrap()))
+        };
+        let missing = |e: &mut mapache_editor::Editor| {
+            let issues = e.run_id("data.validate", json!({})).unwrap();
+            issues.as_array().unwrap().iter().filter(|i| i["code"] == "sw_separate_missing").map(|i| i["id"].clone()).collect::<Vec<_>>()
+        };
+        let tags = |e: &mapache_editor::Editor| {
+            let ds = &e.layer().unwrap().ds;
+            ds.tag_pairs(street).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>()
+        };
+        let before = tags(&e);
+        let steps = e.layer().unwrap().history.len_done();
+
+        let found = missing(&mut e);
+        assert_eq!((found.len(), state(&e)), (2, (0, [false, false])));
+        e.run_id("issue.fix", json!({ "id": found[0] })).unwrap();
+        assert_eq!(state(&e).0, 1);
+        assert_eq!(missing(&mut e).len(), 1, "that one is there now");
+        assert_eq!((tags(&e), e.layer().unwrap().history.len_done()), (before.clone(), steps + 1), "the street already said it, in one step");
+
+        let street_id = e.layer().unwrap().ds.osm_id(street).to_string();
+        let both = json!({ "way": street_id, "side": "both" });
+        e.run_id("tool.sidewalk_draw", both.clone()).unwrap();
+        assert_eq!(state(&e), (2, [true, true]));
+        assert!(missing(&mut e).is_empty());
+        assert_eq!(tags(&e), before);
+
+        assert!(e.run_id("tool.sidewalk_draw", both).unwrap_err().contains("already drawn"));
+        assert_eq!((state(&e).0, e.layer().unwrap().history.len_done()), (2, steps + 2));
+        for _ in 0..2 {
+            e.run_id("edit.undo", json!({})).unwrap();
+        }
+        assert_eq!(state(&e), (0, [false, false]), "one undo each");
+    }
+
+    #[test]
+    fn a_plain_footway_beside_the_street_is_its_sidewalk() {
+        let mut e = mapache_editor::Editor::new();
+        e.add_module(Box::new(crate::Sidewalks), true);
+        let mut fix = |ways: &[(&[[f64; 2]], serde_json::Value)]| {
+            e.run_id("file.new", json!({})).unwrap();
+            let mut draw = |line: &[[f64; 2]], tags: &serde_json::Value| {
+                let nodes: Vec<[f64; 2]> = line.iter().map(|[x, y]| [y / 110_574.0, x / 111_320.0]).collect();
+                e.run_id("draw.way", json!({ "nodes": nodes, "tags": tags })).unwrap();
+                e.layer().unwrap().ds.osm_id(e.selection()[0]).to_string()
+            };
+            draw(&[[0.0, 0.0], [100.0, 0.0]], &json!({ "highway": "residential", "width": "6", "sidewalk:left": "separate", "sidewalk:right": "no" }));
+            let drawn: Vec<String> = ways.iter().map(|(line, tags)| draw(line, tags)).collect();
+            let issues = |e: &mut mapache_editor::Editor| -> Vec<serde_json::Value> { e.run_id("data.validate", json!({})).unwrap().as_array().unwrap().iter().filter(|i| i["code"] == "sw_separate_missing").cloned().collect() };
+            let found = issues(&mut e);
+            assert_eq!(found.len(), 1);
+            let ways_before = e.layer().unwrap().ds.way_count();
+            let tagged: Vec<usize> = found[0]["fix"]["params"]["ids"].as_array().into_iter().flatten().map(|id| drawn.iter().position(|d| id == d).unwrap()).collect();
+            let steps = e.layer().unwrap().history.len_done();
+            e.run_id("issue.fix", json!({ "id": found[0]["id"] })).unwrap();
+            assert_eq!(e.layer().unwrap().history.len_done(), steps + 1);
+            assert_eq!(e.layer().unwrap().ds.way_count() == ways_before, !tagged.is_empty(), "tagged, or drawn");
+            assert!(issues(&mut e).is_empty());
+            e.run_id("edit.undo", json!({})).unwrap();
+            assert_eq!(issues(&mut e).len(), 1, "one undo takes it back");
+            tagged
+        };
+        let footway = json!({ "highway": "footway" });
+        let none: [usize; 0] = [];
+        assert_eq!(fix(&[(&[[5.0, 6.0], [95.0, 6.0]], footway.clone())]), [0]);
+        assert_eq!(fix(&[(&[[5.0, 6.0], [50.0, 6.0]], footway.clone()), (&[[50.0, 7.0], [95.0, 7.0]], footway.clone())]), [0, 1], "in two pieces");
+        assert_eq!(fix(&[(&[[5.0, 9.0], [95.0, 9.0]], footway.clone())]), none, "6 m from the edge");
+        assert_eq!(fix(&[(&[[5.0, -6.0], [95.0, -6.0]], footway.clone())]), none, "on the other side");
+        assert_eq!(fix(&[(&[[40.0, 6.0], [60.0, 6.0], [60.0, 60.0]], footway)]), none, "it only passes by");
+        assert_eq!(fix(&[(&[[5.0, 6.0], [95.0, 6.0]], json!({ "highway": "footway", "footway": "access_aisle" }))]), none, "it says it is something else");
+        assert_eq!(fix(&[(&[[5.0, 6.0], [95.0, 6.0]], json!({ "highway": "footway", "area": "yes" }))]), none, "an area");
+        assert_eq!(fix(&[(&[[5.0, 6.0], [95.0, 6.0]], json!({ "highway": "path" }))]), none, "a path");
     }
 
     #[test]

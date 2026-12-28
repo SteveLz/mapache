@@ -1,16 +1,16 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{BBox, DataSet, Member, NodeIdx, Prim, RelIdx, WayIdx};
+use crate::{BBox, DataSet, LatLon, Member, NodeIdx, Prim, RelIdx, WayIdx};
 
 pub type Keep<'a> = &'a dyn Fn(&DataSet, Prim) -> bool;
 
-pub fn copy_with_surroundings(ds: &DataSet, objects: &[Prim], around: Option<(f64, Keep)>) -> DataSet {
+pub fn copy_with_surroundings(ds: &DataSet, objects: &[Prim], places: &[LatLon], around: Option<(f64, Keep)>) -> DataSet {
     let mut wanted = with_members(ds, objects);
     if let Some((metres, keep)) = around {
         let mut asked: FxHashMap<Prim, bool> = FxHashMap::default();
         let mut keeps = |p: Prim| *asked.entry(p).or_insert_with(|| ds.is_live(p) && !ds.meta(p).is_incomplete() && keep(ds, p));
         let mut found: FxHashSet<Prim> = FxHashSet::default();
-        for b in squares_around(ds, &wanted, metres) {
+        for b in squares_around(ds, &wanted, places, metres) {
             for n in ds.points_in(&b) {
                 if keeps(Prim::Node(n)) {
                     found.insert(Prim::Node(n));
@@ -48,7 +48,7 @@ fn with_members(ds: &DataSet, objects: &[Prim]) -> FxHashSet<Prim> {
     all
 }
 
-fn squares_around(ds: &DataSet, objects: &FxHashSet<Prim>, metres: f64) -> Vec<BBox> {
+fn squares_around(ds: &DataSet, objects: &FxHashSet<Prim>, places: &[LatLon], metres: f64) -> Vec<BBox> {
     const DEGREE: f64 = 110_000.0;
     let tall = metres / DEGREE;
     let wide = |row: i64| {
@@ -57,11 +57,7 @@ fn squares_around(ds: &DataSet, objects: &FxHashSet<Prim>, metres: f64) -> Vec<B
     };
     let mut seen: FxHashSet<(i64, i64)> = FxHashSet::default();
     let mut out = Vec::new();
-    let mut add = |n: NodeIdx| {
-        if ds.meta(Prim::Node(n)).is_incomplete() {
-            return;
-        }
-        let at = ds.coord(n);
+    let mut add = |at: LatLon| {
         let row = (at.lat() / tall).floor() as i64;
         let column = (at.lon() / wide(row)).floor() as i64;
         if seen.insert((row, column)) {
@@ -69,10 +65,12 @@ fn squares_around(ds: &DataSet, objects: &FxHashSet<Prim>, metres: f64) -> Vec<B
             out.push(BBox::from_degrees(south - tall, west - wide(row), south + 2.0 * tall, west + 2.0 * wide(row)));
         }
     };
+    places.iter().copied().for_each(&mut add);
+    let known = |n: &NodeIdx| (!ds.meta(Prim::Node(*n)).is_incomplete()).then(|| ds.coord(*n));
     for &p in objects {
         match p {
-            Prim::Node(n) => add(n),
-            Prim::Way(w) => ds.way(w).nodes.iter().copied().for_each(&mut add),
+            Prim::Node(n) => known(&n).into_iter().for_each(&mut add),
+            Prim::Way(w) => ds.way(w).nodes.iter().filter_map(known).for_each(&mut add),
             Prim::Relation(_) => {}
         }
     }
@@ -283,7 +281,7 @@ mod tests {
         ds.finish_load();
         ds.bounds.push(BBox::from_degrees(59.0, -1.0, 61.0, 1.0));
         let named = |ds: &DataSet, p| ds.tag(p, "name").is_some();
-        let sub = copy_with_surroundings(&ds, &[Prim::Node(house)], Some((200.0, &named)));
+        let sub = copy_with_surroundings(&ds, &[Prim::Node(house)], &[], Some((200.0, &named)));
         let found = |id: &str| id.parse().ok().and_then(|i| sub.find_live(i));
         for id in ["n1", "w10", "w11", "r20", "w14"] {
             assert!(found(id).is_some_and(|p| !sub.meta(p).is_incomplete()), "{id}");
@@ -294,11 +292,13 @@ mod tests {
         assert_eq!(sub.relation(r).members.len(), 2);
         assert_eq!(sub.str(sub.relation(r).members[0].role), "outer");
         assert_eq!(sub.bounds.len(), 1);
-        assert_eq!(copy_with_surroundings(&ds, &[Prim::Node(house)], None).live_counts(), (1, 0, 0));
+        assert_eq!(copy_with_surroundings(&ds, &[Prim::Node(house)], &[], None).live_counts(), (1, 0, 0));
+        let there = copy_with_surroundings(&ds, &[], &[ds.coord(house)], Some((200.0, &named)));
+        assert_eq!(there.way_indices().count(), sub.way_indices().count());
         let square = ds.find_live("r20".parse().unwrap()).unwrap();
-        let alone = copy_with_surroundings(&ds, &[square], None);
+        let alone = copy_with_surroundings(&ds, &[square], &[], None);
         assert_eq!(alone.live_counts(), (3, 1, 1), "its way, with its nodes, and its label");
-        let sub = copy_with_surroundings(&ds, &[square], Some((200.0, &named)));
+        let sub = copy_with_surroundings(&ds, &[square], &[], Some((200.0, &named)));
         assert!(["w10", "w14", "n2"].iter().all(|id| sub.find_live(id.parse().unwrap()).is_some_and(|p| !sub.meta(p).is_incomplete())));
         assert!(sub.find_live("w12".parse().unwrap()).is_none());
     }

@@ -74,6 +74,11 @@ impl Atlas {
         Rect::from_min_size(min, egui::vec2(CELL / self.size.x, CELL / self.size.y))
     }
 
+    pub fn image(&self, name: &str, side: f32, ink: egui::Color32) -> Option<egui::Image<'static>> {
+        let i = self.find(name)?;
+        Some(egui::Image::new((self.tex.id(), egui::Vec2::splat(side))).uv(self.uv(i)).tint(ink))
+    }
+
     pub fn names(&self) -> Vec<&str> {
         let mut v: Vec<(&str, u16)> = self.index.iter().map(|(k, v)| (k.as_str(), *v)).collect();
         v.sort_by_key(|x| x.1);
@@ -115,4 +120,25 @@ pub fn icon_for(ds: &DataSet, p: Prim, view: &PoiView, presets: &mapache_presets
     }
     let icon = presets.match_prim(ds, p).and_then(|r| presets.get(r).icon.as_deref().and_then(|i| atlas.find(i)));
     (icon, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOT_IN_ONE_COLOUR: [&str; 3] = ["iD-boundary", "iD-multipolygon", "iD-route-detour"];
+
+    #[test]
+    fn the_atlas_has_the_icons_that_are_named() {
+        let names: Vec<&str> = INDEX.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+        let rows = image::load_from_memory(ATLAS).unwrap().height() as usize / CELL as usize;
+        assert!(names.len() <= rows * COLS && names.len() > (rows - 1) * COLS, "{} names in {rows} rows", names.len());
+        let packs = mapache_packs::manage::bundled_presets("en");
+        let pack = packs.iter().find(|p| p.fields.contains_key("design_power_tower")).unwrap();
+        let of_presets = pack.presets.iter().filter_map(|p| p.icon.as_deref()).filter(|i| !NOT_IN_ONE_COLOUR.contains(i));
+        let of_options: Vec<&str> = pack.fields.values().flat_map(|f| f.option_icons.values()).map(String::as_str).collect();
+        assert!(of_options.contains(&"roentgen-power_tower_delta") && of_options.contains(&"iD-crossing_markings-zebra"));
+        let missing: Vec<&str> = of_presets.chain(of_options).filter(|i| !names.contains(i)).collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
 }

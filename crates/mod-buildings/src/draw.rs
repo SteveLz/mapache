@@ -58,7 +58,7 @@ impl Tool for SplitRow {
             select.push(Prim::Way(nw));
         }
         share_new_nodes(ds, &mut cmd, &[w], &cut);
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 

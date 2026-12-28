@@ -423,6 +423,7 @@ Example preset and field inside a pack:
 | `label`, `placeholder` | Field label and empty-input hint |
 | `type` | `text`, `number`, `combo`, `check`, `multicombo`, `radio`, `textarea`, `url`, `tel`, `email`, `address`, `structure`, `checks`, `localized`, `wikidata`, `date`, `colour`, `identifier`, `access`, `sides` |
 | `options`, `option_labels`, `option_descriptions` | Selectable values with localized labels and descriptions |
+| `option_icons` | The icon beside each value in the list, by name: `{"delta": "roentgen-power_tower_delta"}`. The names are those of a preset's `icon`: the ones that iD's presets and fields use. A value without one, or with a name that isn't there, shows none |
 | `key_labels` | Labels for each entry in `keys` |
 | `sides` fields | What each side of a road has: `keys` are the left and right keys (`["sidewalk:left", "sidewalk:right"]`). `sidewalk:both` and plain `sidewalk` are read too; equal sides are written as `:both` |
 | `check` fields | Write `yes` or `no`, or the field's own `options` if it has them (`["table"]` writes `traffic_calming=table`) |

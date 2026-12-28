@@ -73,7 +73,8 @@ which is also under **Member of** in the properties panel. Right-click
 an issue and choose **Copy ids** to copy the ids of all its objects. The
 tab covers what you changed and the relations that contain it; to check
 all the loaded data, use [Analysis](modules/analysis.md). **Fix**
-repairs an issue as an undoable edit. Click the eye icon to ignore a warning (right-click to
+repairs an issue as an undoable edit. Point at it first to see what it would
+change, in words and on the map. Click the eye icon to ignore a warning (right-click to
 ignore all warnings of that type, or disable the underlying check or
 pack rule permanently); errors cannot be ignored. **Settings →
 Validation** lists everything you've ignored so you can restore
@@ -82,8 +83,8 @@ a group showing the count and source module or pack, with a button to
 select them all.
 
 An issue about one key also shows under that key's field and tag in the
-properties panel when the object is selected, with its fix as a button:
-a value that doesn't fit its field (a website or email that isn't an
+properties panel when the object is selected, with its fix as a button
+(point at it to see what it would change): a value that doesn't fit its field (a website or email that isn't an
 address), an invalid phone number or opening hours, a module's check on
 a tag, a pack's rule. The key comes from the rule itself: the key its
 fix changes, the key it says is missing, or the key it checks. The

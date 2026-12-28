@@ -198,7 +198,7 @@ impl Tool for JoinCrossings {
             cmd.push(Edit::WayNodes { way: w, nodes: list });
         }
         joined.dedup();
-        Ok(Output { command: cmd, select: Some(joined) })
+        Ok(Output::selecting(cmd, joined))
     }
 }
 
@@ -278,7 +278,7 @@ impl Tool for Extend {
         }
         pend.finish(&mut cmd);
         done.dedup();
-        Ok(Output { command: cmd, select: Some(done) })
+        Ok(Output::selecting(cmd, done))
     }
 }
 
@@ -370,7 +370,7 @@ impl Tool for Trim {
             cmd.push(ds.delete_edit(Prim::Node(n)));
         }
         done.dedup();
-        Ok(Output { command: cmd, select: Some(done) })
+        Ok(Output::selecting(cmd, done))
     }
 }
 
@@ -465,7 +465,7 @@ impl Tool for ConnectEnds {
             cmd.push(ds.delete_edit(Prim::Node(n)));
         }
         done.dedup();
-        Ok(Output { command: cmd, select: Some(done) })
+        Ok(Output::selecting(cmd, done))
     }
 }
 

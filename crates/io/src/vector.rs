@@ -1,12 +1,15 @@
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use mapache_core::{BBox, DataSet, LatLon, Prim};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde_json::Value;
 
+use crate::progress::{CountingReader, Progress};
 use crate::proj::{parse_wkt, Crs};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -104,15 +107,7 @@ pub fn read_vector(path: &Path) -> Result<VectorLayer, String> {
             let s = std::fs::read_to_string(path).map_err(err)?;
             read_kml(&s)?
         }
-        "kmz" => {
-            let mut zip = zip::ZipArchive::new(BufReader::new(File::open(path).map_err(err)?)).map_err(|e| e.to_string())?;
-            let name = (0..zip.len())
-                .filter_map(|i| zip.by_index(i).ok().and_then(|f| f.name().ok().map(|n| n.to_string())))
-                .find(|n| n.to_ascii_lowercase().ends_with(".kml"))
-                .ok_or("the KMZ has no .kml inside")?;
-            let s = crate::read_capped(zip.by_name(&name).map_err(|e| e.to_string())?, 512 << 20, &name)?;
-            read_kml(&s)?
-        }
+        "kmz" => read_kmz(BufReader::new(File::open(path).map_err(err)?))?,
         "shp" => read_shapefile(path)?,
         "gpx" => {
             let s = std::fs::read_to_string(path).map_err(err)?;
@@ -121,10 +116,104 @@ pub fn read_vector(path: &Path) -> Result<VectorLayer, String> {
         "osm" => from_osm(&crate::osm_xml::read_file(path)?.0),
         other => return Err(format!("unsupported reference layer format: .{other} (use GeoJSON, KML, KMZ, Shapefile, GPX or OSM)")),
     };
+    with_features(layer)
+}
+
+fn with_features(layer: VectorLayer) -> Result<VectorLayer, String> {
     if layer.features.is_empty() {
         return Err("the file has no features".into());
     }
     Ok(layer)
+}
+
+const DOWNLOAD_LIMIT: u64 = 64 << 20;
+const TOO_LARGE: &str = "the file is too large (more than 64 MB): download it and open it from disk";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    GeoJson,
+    Kml,
+    Kmz,
+    Gpx,
+    Osm,
+}
+
+impl Format {
+    pub fn of(bytes: &[u8]) -> Result<Format, String> {
+        if bytes.starts_with(b"PK\x03\x04") {
+            let names = zip_names(&mut zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?);
+            let has = |ext: &str| names.iter().any(|n| n.to_ascii_lowercase().ends_with(ext));
+            return if has(".kml") {
+                Ok(Format::Kmz)
+            } else if has(".shp") {
+                Err("this is a zipped Shapefile: download it, unzip it and open its .shp file from disk".into())
+            } else {
+                Err("this is a .zip with no .kml inside".into())
+            };
+        }
+        if bytes.starts_with(&[0, 0, 0x27, 0x0a]) {
+            return Err("this is one file of a Shapefile: download them all and open the .shp file from disk".into());
+        }
+        let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes).trim_ascii_start();
+        match text.first() {
+            Some(b'{') => Ok(Format::GeoJson),
+            Some(b'<') => match root_element(text).as_deref() {
+                Some("gpx") => Ok(Format::Gpx),
+                Some("kml") => Ok(Format::Kml),
+                Some("osm") => Ok(Format::Osm),
+                Some("html") => Err("this is a web page, not a file: look in it for the address of the file itself".into()),
+                _ => Err(UNKNOWN.into()),
+            },
+            None => Err("the file is empty".into()),
+            _ => Err(UNKNOWN.into()),
+        }
+    }
+}
+
+const UNKNOWN: &str = "this isn't a file for a reference layer (use GPX, GeoJSON, KML, KMZ or OSM)";
+
+fn root_element(text: &[u8]) -> Option<String> {
+    let mut r = Reader::from_reader(text);
+    let mut buf = Vec::new();
+    loop {
+        match r.read_event_into(&mut buf).ok()? {
+            Event::Start(e) | Event::Empty(e) => return Some(e.local_name().as_ref().to_ascii_lowercase()),
+            Event::DocType(d) if d.trim_start().to_ascii_lowercase().starts_with("html") => return Some("html".into()),
+            Event::Eof => return None,
+            _ => buf.clear(),
+        }
+    }
+}
+
+pub fn read_bytes(bytes: &[u8]) -> Result<VectorLayer, String> {
+    let text = || std::str::from_utf8(bytes).map(|s| s.trim_start_matches('\u{feff}')).map_err(|e| e.to_string());
+    with_features(match Format::of(bytes)? {
+        Format::GeoJson => read_geojson(text()?)?,
+        Format::Kml => read_kml(text()?)?,
+        Format::Kmz => read_kmz(Cursor::new(bytes))?,
+        Format::Gpx => read_gpx(text()?)?,
+        Format::Osm => from_osm(&crate::osm_xml::read(bytes)?.0),
+    })
+}
+
+pub fn download(url: &str, progress: &Arc<Progress>) -> Result<VectorLayer, String> {
+    if !crate::url::is_web(url) {
+        return Err("the address must start with http:// or https://".into());
+    }
+    let resp = crate::http::agent().get(url).call().map_err(|e| format!("download failed: {e}"))?;
+    let total = resp.body().content_length().unwrap_or(0);
+    if total > DOWNLOAD_LIMIT {
+        return Err(TOO_LARGE.into());
+    }
+    progress.total.store(total, Ordering::Relaxed);
+    let mut bytes = Vec::new();
+    let read = CountingReader::new(resp.into_body().into_reader(), progress.clone()).take(DOWNLOAD_LIMIT + 1).read_to_end(&mut bytes);
+    progress.check()?;
+    read.map_err(|e| format!("download failed: {e}"))?;
+    if bytes.len() as u64 > DOWNLOAD_LIMIT {
+        return Err(TOO_LARGE.into());
+    }
+    read_bytes(&bytes)
 }
 
 pub fn from_osm(ds: &DataSet) -> VectorLayer {
@@ -247,6 +336,17 @@ fn kml_coords(text: &str) -> Vec<LatLon> {
             Some(LatLon::from_degrees(lat, lon))
         })
         .collect()
+}
+
+fn zip_names<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Vec<String> {
+    (0..zip.len()).filter_map(|i| zip.by_index(i).ok().and_then(|f| f.name().ok().map(|n| n.to_string()))).collect()
+}
+
+fn read_kmz<R: Read + Seek>(file: R) -> Result<VectorLayer, String> {
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    let name = zip_names(&mut zip).into_iter().find(|n| n.to_ascii_lowercase().ends_with(".kml")).ok_or("the KMZ has no .kml inside")?;
+    let s = crate::read_capped(zip.by_name(&name).map_err(|e| e.to_string())?, 512 << 20, &name)?;
+    read_kml(&s)
 }
 
 pub fn read_gpx(s: &str) -> Result<VectorLayer, String> {
@@ -565,6 +665,79 @@ mod tests {
         assert!(l.features[1].properties.contains(&("name".to_string(), "Walk & talk".to_string())));
         assert!(l.features[1].properties.iter().any(|(k, v)| k == "end" && v.ends_with("10:05:00Z")));
         assert!(matches!(&l.features[2].parts[0], Geometry::Line(v) if v.len() == 2));
+    }
+
+    const GPX: &str = r#"<?xml version="1.0"?><!-- a walk --><gpx version="1.1"><trk><trkseg><trkpt lat="45" lon="6"/><trkpt lat="45.1" lon="6"/></trkseg></trk></gpx>"#;
+    const KML: &str = r#"<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><Point><coordinates>6,45</coordinates></Point></Placemark></kml>"#;
+
+    fn zipped(name: &str, content: &str) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(content.as_bytes()).unwrap();
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn files_told_by_their_content() {
+        let geojson = "\u{feff} {\"type\":\"Point\",\"coordinates\":[6,45]}";
+        let osm = r#"<osm version="0.6"><node id="1" version="1" lat="45" lon="6"><tag k="name" v="x"/></node></osm>"#;
+        for (bytes, format) in [
+            (GPX.as_bytes().to_vec(), Format::Gpx),
+            (KML.as_bytes().to_vec(), Format::Kml),
+            (zipped("doc.kml", KML), Format::Kmz),
+            (geojson.as_bytes().to_vec(), Format::GeoJson),
+            (osm.as_bytes().to_vec(), Format::Osm),
+        ] {
+            assert_eq!(Format::of(&bytes), Ok(format));
+            assert_eq!(read_bytes(&bytes).unwrap().features.len(), 1, "{format:?}");
+        }
+        for (bytes, why) in [
+            (b"<!DOCTYPE html><html><body>Sign in</body></html>".to_vec(), "web page"),
+            (b"\n<HTML><head><meta charset=utf-8></head></HTML>".to_vec(), "web page"),
+            (zipped("roads.shp", "x"), "zipped Shapefile"),
+            (zipped("readme.txt", "x"), "no .kml"),
+            (vec![0, 0, 0x27, 0x0a, 0], "Shapefile"),
+            (b"  ".to_vec(), "empty"),
+            (b"name,lat,lon".to_vec(), "isn't a file for a reference layer"),
+            (b"<rss/>".to_vec(), "isn't a file for a reference layer"),
+            (b"<gpx/>".to_vec(), "no features"),
+        ] {
+            let e = read_bytes(&bytes).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
+    }
+
+    fn serve(head: String, body: Vec<u8>) -> String {
+        use std::io::Write;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let _ = s.read(&mut [0; 4096]);
+            let _ = s.write_all(format!("HTTP/1.1 {head}\r\nConnection: close\r\n\r\n").as_bytes());
+            let _ = s.write_all(&body);
+        });
+        format!("http://{at}")
+    }
+
+    #[test]
+    fn a_layer_from_an_address() {
+        let ok = |n: usize| format!("200 OK\r\nContent-Length: {n}");
+        let progress = Progress::new(0);
+        let layer = download(&format!("{}/export?id=123", serve(ok(GPX.len()), GPX.into())), &progress).unwrap();
+        assert_eq!(layer.features.len(), 1);
+        assert_eq!((progress.read.load(Ordering::Relaxed), progress.total.load(Ordering::Relaxed)), (GPX.len() as u64, GPX.len() as u64));
+
+        let refused = |url: &str| download(url, &Progress::new(0)).unwrap_err();
+        assert!(refused(&serve(ok(DOWNLOAD_LIMIT as usize + 1), vec![])).contains("too large"), "said by its header");
+        assert!(refused(&serve("200 OK".into(), vec![b' '; DOWNLOAD_LIMIT as usize + 1])).contains("too large"), "found while it comes");
+        assert!(refused(&serve("404 Not Found\r\nContent-Length: 0".into(), vec![])).contains("404"));
+        assert!(refused("/tmp/a.gpx").contains("http"), "only the web's");
+
+        let cancelled = Progress::new(0);
+        cancelled.cancel();
+        assert!(download(&serve(ok(GPX.len()), GPX.into()), &cancelled).is_err());
     }
 
     #[test]

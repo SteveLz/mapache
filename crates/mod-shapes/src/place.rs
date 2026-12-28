@@ -71,7 +71,7 @@ impl Tool for PlaceShape {
         }
         let mut cmd = Command::new("Place a precise shape");
         let placed = design.shapes.iter().map(|shape| new_objects(ds, &mut cmd, shape, at, rotation)).collect();
-        Ok(Output { command: cmd, select: Some(placed) })
+        Ok(Output::selecting(cmd, placed))
     }
 }
 

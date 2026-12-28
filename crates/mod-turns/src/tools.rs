@@ -92,7 +92,7 @@ impl Tool for SetTurn {
         delete.sort_unstable();
         delete.dedup();
         if delete.is_empty() && add.is_empty() {
-            return Ok(Output { command: cmd, select: None });
+            return Ok(Output::new(cmd));
         }
         let at: FxHashSet<NodeIdx> = [n].into_iter().collect();
         let mut piece = |ds: &mut DataSet, cmd: &mut Command, arm: usize| -> WayIdx {
@@ -121,6 +121,6 @@ impl Tool for SetTurn {
             ];
             cmd.add_relation_tagged(ds, tags, members);
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Node(n)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Node(n)]))
     }
 }

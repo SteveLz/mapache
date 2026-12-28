@@ -1,9 +1,66 @@
-use mapache_core::{Command, DataSet, Edit, Prim, WayIdx};
-use rustc_hash::FxHashSet;
+use mapache_core::{Command, DataSet, Edit, Member, NodeIdx, Prim, RelIdx, WayIdx};
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
 use crate::util::remove_nodes_from_way;
 use crate::{Category, Output, Tool, ToolInfo};
+
+#[derive(Default)]
+pub(crate) struct Removal {
+    pub deleted: FxHashSet<Prim>,
+    pub nodes: FxHashMap<WayIdx, Vec<NodeIdx>>,
+    pub members: FxHashMap<RelIdx, Vec<Member>>,
+    pub kept: FxHashSet<NodeIdx>,
+}
+
+impl Removal {
+    pub fn settle(&mut self, ds: &DataSet) {
+        let mut loose: Vec<NodeIdx> = self.nodes.keys().flat_map(|&w| ds.way(w).nodes.iter().copied()).collect();
+        let touched: FxHashSet<WayIdx> = self.deleted.iter().filter_map(|p| p.node()).flat_map(|n| ds.parent_ways(n)).collect();
+        for w in touched {
+            if self.deleted.contains(&Prim::Way(w)) || self.nodes.contains_key(&w) {
+                continue;
+            }
+            match remove_nodes_from_way(&ds.way(w).nodes, &|n| self.deleted.contains(&Prim::Node(n))) {
+                Some(nodes) => {
+                    self.nodes.insert(w, nodes);
+                }
+                None => {
+                    self.deleted.insert(Prim::Way(w));
+                }
+            }
+        }
+
+        loose.extend(self.deleted.iter().filter_map(|p| p.way()).flat_map(|w| ds.way(w).nodes.iter().copied()));
+        let used: FxHashSet<NodeIdx> = self.nodes.values().flatten().copied().collect();
+        for n in loose {
+            let left = |w: WayIdx| self.deleted.contains(&Prim::Way(w)) || self.nodes.contains_key(&w);
+            if !self.kept.contains(&n) && !used.contains(&n) && ds.node_free(n, left) {
+                self.deleted.insert(Prim::Node(n));
+            }
+        }
+
+        let rels: FxHashSet<RelIdx> = self.deleted.iter().flat_map(|&p| ds.relations_of(p).iter().copied()).collect();
+        for r in rels {
+            if !self.deleted.contains(&Prim::Relation(r)) {
+                let members = self.members.entry(r).or_insert_with(|| ds.relation(r).members.clone());
+                members.retain(|m| !self.deleted.contains(&m.prim));
+            }
+        }
+    }
+
+    pub fn push_to(self, ds: &DataSet, cmd: &mut Command) {
+        let mut members: Vec<_> = self.members.into_iter().collect();
+        members.sort_unstable_by_key(|(r, _)| r.0);
+        cmd.edits.extend(members.into_iter().map(|(rel, members)| Edit::Members { rel, members }));
+        let mut ways: Vec<_> = self.nodes.into_iter().collect();
+        ways.sort_unstable_by_key(|(w, _)| w.0);
+        cmd.edits.extend(ways.into_iter().map(|(way, nodes)| Edit::WayNodes { way, nodes }));
+        let mut order: Vec<Prim> = self.deleted.into_iter().collect();
+        order.sort();
+        cmd.edits.extend(order.into_iter().map(|p| ds.delete_edit(p)));
+    }
+}
 
 pub struct Delete;
 
@@ -29,67 +86,11 @@ impl Tool for Delete {
     }
 
     fn run(&self, ds: &mut DataSet, sel: &[Prim], _: &Value) -> Result<Output, String> {
-        let mut deleted: FxHashSet<Prim> = sel.iter().copied().filter(|&p| ds.is_live(p)).collect();
-        let mut cmd = Command::new(mapache_core::text::trn("Delete {n} object", "Delete {n} objects", deleted.len()));
-
-        let mut touched_ways: FxHashSet<WayIdx> = FxHashSet::default();
-        for &p in &deleted {
-            if let Prim::Node(n) = p {
-                touched_ways.extend(ds.parent_ways(n));
-            }
-        }
-        let mut way_edits = Vec::new();
-        for w in touched_ways {
-            if deleted.contains(&Prim::Way(w)) {
-                continue;
-            }
-            let removed = |n| deleted.contains(&Prim::Node(n));
-            match remove_nodes_from_way(&ds.way(w).nodes, &removed) {
-                Some(nodes) => way_edits.push(Edit::WayNodes { way: w, nodes }),
-                None => {
-                    deleted.insert(Prim::Way(w));
-                }
-            }
-        }
-
-        let deleted_ways: Vec<WayIdx> = deleted
-            .iter()
-            .filter_map(|p| p.way())
-            .collect();
-        for &w in &deleted_ways {
-            for &n in &ds.way(w).nodes {
-                let orphan = ds.node_free(n, |pw| deleted.contains(&Prim::Way(pw)));
-                if orphan {
-                    deleted.insert(Prim::Node(n));
-                }
-            }
-        }
-
-        let mut rels = FxHashSet::default();
-        for &p in &deleted {
-            rels.extend(ds.relations_of(p).iter().copied());
-        }
-        for r in rels {
-            if deleted.contains(&Prim::Relation(r)) {
-                continue;
-            }
-            let members = ds
-                .relation(r)
-                .members
-                .iter()
-                .copied()
-                .filter(|m| !deleted.contains(&m.prim))
-                .collect();
-            cmd.push(Edit::Members { rel: r, members });
-        }
-
-        cmd.edits.extend(way_edits);
-        let mut order: Vec<Prim> = deleted.into_iter().collect();
-        order.sort();
-        for p in order {
-            cmd.push(ds.delete_edit(p));
-        }
-        Ok(Output { command: cmd, select: Some(vec![]) })
+        let mut going = Removal { deleted: sel.iter().copied().filter(|&p| ds.is_live(p)).collect(), ..Removal::default() };
+        let mut cmd = Command::new(mapache_core::text::trn("Delete {n} object", "Delete {n} objects", going.deleted.len()));
+        going.settle(ds);
+        going.push_to(ds, &mut cmd);
+        Ok(Output::selecting(cmd, vec![]))
     }
 }
 
@@ -143,7 +144,7 @@ impl Tool for DropDeleted {
         let mut cmd = Command::new("Remove deleted objects");
         cmd.edits.extend(Self::edits(ds, sel));
         let live = sel.iter().copied().filter(|&p| ds.is_live(p)).collect();
-        Ok(Output { command: cmd, select: Some(live) })
+        Ok(Output::selecting(cmd, live))
     }
 }
 
@@ -209,7 +210,7 @@ impl Tool for Purge {
         for p in order {
             cmd.push(Edit::Flags { prim: p, flags: (ds.meta(p).flags | mapache_core::flags::DELETED) & !mapache_core::flags::MODIFIED });
         }
-        Ok(Output { command: cmd, select: Some(vec![]) })
+        Ok(Output::selecting(cmd, vec![]))
     }
 }
 

@@ -41,6 +41,7 @@ pub enum Waiting {
     Task(Call),
     Thread(Receiver<()>),
     Then(Receiver<Result<Value, String>>, Call, String, Grants),
+    Found(Receiver<Result<Value, String>>, Call),
     Checks { call: Call, client: String, grants: Grants, of: Option<(u64, u64)>, since: std::time::Instant },
 }
 

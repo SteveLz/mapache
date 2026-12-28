@@ -14,7 +14,11 @@ const BOTH: [(&str, &str); 4] = [
     file!("tests/lamp.json", "templates/tests/lamp.json"),
     file!("tests/spaces.json", "templates/tests/spaces.json"),
 ];
-const JAVASCRIPT: [(&str, &str); 1] = [file!("plugin.js", "templates/javascript/plugin.js")];
+const JAVASCRIPT: [(&str, &str); 3] = [
+    file!("plugin.js", "templates/javascript/plugin.js"),
+    file!("jsconfig.json", "templates/javascript/jsconfig.json"),
+    file!("mapache.d.ts", "api/mapache.d.ts"),
+];
 const RUST: [(&str, &str); 7] = [
     file!("Cargo.toml", "templates/rust/Cargo.toml"),
     file!("src/lib.rs", "templates/rust/src/lib.rs"),

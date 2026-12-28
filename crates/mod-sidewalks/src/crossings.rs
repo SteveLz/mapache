@@ -226,7 +226,7 @@ impl Tool for SetCrossing {
                 return Err("Drawing a crossing takes node and arm, not ids".into());
             }
             change(ds, &mut cmd, &prims, key, value)?;
-            return Ok(Output { command: cmd, select: None });
+            return Ok(Output::new(cmd));
         }
         let n = mapache_tools::node_param(ds, sel, params, "node", "Select a junction node")?;
         let arms = junction::arms(ds, n);
@@ -260,7 +260,7 @@ impl Tool for SetCrossing {
                 None => return Err("Draw the crossing first".into()),
             },
         }
-        Ok(Output { command: cmd, select })
+        Ok(Output { command: cmd, select, message: None })
     }
 }
 

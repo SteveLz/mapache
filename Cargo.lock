@@ -3092,6 +3092,7 @@ dependencies = [
 name = "mapache-mod-buildings"
 version = "2026.12.18"
 dependencies = [
+ "libc",
  "mapache-core",
  "mapache-editor",
  "mapache-tools",
@@ -3240,7 +3241,9 @@ dependencies = [
 name = "mapache-modules"
 version = "2026.12.18"
 dependencies = [
+ "mapache-core",
  "mapache-editor",
+ "mapache-io",
  "mapache-mod-analysis",
  "mapache-mod-brands",
  "mapache-mod-buildings",
@@ -3254,6 +3257,8 @@ dependencies = [
  "mapache-mod-transit",
  "mapache-mod-turns",
  "mapache-mod-view3d",
+ "mapache-validator",
+ "serde_json",
 ]
 
 [[package]]

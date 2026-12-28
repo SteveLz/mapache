@@ -420,6 +420,23 @@ fn held_steps(ui: &egui::Ui, arrow: &egui::Response) -> i32 {
     due.saturating_sub(done) as i32
 }
 
+pub fn focus_once(field: &egui::Response, due: &mut bool) {
+    if *due && field.enabled() {
+        *due = false;
+        field.request_focus();
+    }
+}
+
+#[cfg(test)]
+pub fn type_on_opening(mut show: impl FnMut(&egui::Context)) {
+    let ctx = egui::Context::default();
+    crate::theme::apply(&ctx);
+    for events in [vec![], vec![], vec![egui::Event::Text("typed".into())]] {
+        let input = egui::RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 900.0))), ..Default::default() };
+        ctx.run_ui(input, |ui| show(ui.ctx())).textures_delta.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

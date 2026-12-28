@@ -1,6 +1,6 @@
 {
   "format": "mapache-plugin/1",
-  "api": "0.1",
+  "api": "0.2",
   "id": "street-names",
   "name": { "en": "Street names in addresses", "es": "Nombres de calle en las direcciones" },
   "description": {

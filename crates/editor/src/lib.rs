@@ -1,4 +1,5 @@
 mod actions;
+pub mod changes;
 mod check_jobs;
 pub mod clipboard;
 pub mod module;
@@ -22,9 +23,9 @@ use mapache_tools::Tool;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use actions::{tag_wiki, tags_from_text, ActionSpec, Detached, Param};
+pub use actions::{tag_wiki, tags_from_text, ActionSpec, Detached, Param, ReviewJob};
 pub use mapache_tools::{bbox, bbox_param, bool_param, lat_lon_params, latlon, latlon_param, num_param, str_param, u64_param};
-pub use check_jobs::{CheckJob, FoundIssue, Validated};
+pub use check_jobs::{CheckJob, Checked, FoundIssue, Unchecked, Validated};
 pub use grants::Grants;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -208,6 +209,7 @@ pub struct ReferenceLayer {
     pub uid: u64,
     pub name: String,
     pub path: std::path::PathBuf,
+    pub url: Option<String>,
     pub data: mapache_io::vector::VectorLayer,
     pub visible: bool,
     pub task: Option<tasking::TaskArea>,
@@ -224,7 +226,7 @@ pub enum Event {
 }
 
 pub struct Editor {
-    preview_allocs: Option<(u64, mapache_core::AllocMark, mapache_core::AllocMark)>,
+    trials: Trials,
     acting: Option<String>,
     layers: Vec<Layer>,
     active: Option<usize>,
@@ -335,6 +337,28 @@ fn sections_of(tools: &[Box<dyn Tool>], modules: &[(Box<dyn module::Module>, boo
     sections.extend(by_module.iter().map(|(name, ids)| (*name, infos.iter().filter(|i| ids.contains(&i.id)).cloned().collect())));
     sections.retain(|(_, list)| !list.is_empty());
     sections
+}
+
+#[derive(Default)]
+struct Trials {
+    allocs: Option<(u64, mapache_core::AllocMark, mapache_core::AllocMark)>,
+    count: u64,
+}
+
+impl Trials {
+    fn run<T>(&mut self, layers: &mut [Layer], l: usize, work: impl FnOnce(&mut DataSet) -> Result<T, String>) -> Result<T, String> {
+        self.count += 1;
+        if let Some((uid, from, to)) = self.allocs.take()
+            && let Some(layer) = layers.iter_mut().find(|x| x.uid == uid)
+        {
+            layer.ds.forget_allocs(&from, &to);
+        }
+        let layer = &mut layers[l];
+        let from = layer.ds.alloc_mark();
+        let out = work(&mut layer.ds);
+        self.allocs = Some((layer.uid, from, layer.ds.alloc_mark()));
+        out
+    }
 }
 
 impl Editor {
@@ -501,7 +525,7 @@ impl Editor {
         mapache_io::osm_auth::set_in_use(&settings.server());
         mapache_mapcss::matching::set_real_places(mapache_io::osm_auth::on_earth);
         Editor {
-            preview_allocs: None,
+            trials: Trials::default(),
             acting: None,
             layers: Vec::new(),
             active: None,
@@ -705,6 +729,10 @@ impl Editor {
         mapache_io::osm_auth::on_earth(self.layer().and_then(|l| l.server()))
     }
 
+    pub fn has_data(&self) -> bool {
+        self.layers.iter().any(|l| l.ds.has_live())
+    }
+
     pub fn inspectors(&self) -> Vec<module::Inspector> {
         let Some(l) = self.layer() else { return Vec::new() };
         if l.selection.is_empty() {
@@ -780,7 +808,7 @@ impl Editor {
     }
 
     pub fn commit(&mut self, cmd: Command, select: Option<Vec<Prim>>) -> bool {
-        self.preview_allocs = None;
+        self.trials.allocs = None;
         let by = self.acting.clone();
         let Some(l) = self.layer_mut() else { return false };
         let name = cmd.name.clone();
@@ -837,26 +865,119 @@ impl Editor {
     }
 
     pub fn preview_tool(&mut self, id: &str, params: &Value) -> Result<(Command, Option<Vec<Prim>>), String> {
-        self.work_out(id, params, true)
+        let sel = self.selection().to_vec();
+        self.work_out(id, params, &sel, true).map(|out| (out.command, out.select))
     }
 
-    pub(crate) fn work_out(&mut self, id: &str, params: &Value, preview: bool) -> Result<(Command, Option<Vec<Prim>>), String> {
+    pub(crate) fn work_out(&mut self, id: &str, params: &Value, sel: &[Prim], preview: bool) -> Result<mapache_tools::Output, String> {
         let ti = self.tools.iter().position(|t| t.info().id == id).ok_or("unknown tool")?;
         mapache_tools::check_params(&self.tools[ti].info(), params)?;
+        let tool = &self.tools[ti];
         let l = self.active.ok_or("no data open")?;
-        if let Some((uid, from, to)) = self.preview_allocs.take()
-            && let Some(layer) = self.layers.iter_mut().find(|x| x.uid == uid)
-        {
-            layer.ds.forget_allocs(&from, &to);
+        self.trials.run(&mut self.layers, l, |ds| if preview { tool.preview(ds, sel, params) } else { tool.run(ds, sel, params) })
+    }
+
+    pub fn trials(&self) -> u64 {
+        self.trials.count
+    }
+
+    pub fn preview_fix(&mut self, fix: &ActionCall, objects: &[Prim]) -> Option<Result<(Command, Vec<changes::Change>), String>> {
+        let live: Vec<Prim> = self.layer().map_or_else(Vec::new, |l| objects.iter().copied().filter(|&p| l.ds.is_live(p)).collect());
+        let out = self.work_out_fix(&fix.action, &fix.params, &live, true)?;
+        Some(out.map(|out| {
+            let changes = self.layer().map_or_else(Vec::new, |l| changes::of(&l.ds, &out.command));
+            (out.command, changes)
+        }))
+    }
+
+    pub(crate) fn work_out_fix(&mut self, action: &str, params: &Value, sel: &[Prim], preview: bool) -> Option<Result<mapache_tools::Output, String>> {
+        Some(match action {
+            "edit.apply" => self.work_out_edits(params),
+            "edit.set_tags" => self.work_out_tags(params, sel),
+            "edit.connect_node" => self.work_out_connection(params),
+            "relation.remove_members" => self.work_out_removal(params),
+            _ => {
+                let tool = action.strip_prefix("tool.")?;
+                let fits = self.layer().ok_or("no data open".to_string()).and_then(|l| self.tool(tool).ok_or("unknown tool")?.check(&l.ds, sel));
+                fits.and_then(|()| self.work_out(tool, params, sel, preview))
+            }
+        })
+    }
+
+    fn work_out_edits(&mut self, params: &Value) -> Result<mapache_tools::Output, String> {
+        let edits = mapache_tools::proposal::from_json(params.get("edits").unwrap_or(&Value::Null))?;
+        let select: Vec<String> = match params.get("select") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(v) => serde_json::from_value(v.clone()).map_err(|_| "expected a list of ids in \"select\"")?,
+        };
+        let name = params.get("name").and_then(Value::as_str).unwrap_or("Apply edits").to_string();
+        let l = self.active.ok_or("no layer")?;
+        self.trials.run(&mut self.layers, l, |ds| mapache_tools::proposal::command(ds, name, edits, &select))
+    }
+
+    fn work_out_tags(&mut self, params: &Value, sel: &[Prim]) -> Result<mapache_tools::Output, String> {
+        let targets = mapache_tools::prims_param(&self.layer().ok_or("no data open")?.ds, sel, params, "ids")?;
+        let tags = params.get("tags").and_then(Value::as_object).ok_or("missing \"tags\"")?;
+        let changes: Vec<(String, Option<String>)> = tags.iter().map(|(k, v)| (k.clone(), v.as_str().map(str::to_string))).collect();
+        let l = self.active.ok_or("no layer")?;
+        self.trials.run(&mut self.layers, l, |ds| {
+            let mut cmd = Command::new(trn("Change tags of {n} object", "Change tags of {n} objects", targets.len()));
+            for &prim in &targets {
+                let tags = ds.tags_with(prim, changes.iter());
+                cmd.push(Edit::Tags { prim, tags });
+            }
+            Ok(mapache_tools::Output::new(cmd))
+        })
+    }
+
+    fn work_out_connection(&mut self, params: &Value) -> Result<mapache_tools::Output, String> {
+        let text = |k: &str| params.get(k).and_then(Value::as_str).ok_or_else(|| format!("missing \"{k}\""));
+        let Prim::Node(n) = self.resolve(text("node")?)? else { return Err("\"node\" is not a node".into()) };
+        match self.resolve(text("to")?)? {
+            Prim::Node(t) if t == n => Err("a node can't connect to itself".into()),
+            Prim::Node(t) => {
+                let mut out = self.work_out("merge_nodes", &Value::Null, &[Prim::Node(n), Prim::Node(t)], false)?;
+                out.command.name = "Connect node".into();
+                Ok(out)
+            }
+            Prim::Way(w) => {
+                let between = params.get("between").and_then(Value::as_array).filter(|a| a.len() == 2).ok_or("missing \"between\": [a, b]")?;
+                let ends: Vec<mapache_core::NodeIdx> = between
+                    .iter()
+                    .map(|v| match self.resolve(v.as_str().unwrap_or_default()) {
+                        Ok(Prim::Node(x)) => Ok(x),
+                        _ => Err("\"between\" must be two node ids".to_string()),
+                    })
+                    .collect::<Result<_, _>>()?;
+                let coord = mapache_tools::lat_lon_params(params)?;
+                let mut nodes = self.layer().ok_or("no layer")?.ds.way(w).nodes.clone();
+                if nodes.contains(&n) {
+                    return Err("the node is already on that way".into());
+                }
+                if !mapache_tools::insert_between(&mut nodes, ends[0], ends[1], n) {
+                    return Err("those nodes are not a segment of the way".into());
+                }
+                let mut cmd = Command::new("Connect node");
+                cmd.push(Edit::Coord { node: n, coord });
+                cmd.push(Edit::WayNodes { way: w, nodes });
+                Ok(mapache_tools::Output::selecting(cmd, vec![Prim::Node(n)]))
+            }
+            Prim::Relation(_) => Err("\"to\" must be a node or a way".into()),
         }
-        let sel = self.layers[l].selection.clone();
-        let from = self.layers[l].ds.alloc_mark();
-        let (tool, ds) = (&self.tools[ti], &mut self.layers[l].ds);
-        let out = if preview { tool.preview(ds, &sel, params) } else { tool.run(ds, &sel, params) };
-        let to = self.layers[l].ds.alloc_mark();
-        self.preview_allocs = Some((self.layers[l].uid, from, to));
-        let out = out?;
-        Ok((out.command, out.select))
+    }
+
+    fn work_out_removal(&mut self, params: &Value) -> Result<mapache_tools::Output, String> {
+        let id = params.get("relation").and_then(Value::as_str).ok_or("missing \"relation\"")?;
+        let Prim::Relation(rel) = self.resolve(id)? else { return Err("\"relation\" must be a relation id like r123".into()) };
+        let going: std::collections::BTreeSet<u64> = params.get("indices").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect();
+        let members = &self.layer().ok_or("no layer")?.ds.relation(rel).members;
+        if going.last().is_none_or(|&last| last >= members.len() as u64) {
+            return Err("\"indices\" must be member positions".into());
+        }
+        let members = members.iter().zip(0u64..).filter(|(_, i)| !going.contains(i)).map(|(m, _)| *m).collect();
+        let mut cmd = Command::new(trn("Remove {n} member", "Remove {n} members", going.len()));
+        cmd.push(Edit::Members { rel, members });
+        Ok(mapache_tools::Output::new(cmd))
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {

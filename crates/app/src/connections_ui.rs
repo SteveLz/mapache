@@ -538,7 +538,7 @@ mod tests {
             let input = egui::RawInput { events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(350.0, 900.0))), ..Default::default() };
             ctx.run_ui(input, |ui| {
                 let scope = ui.scope_id();
-                show(ui, c, &mut PanelCx { out: &mut out, hover: &mut hover, preview: &mut preview, scope, issues: &[] });
+                show(ui, c, &mut PanelCx { out: &mut out, hover: &mut hover, preview: &mut preview, scope, issues: &mut Default::default() });
             })
             .textures_delta
             .clear();

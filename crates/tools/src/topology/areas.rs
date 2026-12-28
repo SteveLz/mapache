@@ -277,7 +277,7 @@ impl Tool for JoinAreas {
         for n in orphans(ds, &all_gone, rings.iter().flatten().copied().filter(|n| ds.meta(Prim::Node(*n)).is_live()), &used) {
             cmd.push(ds.delete_edit(Prim::Node(n)));
         }
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 
@@ -379,7 +379,7 @@ impl Tool for SplitArea {
         if let Some(l) = cut.line.filter(|&l| ds.tags(Prim::Way(l)).is_empty() && ds.relations_of(Prim::Way(l)).is_empty()) {
             cmd.push(ds.delete_edit(Prim::Way(l)));
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Way(cut.area), Prim::Way(nw)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Way(cut.area), Prim::Way(nw)]))
     }
 }
 

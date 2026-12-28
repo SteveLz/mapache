@@ -157,7 +157,7 @@ impl Tool for ShiftSidewalk {
             by * away
         };
         if d.abs() < 0.01 {
-            return Ok(Output { command: Command::new("Move a sidewalk sideways"), select: None });
+            return Ok(Output::new(Command::new("Move a sidewalk sideways")));
         }
         if d.abs() > 50.0 {
             return Err("At most 50 m at a time".into());
@@ -166,7 +166,7 @@ impl Tool for ShiftSidewalk {
         for (n, q) in shifted(ds, w, d) {
             cmd.push(Edit::Coord { node: n, coord: q });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 
@@ -223,6 +223,6 @@ impl Tool for ParallelSidewalk {
             let t = unit(sub(ps[b], ps[a]));
             cmd.push(Edit::Coord { node: nodes[k], coord: plane.ll(slide(&plane, ds, w, k, to, t)) });
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }

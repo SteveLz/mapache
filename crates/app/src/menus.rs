@@ -70,6 +70,7 @@ pub fn spec(editor: &Editor, keys: &crate::keymap::Keymap) -> Vec<Menu> {
                 item("app.open_dialog", tr("Open…"), Some("Cmd+O"), Some("folder-open")),
                 item("file.new", tr("New Layer"), Some("Cmd+N"), Some("file-plus")),
                 item("app.open_reference", tr("Open Reference Layer…"), Some("Cmd+Shift+O"), Some("map")),
+                item("app.reference_address", tr("Open Reference Layer from an Address…"), None, Some("map")),
                 item("layer.close", tr("Close Layer"), Some("Cmd+W"), None),
                 Entry::Separator,
                 item("app.download_area", tr("Download Area…"), Some("D"), Some("cloud-download")),

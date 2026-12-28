@@ -115,11 +115,21 @@ impl Tool for FillGaps {
     }
 
     fn run(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String> {
-        let r = route_ready(ds, sel)?;
-        let which: Option<Vec<usize>> = params.get("gaps").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect());
-        let (cmd, _) = crate::edit::fill_gaps(ds, r, which.as_deref())?;
-        Ok(Output::new(cmd))
+        fill(ds, sel, params, None)
     }
+
+    fn preview(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String> {
+        fill(ds, sel, params, Some(PREVIEW_TIME))
+    }
+}
+
+const PREVIEW_TIME: std::time::Duration = std::time::Duration::from_millis(250);
+
+fn fill(ds: &mut DataSet, sel: &[Prim], params: &Value, most: Option<std::time::Duration>) -> Result<Output, String> {
+    let r = route_ready(ds, sel)?;
+    let which: Option<Vec<usize>> = params.get("gaps").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect());
+    let (cmd, _) = crate::edit::fill_gaps(ds, r, which.as_deref(), most)?;
+    Ok(Output::new(cmd))
 }
 
 pub struct ExtendRoute;
@@ -224,7 +234,7 @@ impl Tool for NewRoute {
         let t = ds.make_tags(tags);
         let members = start.map(|(p, role)| Member { prim: p, role: ds.intern(role) }).into_iter().collect();
         let r = cmd.add_relation_tagged(ds, t, members);
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 
@@ -293,7 +303,7 @@ impl Tool for CreateMaster {
     fn run(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String> {
         let routes = routes_for(ds, sel, params)?;
         let (cmd, m) = crate::master::create_master(ds, &routes)?;
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(m)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(m)]))
     }
 }
 
@@ -324,6 +334,6 @@ impl Tool for CreateReturn {
     fn run(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String> {
         let r = *routes_for(ds, sel, params)?.first().ok_or("Select a public transport route")?;
         let (cmd, back) = crate::master::create_return(ds, r)?;
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(back)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(back)]))
     }
 }

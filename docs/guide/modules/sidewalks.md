@@ -24,6 +24,21 @@ this module's validator findings and, with the
 by active packs (such as a missing `surface` or a crossing not joined to
 the sidewalk).
 
+Marking a side as **Drawn apart** moves its surface, width, and smoothness to
+the sidewalk along it, which keeps any it already has. They stay on the street
+while no sidewalk is there, or when it runs mostly beside other streets. The
+panel then shows what is **Still on the street**, with **Move to the sidewalk**
+once there is one to take it.
+
+If a street says a side is **Drawn apart** and no `footway=sidewalk` runs
+there, **Issues** warns about it. When a plain `highway=footway` runs beside
+that edge, **Fix** tags it as the sidewalk; otherwise, it draws one. Point at
+**Fix** first: a footway close to the street isn't always its sidewalk, and
+the tag goes on all of it. Split it first if part of it leaves the street.
+The panel offers the same with **Tag it as a sidewalk**, which also marks the
+side as **Drawn apart**. If that footway isn't the sidewalk, draw it with
+**Create sidewalk way**.
+
 **Create sidewalk way** draws a `footway=sidewalk` way along that side;
 point at the button to preview it on the map. Open **Options** under it
 to set its **Distance from street** and **Distance from buildings**, and
@@ -77,6 +92,11 @@ ways** to generate sidewalks on every side not tagged `no`, crossings at
 junctions, and connected corners — a full pedestrian network in a single
 undoable step. Generated crossings start with no type set so you can
 review each one.
+
+No sidewalk is drawn beside a plain `highway=footway` that may be one
+already. The panel says how many there are, with a button to select them.
+Check them, tag those that are sidewalks with `footway=sidewalk`, and then
+generate: the crossings only join footways with that tag.
 
 Generating sidewalks for many streets counts as an automated edit unless
 you check each one, so the panel and **Review & Upload** remind you of it

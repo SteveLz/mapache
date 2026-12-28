@@ -75,7 +75,7 @@ impl Tool for CreateMultipolygon {
         }
         let t = ds.make_tags(tags.iter());
         cmd.push(Edit::Tags { prim: Prim::Relation(r), tags: t });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 
@@ -173,7 +173,7 @@ impl Tool for UpdateMultipolygon {
                 cmd.push(Edit::Tags { prim: Prim::Way(w), tags: t });
             }
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 
@@ -685,7 +685,7 @@ impl Tool for SortMembers {
         }
         let mut cmd = Command::new("Sort relation members");
         cmd.push(Edit::Members { rel: r, members });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 
@@ -784,7 +784,7 @@ impl Tool for CreateRelation {
         let mut cmd = Command::new("Create relation");
         let members = sel.iter().filter(|&&p| ds.is_live(p)).map(|&prim| Member { prim, role: Sym::EMPTY }).collect();
         let r = cmd.add_relation(ds, members);
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 

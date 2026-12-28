@@ -158,6 +158,8 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
                 smoothness: same(&a.smoothness, &b.smoothness),
                 separate_nearby: a.separate_nearby && b.separate_nearby,
                 separate: a.separate.iter().chain(&b.separate).cloned().collect(),
+                takers: a.takers.iter().chain(&b.takers).cloned().collect(),
+                footways: a.footways.iter().chain(&b.footways).cloned().collect(),
             }
         }
     };
@@ -174,17 +176,31 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
         out.push(call(side_name, "presence", (!v.is_empty()).then_some(v)));
     }
     if shown.presence != "separate" && (pick < 2 && p.sides[pick].separate_nearby || pick == 2 && shown.separate_nearby) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(crate::theme::hint(icons::with("info", tr("A sidewalk drawn as its own way runs along here"))));
-            if ui.button(tr("Mark as drawn apart")).clicked() {
-                out.push(call(side_name, "presence", Some("separate")));
-            }
-        });
+        ui.label(crate::theme::hint(icons::with("info", tr("A sidewalk drawn as its own way runs along here"))));
+        if ui.button(tr("Mark as drawn apart")).clicked() {
+            out.push(call(side_name, "presence", Some("separate")));
+        }
         separate(ui, &shown.separate, ds, onto, out, hover);
+    }
+    if let Some(tag) = tag_footways(p, pick) {
+        ui.label(crate::theme::hint(icons::with("info", tr("A footway without footway=sidewalk runs along here"))));
+        let r = ui.button(tr("Tag it as a sidewalk")).on_hover_text(tr("Adds footway=sidewalk to it, and marks this side as drawn apart"));
+        if r.hovered() {
+            *hover = shown.footways.iter().filter_map(|id| ds.find(id.parse().ok()?)).collect();
+        }
+        if r.clicked() {
+            out.push(tag);
+        }
+    }
+    for (name, side) in picked(p, pick).filter(|(_, side)| side.presence == "separate") {
+        left_on_street(ui, side, (pick == 2).then_some(name), ds, call(name, "presence", Some("separate")), out, hover);
     }
     if shown.presence == "separate" {
         ui.label(crate::theme::hint(tr("Its surface, width and state go on the sidewalk's own way.")));
         separate(ui, &shown.separate, ds, onto, out, hover);
+        if picked(p, pick).any(|(_, side)| side.separate.is_empty()) {
+            create_way(ui, p, side_name, out, preview);
+        }
         return;
     }
     if shown.presence == "no" {
@@ -225,6 +241,57 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
     if pick == 2 && shown.presence == "mixed" {
         ui.label(crate::theme::hint(trf("The sides differ, so changes here apply to {both}.", &[("both", &tr("both"))])));
     }
+    create_way(ui, p, side_name, out, preview);
+}
+
+fn picked(p: &StreetProfile, pick: usize) -> impl Iterator<Item = (&'static str, &StreetSide)> {
+    ["left", "right"].into_iter().zip(&p.sides).enumerate().filter(move |(i, _)| pick == 2 || pick == *i).map(|(_, side)| side)
+}
+
+fn said_of(side: &StreetSide) -> Vec<String> {
+    let width = side.width.as_ref().map(|w| if w.parse::<f64>().is_ok() { format!("{w} m") } else { w.clone() });
+    [side.surface.as_deref().map(surface_label), width, side.smoothness.as_deref().map(surface_label)].into_iter().flatten().collect()
+}
+
+fn left_on_street(ui: &mut egui::Ui, side: &StreetSide, name: Option<&str>, ds: &mapache_core::DataSet, hand_over: ActionCall, out: &mut Vec<ActionCall>, hover: &mut Vec<mapache_core::Prim>) {
+    let said = said_of(side);
+    if said.is_empty() {
+        return;
+    }
+    let left = trf("Still on the street: {what}", &[("what", &said.join(", "))]);
+    let left = match name {
+        Some(name) => format!("{} · {left}", if name == "left" { tr("Left side") } else { tr("Right side") }),
+        None => left,
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(crate::theme::hint(icons::with("info", &left)));
+        if side.takers.is_empty() {
+            let why = if side.separate.is_empty() { tr("Create sidewalk way uses it") } else { tr("The sidewalk along here runs mostly beside other streets, or far from this one") };
+            ui.label(crate::theme::hint(why));
+            return;
+        }
+        let r = ui.button(tr("Move to the sidewalk")).on_hover_text(tr("What the sidewalk says of itself stays"));
+        if r.hovered() {
+            *hover = side.takers.iter().filter_map(|id| ds.find(id.parse().ok()?)).collect();
+        }
+        if r.clicked() {
+            out.push(hand_over);
+        }
+    });
+}
+
+fn tag_footways(p: &StreetProfile, pick: usize) -> Option<ActionCall> {
+    let sides: Vec<_> = picked(p, pick).filter(|(_, side)| side.presence != "no" && !side.footways.is_empty()).collect();
+    if sides.is_empty() {
+        return None;
+    }
+    let ids: Vec<&String> = sides.iter().flat_map(|(_, side)| &side.footways).collect();
+    let mut calls = vec![json!({ "action": "edit.set_tags", "params": { "ids": ids, "tags": { "footway": "sidewalk" } } })];
+    calls.extend(sides.iter().filter(|(_, side)| side.presence != "separate" || !said_of(side).is_empty()).map(|(name, _)| json!({ "action": p.action, "params": { "way": p.way, "side": name, "key": "presence", "value": "separate" } })));
+    Some(ActionCall::new("edit.batch", json!({ "name": "Tag it as a sidewalk", "calls": calls })))
+}
+
+fn create_way(ui: &mut egui::Ui, p: &StreetProfile, side_name: &str, out: &mut Vec<ActionCall>, preview: &mut Option<ActionCall>) {
     ui.add_space(crate::theme::space::XS);
     ui.separator();
     let dist_key = egui::Id::unique(("street_profile_offset", p.way.as_str()));
@@ -362,6 +429,14 @@ pub fn show_generate(ui: &mut egui::Ui, g: &mapache_editor::module::GenerateForm
         if g.drawn > 0 {
             ui.label(crate::theme::hint(crate::i18n::trn("{n} of them already has both sides drawn apart and is left as it is.", "{n} of them already have both sides drawn apart and are left as they are.", g.drawn)));
         }
+        if !g.footways.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(crate::theme::hint(icons::with("info", &crate::i18n::trn("{n} footway without footway=sidewalk runs beside them. No sidewalk is drawn there.", "{n} footways without footway=sidewalk run beside them. No sidewalk is drawn there.", g.footways.len()))));
+                if ui.button(tr("Select")).on_hover_text(tr("To check whether they are sidewalks and tag them")).clicked() {
+                    out.push(ActionCall::new("selection.set", json!({ "ids": g.footways })));
+                }
+            });
+        }
         ui.add_space(crate::theme::space::XS);
         crate::sidewalk_diagram::show(
             ui,
@@ -413,5 +488,155 @@ pub fn show_generate(ui: &mut egui::Ui, g: &mapache_editor::module::GenerateForm
     }
     if hot || form.response.hovered() || form.response.contains_pointer() {
         *cx.preview = Some(call);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mapache_editor::{Editor, Layer};
+
+    use super::*;
+
+    fn street(tags: &[(&str, &str)], beside: &[(&str, &str)]) -> Editor {
+        street_beside(tags, beside, 1.0)
+    }
+
+    fn street_beside(tags: &[(&str, &str)], beside: &[(&str, &str)], times: f64) -> Editor {
+        let mut b = mapache_core::testkit::Builder::new();
+        let mut line = |y: f64, times: f64| [b.point(y, 0.0), b.point(y, 0.0009 * times)];
+        let (road, side) = (line(0.0, 1.0), line(0.000055, times));
+        let street = b.way(&road, &[&[("highway", "residential"), ("width", "6")], tags].concat());
+        if !beside.is_empty() {
+            b.way(&side, beside);
+        }
+        let mut e = Editor::new();
+        e.add_module(Box::new(mapache_mod_sidewalks::Sidewalks), true);
+        e.add_layer(Layer::new("t", b.done(), None));
+        e.set_selection(vec![mapache_core::Prim::Way(street)]);
+        e
+    }
+
+    fn profile(e: &Editor) -> StreetProfile {
+        let ds = &e.layer().unwrap().ds;
+        let mapache_core::Prim::Way(w) = e.selection()[0] else { panic!() };
+        mapache_mod_sidewalks::inspect(ds, w).profile.unwrap()
+    }
+
+    fn texts(e: &Editor, pick: usize) -> Vec<String> {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let p = profile(e);
+        ctx.data_mut(|d| d.insert_temp(pick_key(&p), pick));
+        let mut drawn = ctx.run_ui(Default::default(), |ui| {
+            let scope = ui.scope_id();
+            show(ui, &p, &e.layer().unwrap().ds, false, &mut PanelCx { out: &mut Vec::new(), hover: &mut Vec::new(), preview: &mut None, scope, issues: &mut Default::default() })
+        });
+        drawn.textures_delta.clear();
+        drawn.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.text().to_string()) } else { None }).collect()
+    }
+
+    fn has(texts: &[String], text: &str) -> bool {
+        texts.iter().any(|t| t.contains(text))
+    }
+
+    fn offers(e: &Editor) -> (bool, bool) {
+        let texts = texts(e, 0);
+        (has(&texts, "Tag it as a sidewalk"), has(&texts, "Create sidewalk way"))
+    }
+
+    const APART: [(&str, &str); 4] = [("sidewalk:left", "separate"), ("sidewalk:left:surface", "concrete"), ("sidewalk:left:width", "2"), ("sidewalk:right", "no")];
+    const SIDEWALK: [(&str, &str); 2] = [("highway", "footway"), ("footway", "sidewalk")];
+
+    #[test]
+    fn what_is_left_on_the_street_is_shown_and_moved_if_it_can_be() {
+        let shown = |e: &Editor, pick: usize| {
+            let texts = texts(e, pick);
+            (has(&texts, "Still on the street: concrete, 2 m"), has(&texts, "Move to the sidewalk"), has(&texts, "Create sidewalk way uses it"), has(&texts, "mostly beside other streets"))
+        };
+        assert_eq!(shown(&street(&APART, &SIDEWALK), 0), (true, true, false, false));
+        assert_eq!(shown(&street(&APART, &SIDEWALK), 2), (true, true, false, false), "as the panel opens, with both");
+        assert_eq!(shown(&street(&APART, &SIDEWALK), 1), (false, false, false, false), "the other side");
+        assert_eq!(shown(&street(&APART, &[]), 0), (true, false, true, false), "none there");
+        assert_eq!(shown(&street_beside(&APART, &SIDEWALK, 3.0), 0), (true, false, false, true), "too long");
+        assert_eq!(shown(&street(&APART[..1], &SIDEWALK), 0), (false, false, false, false), "nothing left");
+        let both = [("sidewalk:both", "separate"), ("sidewalk:both:surface", "concrete"), ("sidewalk:both:width", "2")];
+        let texts = texts(&street(&both, &SIDEWALK), 2);
+        assert!(has(&texts, "Left side · Still on the street") && has(&texts, "Right side · Still on the street"));
+        assert_eq!(texts.iter().filter(|t| t.contains("Move to the sidewalk")).count(), 1, "only the left has one: {texts:?}");
+    }
+
+    #[test]
+    fn a_footway_tagged_by_its_fix_then_takes_what_the_street_says() {
+        let mut e = street(&APART, &[("highway", "footway")]);
+        let selected = e.selection().to_vec();
+        let issues = e.run_id("data.validate", json!({ "scope": "all" })).unwrap();
+        let found = issues.as_array().unwrap().iter().find(|i| i["code"] == "sw_separate_missing").unwrap()["id"].clone();
+        e.run_id("issue.fix", json!({ "id": found })).unwrap();
+        e.set_selection(selected);
+        assert!(has(&texts(&e, 0), "Move to the sidewalk"));
+        let steps = e.layer().unwrap().history.len_done();
+        let p = profile(&e);
+        e.run_id(&p.action, json!({ "way": p.way, "side": "left", "key": "presence", "value": "separate" })).unwrap();
+        let ds = &e.layer().unwrap().ds;
+        let sidewalk = ds.find(p.sides[0].takers[0].parse().unwrap()).unwrap();
+        assert_eq!((ds.tag(sidewalk, "surface"), ds.tag(sidewalk, "width")), (Some("concrete"), Some("2")));
+        assert!(!has(&texts(&e, 0), "Still on the street"));
+        assert_eq!(e.layer().unwrap().history.len_done(), steps + 1);
+        e.run_id("edit.undo", json!({})).unwrap();
+        assert!(has(&texts(&e, 0), "Move to the sidewalk"), "one undo");
+    }
+
+    #[test]
+    fn the_panel_offers_to_tag_the_footway_there_or_to_draw_a_sidewalk() {
+        let (plain, sidewalk) = ([("highway", "footway")], [("highway", "footway"), ("footway", "sidewalk")]);
+        let apart = [("sidewalk:left", "separate"), ("sidewalk:right", "no")];
+        assert_eq!(offers(&street(&[], &[])), (false, true));
+        assert_eq!(offers(&street(&[], &plain)), (true, true));
+        assert_eq!(offers(&street(&[("sidewalk:left", "no")], &plain)), (false, false));
+        assert_eq!(offers(&street(&apart, &[])), (false, true), "said to be drawn, and it isn't");
+        assert_eq!(offers(&street(&apart, &plain)), (true, true));
+        assert_eq!(offers(&street(&apart, &sidewalk)), (false, false), "nothing left to do");
+    }
+
+    #[test]
+    fn tagging_the_footway_gives_it_what_the_side_says() {
+        for presence in ["yes", "separate"] {
+            let mut e = street(&[("sidewalk:left", presence), ("sidewalk:left:surface", "concrete")], &[("highway", "footway")]);
+            let p = profile(&e);
+            let of = |e: &Editor, id: &str, k: &str| {
+                let ds = &e.layer().unwrap().ds;
+                ds.tag(ds.find(id.parse().unwrap()).unwrap(), k).map(str::to_string)
+            };
+            let footway = p.sides[0].footways[0].clone();
+            e.run(&tag_footways(&p, 0).unwrap()).unwrap();
+            assert_eq!((of(&e, &footway, "footway").as_deref(), of(&e, &footway, "surface").as_deref()), (Some("sidewalk"), Some("concrete")), "{presence}");
+            assert_eq!((of(&e, &p.way, "sidewalk:left").as_deref(), of(&e, &p.way, "sidewalk:left:surface")), (Some("separate"), None));
+            e.run_id("edit.undo", json!({})).unwrap();
+            assert_eq!((of(&e, &footway, "surface"), of(&e, &p.way, "sidewalk:left:surface").as_deref()), (None, Some("concrete")), "one undo");
+        }
+    }
+
+    #[test]
+    fn tagging_the_footway_marks_the_side_too_in_one_step() {
+        let mut e = street(&[("sidewalk:right", "no")], &[("highway", "footway")]);
+        let state = |e: &Editor| {
+            let ds = &e.layer().unwrap().ds;
+            let tag = |id: &str, k: &str| ds.tag(ds.find(id.parse().unwrap()).unwrap(), k).map(str::to_string);
+            let side = &profile(e).sides[0];
+            let footway = side.footways.first().or(side.separate.first()).unwrap().clone();
+            (tag(&footway, "footway"), tag(&profile(e).way, "sidewalk:left"), tag(&profile(e).way, "sidewalk:right"))
+        };
+        let before = state(&e);
+        assert_eq!(before, (None, None, Some("no".into())));
+        assert!(tag_footways(&profile(&e), 1).is_none(), "none on the right");
+        let steps = e.layer().unwrap().history.len_done();
+        for pick in [0, 2] {
+            let call = tag_footways(&profile(&e), pick).unwrap();
+            e.run(&call).unwrap();
+            assert_eq!(state(&e), (Some("sidewalk".into()), Some("separate".into()), Some("no".into())));
+            assert_eq!(e.layer().unwrap().history.len_done(), steps + 1);
+            e.run_id("edit.undo", json!({})).unwrap();
+            assert_eq!(state(&e), before);
+        }
     }
 }

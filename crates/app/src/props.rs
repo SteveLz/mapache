@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::icons;
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, AtomExt as _, Color32, IntoAtoms as _, RichText};
 use mapache_core::{DataSet, Prim};
 use mapache_editor::{ActionCall, Editor};
 use mapache_presets::{geometries_for, geometry_of, FieldKind, PresetRef};
@@ -136,7 +136,7 @@ pub struct Props {
     pub prefs_changed: bool,
     inspectors: Option<(SelKey, Vec<mapache_editor::module::Inspector>)>,
     inspecting: bool,
-    key_issues: Vec<mapache_validator::Issue>,
+    pub key_issues: KeyIssues,
     form_keys: Vec<(String, String)>,
     reveal: Option<(String, String, u64)>,
     pub wiki_request: Option<(String, Option<String>)>,
@@ -653,7 +653,7 @@ impl Props {
                 if let Some(c) = value_color {
                     value_edit = value_edit.text_color(c);
                 }
-                let color = issue_color(ui, &self.key_issues, &[k.as_str()]);
+                let color = issue_color(ui, &self.key_issues.found, &[k.as_str()]);
                 let vr = ui.add_sized([val_w, ROW], value_edit).on_hover_cursor(egui::CursorIcon::Text);
                 if let Some(c) = color.filter(|_| !vr.has_focus()) {
                     outlines.push((vr.rect, egui::Stroke::new(1.0, c)));
@@ -697,9 +697,9 @@ impl Props {
                     if let Some(by) = implied.get(k) {
                         ui.label(crate::theme::hint(trf("{by} already implies it, says the wiki", &[("by", by)])));
                     }
-                    key_issues(ui, &self.key_issues, &[k.as_str()], out);
+                    key_issues(ui, &mut self.key_issues, &[k.as_str()], out);
                     if let (Some(f), Some(v)) = (editor.presets.value_field(k), v.as_deref().filter(|v| !v.trim().is_empty()))
-                        && let Some(links) = value_links(f, v, warned(&self.key_issues, &[k.as_str()]), &self.panoramax)
+                        && let Some(links) = value_links(f, v, warned(&self.key_issues.found, &[k.as_str()]), &self.panoramax)
                         && let Some(kept) = value_line(ui, &links, v, false)
                     {
                         return Some(Map::from_iter([(k.clone(), json!(kept))]));
@@ -913,9 +913,9 @@ impl Props {
             ui.vertical(|ui| {
                 let sides = f.side_keys();
                 let keys: Vec<&str> = std::iter::once(f.key.as_str()).chain(f.keys.iter().map(String::as_str)).chain(sides.iter().flatten().map(String::as_str)).collect();
-                let color = issue_color(ui, &self.key_issues, &keys);
+                let color = issue_color(ui, &self.key_issues.found, &keys);
                 crate::theme::flagged(ui, color, |ui| self.field_input(ui, editor, ds, f, tags, out));
-                key_issues(ui, &self.key_issues, &keys, out);
+                key_issues(ui, &mut self.key_issues, &keys, out);
             });
         });
         row.response.rect
@@ -1245,12 +1245,13 @@ impl Props {
             }
             FieldKind::Combo | FieldKind::Radio if !f.options.is_empty() => {
                 let text = if shown.is_empty() { RichText::new(hint).weak() } else { RichText::new(f.option_label(&shown)) };
-                crate::ui::select(("field", &f.key)).selected_text(text).width(ui.available_width()).truncate().height(320.0).show_ui(ui, |ui| {
-                    if ui.selectable_label(shown.is_empty(), "—").clicked() {
+                let icons = OptionIcons::of(f);
+                crate::ui::select(("field", &f.key)).selected_text(icons.chosen(ui, &shown, text)).width(ui.available_width()).truncate().height(320.0).show_ui(ui, |ui| {
+                    if icons.add(ui, shown.is_empty(), "", "—").clicked() {
                         set(out, &f.key, None);
                     }
                     for o in no_before_yes(&f.options) {
-                        if ui.selectable_label(&shown == o, f.option_label(o)).clicked() {
+                        if icons.add(ui, &shown == o, o, f.option_label(o)).clicked() {
                             set(out, &f.key, Some(o));
                         }
                     }
@@ -1534,7 +1535,7 @@ impl Props {
                 });
             }
             FieldKind::Identifier => {
-                let links = (!shown.trim().is_empty() && !mixed).then(|| value_links(f, &shown, warned(&self.key_issues, &[f.key.as_str()]), &self.panoramax)).flatten();
+                let links = (!shown.trim().is_empty() && !mixed).then(|| value_links(f, &shown, warned(&self.key_issues.found, &[f.key.as_str()]), &self.panoramax)).flatten();
                 let single = links.as_ref().and_then(ValueLinks::single).map(str::to_string);
                 let (r, v) = self.tag_box(ui, &f.key, &shown, hint, 1, single.is_some().then(|| link_suffix(ui)));
                 if let Some(v) = v {
@@ -1554,7 +1555,7 @@ impl Props {
                         let Some(v) = v.as_deref().filter(|v| !v.trim().is_empty()) else { continue };
                         ui.horizontal_wrapped(|ui| {
                             ui.label(crate::theme::hint(k));
-                            if let Some(links) = value_links(f, v, warned(&self.key_issues, &[k.as_str()]), &self.panoramax)
+                            if let Some(links) = value_links(f, v, warned(&self.key_issues.found, &[k.as_str()]), &self.panoramax)
                                 && let Some(kept) = value_line(ui, &links, v, false)
                             {
                                 set(out, k, Some(&kept));
@@ -1586,7 +1587,7 @@ impl Props {
             _ => {
                 let form = self.form_keys.iter().find(|(k, _)| *k == f.key).map(|(_, title)| title.clone());
                 let linked = if f.linked() { Some(f) } else { editor.presets.value_field(&f.key).filter(|v| v.linked()) };
-                let links = linked.filter(|_| !shown.trim().is_empty() && !mixed).and_then(|lf| value_links(lf, &shown, warned(&self.key_issues, &[f.key.as_str()]), &self.panoramax));
+                let links = linked.filter(|_| !shown.trim().is_empty() && !mixed).and_then(|lf| value_links(lf, &shown, warned(&self.key_issues.found, &[f.key.as_str()]), &self.panoramax));
                 let single = links.as_ref().and_then(ValueLinks::single).map(str::to_string);
                 let id = self.next_box(&f.key);
                 let buf = self.fields.entry(f.key.clone()).or_insert_with(|| shown.clone());
@@ -1816,7 +1817,7 @@ impl Props {
             self.solo = None;
             return Head::default();
         }
-        self.key_issues = match sel[..] {
+        self.key_issues.found = match sel[..] {
             [p] => editor.object_issues(p).into_iter().filter(|i| i.key.is_some() && i.prims.contains(&p)).collect(),
             _ => Vec::new(),
         };
@@ -2295,7 +2296,7 @@ impl Props {
                             crate::hours_ui::open_tab(ui.ctx(), h, key, scope);
                         }
                     }
-                    inspector(ui, &id, ins, ds, out, &mut hover, &mut focus, &mut mine, &mut self.preview_call, &mut self.button_marks, onto, scope, &self.key_issues);
+                    inspector(ui, &id, ins, ds, out, &mut hover, &mut focus, &mut mine, &mut self.preview_call, &mut self.button_marks, onto, scope, &mut self.key_issues);
                     if reveal.is_some() {
                         ui.scroll_to_rect(egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top()), Some(egui::Align::TOP));
                         self.reveal = None;
@@ -3557,7 +3558,7 @@ pub(crate) struct PanelCx<'a> {
     pub hover: &'a mut Vec<Prim>,
     pub preview: &'a mut Option<ActionCall>,
     pub scope: egui::Id,
-    pub issues: &'a [mapache_validator::Issue],
+    pub issues: &'a mut KeyIssues,
 }
 
 impl PanelCx<'_> {
@@ -3572,7 +3573,7 @@ impl PanelCx<'_> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id, issues: &[mapache_validator::Issue]) {
+fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id, issues: &mut KeyIssues) {
     let open = crate::theme::collapsible(ui, &format!("props.inspector.{}", ins.title), tr_msg(&ins.title), None, |ui| {
         crate::panel_order::grip(ui, section);
         if let Some(b) = &ins.corner
@@ -3592,7 +3593,7 @@ fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Ins
 }
 
 #[allow(clippy::too_many_arguments)]
-fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id, issues: &[mapache_validator::Issue]) {
+fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id, issues: &mut KeyIssues) {
     if !ins.summary.is_empty() && ins.lanes.is_none() {
         ui.label(crate::theme::hint(tr_msg(&ins.summary)));
     }
@@ -4093,6 +4094,36 @@ fn set_side(ds: &DataSet, sel: &[Prim], f: &mapache_presets::Field, side: usize,
     (!edits.is_empty()).then(|| ActionCall::new("edit.apply", json!({ "edits": edits, "name": name })))
 }
 
+struct OptionIcons<'a>(&'a BTreeMap<String, String>);
+
+impl<'a> OptionIcons<'a> {
+    fn of(f: &'a mapache_presets::Field) -> Self {
+        OptionIcons(&f.option_icons)
+    }
+
+    fn image(&self, ui: &egui::Ui, value: &str, ink: Color32) -> Option<egui::Image<'static>> {
+        crate::poi::atlas(ui.ctx()).image(self.0.get(value)?, crate::theme::size::ICON, ink)
+    }
+
+    fn chosen(&self, ui: &egui::Ui, value: &str, name: RichText) -> egui::Atoms<'static> {
+        match self.image(ui, value, ui.visuals().text_color()) {
+            Some(icon) => (icon, name).into_atoms(),
+            None => name.into_atoms(),
+        }
+    }
+
+    fn add(&self, ui: &mut egui::Ui, on: bool, value: &str, name: &str) -> egui::Response {
+        let name = name.to_string();
+        let ink = if on { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
+        let row = match self.image(ui, value, ink) {
+            Some(icon) => (icon, name).into_atoms(),
+            None if self.0.is_empty() => name.into_atoms(),
+            None => (egui::Atom::default().atom_size(egui::Vec2::splat(crate::theme::size::ICON)), name).into_atoms(),
+        };
+        ui.selectable_label(on, row)
+    }
+}
+
 fn value_name<'a>(f: &'a mapache_presets::Field, value: &'a str) -> &'a str {
     match (f.option_labels.get(value), value) {
         (Some(name), _) => name,
@@ -4118,12 +4149,13 @@ fn key_rows(ui: &mut egui::Ui, f: &mapache_presets::Field, mut add: impl FnMut(&
 
 fn value_select<'a>(ui: &mut egui::Ui, id: impl egui::AsIdSalt, f: &mapache_presets::Field, values: &[&'a str], shown: &str, text: RichText, width: f32) -> Option<Option<&'a str>> {
     let mut picked = None;
-    crate::ui::select(id).selected_text(text).width(width).truncate().height(320.0).show_ui(ui, |ui| {
-        if ui.selectable_label(shown.is_empty(), "—").clicked() {
+    let icons = OptionIcons::of(f);
+    crate::ui::select(id).selected_text(icons.chosen(ui, shown, text)).width(width).truncate().height(320.0).show_ui(ui, |ui| {
+        if icons.add(ui, shown.is_empty(), "", "—").clicked() {
             picked = Some(None);
         }
         for v in values {
-            let r = ui.selectable_label(shown == *v, value_name(f, v));
+            let r = icons.add(ui, shown == *v, v, value_name(f, v));
             let r = match f.option_descriptions.get(*v) {
                 Some(d) => r.on_hover_text(d),
                 None => r,
@@ -4299,8 +4331,14 @@ fn warned(issues: &[mapache_validator::Issue], keys: &[&str]) -> bool {
     worst_issue(issues, keys).is_some_and(|s| s != mapache_validator::Severity::Info)
 }
 
-pub(crate) fn key_issues(ui: &mut egui::Ui, issues: &[mapache_validator::Issue], keys: &[&str], out: &mut Vec<ActionCall>) {
-    for issue in issues.iter().filter(|i| i.key.as_deref().is_some_and(|k| keys.contains(&k))) {
+#[derive(Default)]
+pub(crate) struct KeyIssues {
+    found: Vec<mapache_validator::Issue>,
+    pub fixes: crate::fix_preview::FixPreview,
+}
+
+pub(crate) fn key_issues(ui: &mut egui::Ui, issues: &mut KeyIssues, keys: &[&str], out: &mut Vec<ActionCall>) {
+    for issue in issues.found.iter().filter(|i| i.key.as_deref().is_some_and(|k| keys.contains(&k))) {
         let said = |text: &str| if mapache_validator::plugin_of(issue.code).is_some() { text.to_string() } else { crate::i18n::tr_msg(text) };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = crate::theme::space::S;
@@ -4311,7 +4349,7 @@ pub(crate) fn key_issues(ui: &mut egui::Ui, issues: &[mapache_validator::Issue],
                 r.on_hover_text(said(&issue.detail));
             }
             if let Some(fix) = issue.fix.as_ref().filter(|f| f.action != mapache_validator::CHOOSE_TYPE)
-                && ui.button(said(&fix.label)).clicked()
+                && issues.fixes.offer(ui.button(said(&fix.label)), &said(&fix.label), &fix.action, &fix.params, &issue.prims).clicked()
             {
                 out.push(ActionCall::new(fix.action.clone(), fix.params.clone()));
             }
@@ -4576,6 +4614,56 @@ mod tests {
         assert_eq!(lat_lon([-96.7261419, 17.0588889]), Some([17.0588889, -96.7261419]));
         assert_eq!(lat_lon([95.0, 200.0]), None);
         assert_eq!(lat_lon([120.0, 100.0]), None);
+    }
+
+    #[test]
+    fn options_with_icons_line_up() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let packs = mapache_packs::manage::bundled_presets("en");
+        let pack = packs.iter().find(|p| p.fields.contains_key("design_power_tower")).unwrap();
+        let lefts = |f: &mapache_presets::Field, options: &[&str]| {
+            let icons = OptionIcons::of(f);
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                for o in options {
+                    icons.add(ui, false, o, o);
+                }
+            });
+            out.textures_delta.clear();
+            let texts = out.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.pos.x) } else { None });
+            texts.collect::<Vec<f32>>()
+        };
+        let tower = &pack.fields["design_power_tower"];
+        assert!(tower.option_icons.contains_key("delta") && !tower.option_icons.contains_key("monopolar"));
+        let with = lefts(tower, &["", "delta", "monopolar"]);
+        let without = lefts(&pack.fields["surface"], &["", "asphalt"]);
+        assert!(with.len() == 3 && with.iter().all(|x| (x - with[0]).abs() < 0.1), "{with:?}");
+        assert!(without.len() == 2 && with[0] > without[0] + crate::theme::size::ICON, "{with:?} {without:?}");
+        let mut shown = Vec::new();
+        ctx.run_ui(Default::default(), |ui| shown = ["delta", "monopolar", ""].map(|v| OptionIcons::of(tower).chosen(ui, v, RichText::new("x")).len()).to_vec()).textures_delta.clear();
+        assert_eq!(shown, [2, 1, 1]);
+    }
+
+    #[test]
+    fn a_fix_under_a_field_is_worked_out_when_pointed_at() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let shop = Prim::Node(b.node(0.0, 0.0, &[("phone", "1")]));
+        let mut e = Editor::new();
+        e.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+        e.set_selection(vec![shop]);
+        let fix = mapache_validator::Fix::new("Write it well", "edit.set_tags", json!({ "tags": { "phone": "+1" } }));
+        let issue = mapache_validator::issue(mapache_validator::Severity::Warning, "x", "X", String::new(), vec![shop], Some(fix)).on_key("phone");
+        let mut issues = KeyIssues { found: vec![issue], ..Default::default() };
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(300.0, 60.0));
+        let command = (0..30).find_map(|step| {
+            let to = egui::Event::PointerMoved(egui::pos2(step as f32 * 10.0, 10.0));
+            draw(&ctx, vec![to], Some(screen), |ui| key_issues(ui, &mut issues, &["phone"], &mut Vec::new()));
+            if issues.fixes.take_asked() { issues.fixes.work_out(&mut e) } else { None }
+        });
+        assert_eq!(command.expect("the button is somewhere").unwrap().edits.len(), 1);
+        assert_eq!(e.layer().unwrap().ds.tag(shop, "phone"), Some("1"), "only shown");
     }
 
     fn draw(ctx: &egui::Context, events: Vec<egui::Event>, screen_rect: Option<egui::Rect>, mut add: impl FnMut(&mut egui::Ui)) {

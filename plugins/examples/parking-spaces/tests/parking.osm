@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6">
+  <bounds minlat="39.999" minlon="-0.001" maxlat="40.002" maxlon="0.01"/>
+  <node id="1" version="1" lat="40.0000000" lon="0.0000000"/>
+  <node id="2" version="1" lat="40.0000000" lon="0.0003518"/>
+  <node id="3" version="1" lat="39.9998203" lon="0.0003518"/>
+  <node id="4" version="1" lat="39.9999641" lon="0.0000938"/>
+  <node id="5" version="1" lat="39.9999641" lon="0.0001524"/>
+  <node id="6" version="1" lat="39.9998922" lon="0.0001524"/>
+  <node id="7" version="1" lat="39.9998922" lon="0.0000938"/>
+  <node id="8" version="1" lat="39.9999731" lon="0.0000235"/>
+  <node id="9" version="1" lat="39.9999731" lon="0.0000528"/>
+  <node id="10" version="1" lat="39.9999281" lon="0.0000528"/>
+  <node id="11" version="1" lat="39.9999281" lon="0.0000235"/>
+  <node id="12" version="1" lat="40.0002695" lon="0.0000000"/>
+  <node id="13" version="1" lat="40.0002695" lon="0.0000117"/>
+  <node id="14" version="1" lat="40.0005390" lon="0.0000000"/>
+  <node id="15" version="1" lat="40.0005390" lon="0.0082086"/>
+  <way id="1" version="1"><nd ref="1"/><nd ref="2"/><nd ref="3"/><tag k="highway" v="service"/><tag k="service" v="parking_aisle"/></way>
+  <way id="2" version="1"><nd ref="4"/><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="4"/><tag k="building" v="yes"/></way>
+  <way id="3" version="1"><nd ref="8"/><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="8"/><tag k="amenity" v="parking_space"/></way>
+  <way id="4" version="1"><nd ref="12"/><nd ref="13"/><tag k="highway" v="service"/></way>
+  <way id="5" version="1"><nd ref="14"/><nd ref="15"/><tag k="highway" v="service"/></way>
+</osm>

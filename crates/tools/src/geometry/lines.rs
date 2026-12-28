@@ -146,7 +146,7 @@ impl Tool for Parallel {
         let nw = cmd.add_way(ds, new);
         let tags = mapache_core::Tags::from(ds.tags(Prim::Way(w)));
         cmd.push(Edit::Tags { prim: Prim::Way(nw), tags });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Way(nw)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Way(nw)]))
     }
 }
 

@@ -67,6 +67,8 @@ pub struct Field {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub option_descriptions: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub option_icons: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub key_labels: BTreeMap<String, String>,
     #[serde(default)]
     pub placeholder: String,

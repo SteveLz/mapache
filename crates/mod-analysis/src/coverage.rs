@@ -229,6 +229,7 @@ mod tests {
             uid: 1,
             name: "footprints".into(),
             path: "f.geojson".into(),
+            url: None,
             data: mapache_io::vector::VectorLayer { features: vec![poly(40.0, -3.0), poly(40.01, -3.0), poly(41.0, -3.0)], warnings: vec![] },
             visible: true,
             task: None,

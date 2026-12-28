@@ -5,7 +5,7 @@
 //!
 //! What it can ask of Mapache is explained in `mapache/api/plugin.wit`.
 
-use mapache_plugin::{Edit, Fix, Issue, Object, Outcome, Plugin, Severity, Tag, host, read_params};
+use mapache_plugin::{Edit, Fix, Issue, Object, Outcome, Plugin, Severity, Tag, geometry, host, read_params};
 
 /// The tool's parameters, as `plugin.json` lists them.
 #[derive(serde::Deserialize)]
@@ -23,9 +23,9 @@ impl Plugin for MyPlugin {
         let params: Params = read_params(params)?;
         let way = host::get(selection).pop().ok_or("The line isn't there any more")?;
         let line = way.line().ok_or("Download the whole line first")?;
-        let at = host::along(&line, params.metres).ok_or("The line has no length")?;
+        let at = geometry::along(&line, params.metres).ok_or("The line has no length")?;
         let lamp = Edit::AddNode(("new:1".into(), at, vec![Tag::new("highway", "street_lamp")]));
-        Ok(Outcome { edits: vec![lamp], select: vec!["new:1".into()] })
+        Ok(Outcome { edits: vec![lamp], select: vec!["new:1".into()], message: None })
     }
 
     /// A check, given some of the objects at a time. It answers with what
@@ -44,5 +44,6 @@ fn extra_spaces(object: &Object) -> Option<Issue> {
         ids: vec![object.id.clone()],
         key: Some("name".into()),
         fix: Some(Fix { label: format!("Change to “{right}”"), edits: vec![Edit::SetTag((object.id.clone(), "name".into(), Some(right)))] }),
+        at: None,
     })
 }

@@ -8,10 +8,10 @@ use crate::presets::Deprecation;
 
 pub const ID: &str = mp::BUILT_IN;
 
-const REVISION: u32 = 5;
+const REVISION: u32 = 6;
 
 const PRESET_KEYS: &[&str] = &["tags", "addTags", "removeTags", "geometry", "fields", "moreFields", "matchScore", "searchable", "icon", "related", "locationSet"];
-const FIELD_KEYS: &[&str] = &["key", "keys", "type", "options", "universal", "prerequisiteTag", "locationSet", "urlFormat", "pattern", "geometry"];
+const FIELD_KEYS: &[&str] = &["key", "keys", "type", "options", "universal", "prerequisiteTag", "locationSet", "urlFormat", "pattern", "geometry", "icons"];
 
 pub fn import(version: &str, presets_json: &str, fields_json: &str, deprecated_json: &str, translations: &[(&str, &str)]) -> Result<(Pack, Vec<String>), String> {
     let (_, en_json) = translations.first().filter(|(l, _)| *l == "en").ok_or("English comes first")?;

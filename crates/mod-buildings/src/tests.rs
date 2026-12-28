@@ -1216,6 +1216,27 @@ mod model_review_tests {
         let _ = (main, tower);
     }
 
+    fn within<T>(most: f64, work: impl FnOnce() -> T) -> T {
+        let began = worked();
+        let done = work();
+        let took = worked() - began;
+        assert!(took < most, "{took} s");
+        done
+    }
+
+    #[cfg(unix)]
+    fn worked() -> f64 {
+        let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) }, 0);
+        t.tv_sec as f64 + t.tv_nsec as f64 / 1e9
+    }
+
+    #[cfg(not(unix))]
+    fn worked() -> f64 {
+        static BEGAN: std::sync::LazyLock<std::time::Instant> = std::sync::LazyLock::new(std::time::Instant::now);
+        BEGAN.elapsed().as_secs_f64()
+    }
+
     #[test]
     fn noise_and_big_outlines_stay_cheap() {
         let ring = [[-5.0, -3.0], [0.0, -2.99], [5.0, -3.0], [5.0, 3.0], [-5.0, 3.0]];
@@ -1226,18 +1247,18 @@ mod model_review_tests {
             comb.extend([[x + 2.0, 0.0], [x + 2.0, 10.0], [x + 4.0, 10.0], [x + 4.0, 0.0]]);
         }
         comb.extend([[200.0, -5.0], [0.0, -5.0]]);
-        let t0 = std::time::Instant::now();
-        let t = build(&comb, &shape("hipped"));
-        assert!(t0.elapsed().as_secs_f64() < 3.0 && t.len() < 60_000, "{} triangles in {:?}", t.len(), t0.elapsed());
+        let t = within(3.0, || build(&comb, &shape("hipped")));
+        assert!(t.len() < 60_000, "{} triangles", t.len());
         let outer = vec![[0.0, 0.0], [300.0, 0.0], [300.0, 100.0], [0.0, 100.0]];
         let holes: Vec<Vec<[f64; 2]>> = (0..150).map(|k| {
             let (x, y) = (5.0 + (k % 30) as f64 * 10.0, 5.0 + (k / 30) as f64 * 19.0);
             vec![[x, y], [x, y + 4.0], [x + 4.0, y + 4.0], [x + 4.0, y]]
         }).collect();
-        let t0 = std::time::Instant::now();
-        let mut out = Vec::new();
-        model::solid(&outer, &holes, &[], &shape("flat"), Prim::Way(WayIdx(0)), &mut out, &mut Vec::new());
-        assert!(t0.elapsed().as_secs_f64() < 0.5, "{:?}", t0.elapsed());
+        let out = within(0.5, || {
+            let mut out = Vec::new();
+            model::solid(&outer, &holes, &[], &shape("flat"), Prim::Way(WayIdx(0)), &mut out, &mut Vec::new());
+            out
+        });
         let roof: f64 = out.iter().filter(|t| t.roof).map(|t| {
             let p = t.p.map(|v| [v[0] as f64, v[1] as f64]);
             ((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])).abs() / 2.0

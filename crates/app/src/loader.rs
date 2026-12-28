@@ -120,6 +120,7 @@ pub enum Done {
     Opened(Loaded),
     Fetched { call: mapache_editor::ActionCall, journal: bool, fetched: mapache_editor::download::Fetched },
     Reference { path: PathBuf, data: VectorLayer, meta: RefMeta },
+    ReferenceFrom { url: String, data: VectorLayer, name: Option<String>, site: Option<String> },
     SignedIn(mapache_editor::Account, Option<mapache_editor::Account>),
     Uploaded { total: usize, sent: mapache_io::upload::Uploaded, server: String, user: String },
     Conflicts(Box<mapache_io::conflicts::Fetched>),
@@ -153,6 +154,7 @@ pub struct Loading {
     rx: Receiver<Result<Done, String>>,
     pub query: Option<String>,
     pub objects: Option<serde_json::Value>,
+    pub reference: Option<String>,
 }
 
 fn spawn(
@@ -172,7 +174,7 @@ fn spawn(
             ctx.request_repaint();
         });
     }
-    Loading { name, progress, preparing, started: Instant::now(), kind, rx, query: None, objects: None }
+    Loading { name, progress, preparing, started: Instant::now(), kind, rx, query: None, objects: None, reference: None }
 }
 
 impl Loading {
@@ -227,19 +229,14 @@ impl Loading {
         })
     }
 
-    pub fn import_reference(url: String, meta: RefMeta, ctx: egui::Context) -> Self {
-        let name = trf("Fetching {url}", &[("url", &url)]);
-        spawn(name, Kind::Download, ctx, move |_, _| {
-            let bytes = mapache_io::http::get_bytes(&url, 64 << 20, "import")?;
-            let file = mapache_io::url::file_name(&url);
-            let ext = ["gpx", "geojson", "json", "kml"].into_iter().find(|e| file.ends_with(&format!(".{e}"))).unwrap_or("osm");
-            static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("mapache-{}-reference-{n}.{ext}", std::process::id()));
-            std::fs::write(&path, bytes).map_err(|e| format!("import: {e}"))?;
-            let data = mapache_io::vector::read_vector(&path)?;
-            Ok(Done::Reference { path, data, meta })
-        })
+    pub fn reference_from(url: String, name: Option<String>, site: Option<String>, ctx: egui::Context) -> Self {
+        let title = trf("Fetching {url}", &[("url", &url)]);
+        let reference = Some(url.clone());
+        let l = spawn(title, Kind::Download, ctx, move |progress, _| {
+            let data = mapache_io::vector::download(&url, progress).map_err(|e| name.as_ref().map_or(e.clone(), |n| format!("{n}: {}", crate::i18n::tr_msg(&e))))?;
+            Ok(Done::ReferenceFrom { url, data, name, site })
+        });
+        Loading { reference, ..l }
     }
 
     pub fn sign_in(server: mapache_io::osm_auth::Server, client_id: String, scopes: String, want: Option<mapache_editor::Account>, ctx: egui::Context) -> Self {
@@ -278,6 +275,10 @@ impl Loading {
         let name = trf("Fetching {url}", &[("url", &url)]);
         spawn(name, Kind::Download, ctx, move |_, _| {
             let bytes = mapache_io::http::get_bytes(&url, 512 << 20, "import")?;
+            if mapache_io::vector::Format::of(&bytes).is_ok_and(|f| f != mapache_io::vector::Format::Osm) {
+                let data = mapache_io::vector::read_bytes(&bytes)?;
+                return Ok(Done::ReferenceFrom { url, data, name: None, site: None });
+            }
             let file = mapache_io::url::file_name(&url);
             let file = if file.ends_with(".osm") || file.ends_with(".osc") { file.to_string() } else { "import.osm".to_string() };
             let path = std::env::temp_dir().join(format!("mapache-{}-{file}", std::process::id()));

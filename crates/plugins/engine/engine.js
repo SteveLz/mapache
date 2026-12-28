@@ -1,7 +1,8 @@
 // Runs a plugin.js: made a WebAssembly component with QuickJS inside
 // (`scripts/make-engine.sh`), which Mapache comes with.
-import host from "mapache:plugin/host@0.1.0";
-import net from "mapache:plugin/net@0.1.0";
+import host from "mapache:plugin/host@0.2.0";
+import geometry from "mapache:plugin/geometry@0.2.0";
+import net from "mapache:plugin/net@0.2.0";
 
 let plugin;
 
@@ -21,6 +22,7 @@ const must = (fine, wanted) => (value, at) => {
 };
 const text = must((v) => typeof v === "string", "a text");
 const number = must((v) => typeof v === "number", "a number");
+const whole = must((v) => Number.isInteger(v) && v >= 0 && v < 2 ** 32, "a whole number");
 // Not NaN nor Infinity, which aren't anywhere.
 const degrees = must(Number.isFinite, "a number");
 const oneOf = (...names) => must((v) => names.includes(v), names.map((n) => `"${n}"`).join(" or "));
@@ -32,12 +34,24 @@ const list = (shape) => (value, at) => {
   isList(value, at);
   for (let i = 0; i < value.length; i++) shape(value[i], `${at}[${i}]`);
 };
+// A field nothing reads is a misspelt one, or of another version: said once
+// for each, with the places in lists left out.
+const unread = new Set();
+function lookForUnread(value, names, at) {
+  for (const name of Object.keys(value)) {
+    const where = `${at}.${name}`.replace(/\[\d+\]/g, "[]");
+    if (names.includes(name) || unread.has(where)) continue;
+    unread.add(where);
+    host.log("warning", `${where} isn't read: there is ${names.join(", ")}`);
+  }
+}
 const record = (fields) => {
   const names = Object.keys(fields);
   const is = must((v) => v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Promise), `an object with ${names.join(", ")}`);
   return (value, at) => {
     is(value, at);
     for (const name of names) fields[name](value[name], `${at}.${name}`);
+    lookForUnread(value, names, at);
   };
 };
 const tuple = (...shapes) => (value, at) => {
@@ -47,23 +61,35 @@ const tuple = (...shapes) => (value, at) => {
 };
 
 const place = record({ lat: degrees, lon: degrees });
+const tags = list(record({ key: text, value: text }));
+const members = list(record({ id: text, role: text }));
 const level = oneOf("info", "warning", "error");
 const severity = oneOf("warning", "info");
+const orNone = "a text, or null to take the tag off";
 const vals = {
-  "set-tag": tuple(text, text, (value, at) => {
-    if (value !== null && value !== undefined && typeof value !== "string") throw new Wrong(`${at} must be a text, or null to take the tag off, not ${show(value)}`);
-  }),
-  "add-node": tuple(text, place, list(record({ key: text, value: text }))),
+  "set-tag": tuple(text, text, must((v) => v === null || v === undefined || typeof v === "string", orNone)),
+  "add-node": tuple(text, place, tags),
+  "add-way": tuple(text, list(text), tags),
+  "add-relation": tuple(text, members, tags),
+  "move-node": tuple(text, place),
+  "set-nodes": tuple(text, list(text)),
+  "set-members": tuple(text, members),
+  delete: text,
 };
-const editTag = record({ tag: oneOf(...Object.keys(vals)) });
+const isEdit = must((v) => v && typeof v === "object" && !Array.isArray(v), "an object with tag, val");
+const kind = oneOf(...Object.keys(vals));
 const edit = (value, at) => {
-  editTag(value, at);
+  isEdit(value, at);
+  kind(value.tag, `${at}.tag`);
+  lookForUnread(value, ["tag", "val"], at);
   vals[value.tag](value.val, `${at}.val`);
 };
+const fix = option(record({ label: text, edits: list(edit) }));
 const answers = {
-  run: record({ edits: list(edit), select: list(text) }),
-  check: list(record({ severity, detail: text, ids: list(text), key: option(text), fix: option(record({ label: text, edits: list(edit) })) })),
-  act: list(record({ title: text, detail: text, severity, ids: list(text), at: option(place), link: option(text) })),
+  run: record({ edits: list(edit), select: list(text), message: option(text) }),
+  check: list(record({ severity, detail: text, ids: list(text), key: option(text), fix, at: option(place) })),
+  act: list(record({ title: text, detail: text, severity, ids: list(text), at: option(place), link: option(text), data: option(text) })),
+  review: list(record({ finding: whole, title: option(text), detail: option(text), severity: option(severity), ids: option(list(text)), at: option(place), fix })),
 };
 function answered(name, value) {
   answers[name](value, `${name}()`);
@@ -84,12 +110,56 @@ function guarded(name, given, shapes) {
 const safeHost = guarded("host", host, {
   log: [level, text],
   get: [list(text)],
+  find: [text, place, number, whole],
+  parents: [text],
   values: [text, list(text), place, number],
   loaded: [place, number],
   language: [],
-  distance: [place, place],
-  along: [list(place), number],
 });
+const line = list(place);
+const safeGeometry = guarded("geometry", geometry, {
+  distance: [place, place],
+  length: [line],
+  area: [line],
+  inside: [line, place],
+  bearing: [place, place],
+  towards: [place, number, number],
+  along: [line, number],
+  nearest: [line, place],
+  crossings: [line, line],
+  offset: [line, number],
+});
+// Edits written shorter: `edit.setTag(way.id, "lit", "yes")`.
+const tagList = (all) => (Array.isArray(all) ? all : Object.entries(all).map(([key, value]) => ({ key, value })));
+const someTags = (value, at) => {
+  if (value === undefined) return;
+  if (!value || typeof value !== "object") throw new Wrong(`${at} must be tags, as { highway: "service" }, not ${show(value)}`);
+  tags(tagList(value), at);
+};
+const shortEdit = guarded(
+  "edit",
+  {
+    setTag: (id, key, value) => ({ tag: "set-tag", val: [id, key, value] }),
+    addNode: (id, at, tags = []) => ({ tag: "add-node", val: [id, at, tagList(tags)] }),
+    addWay: (id, nodes, tags = []) => ({ tag: "add-way", val: [id, nodes, tagList(tags)] }),
+    addRelation: (id, members, tags = []) => ({ tag: "add-relation", val: [id, members, tagList(tags)] }),
+    moveNode: (id, at) => ({ tag: "move-node", val: [id, at] }),
+    setNodes: (id, nodes) => ({ tag: "set-nodes", val: [id, nodes] }),
+    setMembers: (id, members) => ({ tag: "set-members", val: [id, members] }),
+    delete: (id) => ({ tag: "delete", val: id }),
+  },
+  {
+    // Not undefined, which is more likely a slip than a tag to take off.
+    setTag: [text, text, must((v) => v === null || typeof v === "string", orNone)],
+    addNode: [text, place, someTags],
+    addWay: [text, list(text), someTags],
+    addRelation: [text, members, someTags],
+    moveNode: [text, place],
+    setNodes: [text, list(text)],
+    setMembers: [text, members],
+    delete: [text],
+  },
+);
 const safeNet = guarded("net", net, { fetch: [text] });
 
 // There is no clock: asking for one says so.
@@ -140,17 +210,19 @@ function said(error) {
 
 export function load(source) {
   globalThis.host = safeHost;
+  globalThis.geometry = safeGeometry;
+  globalThis.edit = shortEdit;
   globalThis.net = safeNet;
   globalThis.Date = ClocklessDate;
   Dated.prototype.constructor = ClocklessDate;
   globalThis.performance = { now: noClock };
   globalThis.console = { log: printed("info"), info: printed("info"), debug: printed("info"), warn: printed("warning"), error: printed("error") };
   try {
-    plugin = (0, eval)(source + "\n;({ run: typeof run === 'function' ? run : null, check: typeof check === 'function' ? check : null, act: typeof act === 'function' ? act : null })");
+    plugin = (0, eval)(source + "\n;({ run: typeof run === 'function' ? run : null, check: typeof check === 'function' ? check : null, act: typeof act === 'function' ? act : null, review: typeof review === 'function' ? review : null })");
   } catch (error) {
     throw (error instanceof Wrong ? error.message : String(error)) + where(error);
   }
-  return ["run", "check", "act"].filter((name) => plugin[name]);
+  return ["run", "check", "act", "review"].filter((name) => plugin[name]);
 }
 
 export function run(tool, selection, params) {
@@ -169,9 +241,17 @@ export function check(name, objects) {
   }
 }
 
-export function act(name, area) {
+export function act(name, area, params) {
   try {
-    return answered("act", plugin.act(name, area));
+    return answered("act", plugin.act(name, area, JSON.parse(params)));
+  } catch (error) {
+    throw said(error);
+  }
+}
+
+export function review(name, area, findings, params) {
+  try {
+    return answered("review", plugin.review(name, area, findings, JSON.parse(params)));
   } catch (error) {
     throw said(error);
   }

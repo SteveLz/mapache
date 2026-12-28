@@ -32,7 +32,7 @@ are there.
 Step by step, it is explained in [the guide for authors](../../README.md#tree-row-a-tool-in-rust).
 
 - A tool with parameters, previewed as they change.
-- Geometry from Mapache (`host::distance`, `host::along`).
+- Geometry from Mapache (`geometry::length`, `geometry::along`).
 - New objects, and a message when it can't be done.
 - The Rust SDK, and tests of a tool, in `tests/`.
 

@@ -9,15 +9,16 @@ use mapache_editor::ActionSpec;
 use mapache_packs::pack::Text;
 use mapache_tools::{Category, ParamKind, ParamSpec, ToolInfo};
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 use crate::runtime::FARTHEST;
 
 pub const FORMAT: &str = "mapache-plugin/1";
-pub const API: &str = "0.1";
+pub const API: &str = "0.2";
 pub(crate) const FILE: &str = "plugin.json";
 const MOST_SITES: usize = 5;
-const MOST_CODE: u64 = 8 << 20;
-const MOST_MANIFEST: u64 = 256 << 10;
+pub(crate) const MOST_CODE: u64 = 8 << 20;
+pub(crate) const MOST_MANIFEST: u64 = 256 << 10;
 const MOST_ENTRIES: usize = 50;
 const MOST_PARAMS: usize = 20;
 const MOST_OPTIONS: usize = 200;
@@ -56,6 +57,15 @@ pub struct ActionEntry {
     pub description: Text,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default)]
+    pub review: Option<Review>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    #[serde(default)]
+    pub around: Option<Around>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -75,7 +85,7 @@ pub struct CheckEntry {
     pub around: Option<Around>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Around {
     pub query: String,
@@ -108,6 +118,16 @@ pub struct Applies {
     pub hint: Text,
 }
 
+const ICONS: &str = include_str!("../../app/assets/fonts/lucide-codepoints.txt");
+
+fn is_icon(name: &str) -> bool {
+    ICONS.lines().filter(|l| !l.starts_with('#')).any(|l| l.split_once(' ').is_some_and(|(n, _)| n == name))
+}
+
+fn icon(named: Option<&str>) -> &str {
+    named.filter(|i| is_icon(i)).unwrap_or("puzzle")
+}
+
 fn one() -> usize {
     1
 }
@@ -121,15 +141,29 @@ pub enum Type {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(try_from = "Map<String, Value>")]
 pub struct Param {
     pub name: String,
     pub label: Text,
-    #[serde(flatten)]
     pub kind: Kind,
 }
 
+impl TryFrom<Map<String, Value>> for Param {
+    type Error = String;
+
+    fn try_from(mut fields: Map<String, Value>) -> Result<Param, String> {
+        let mut take = |field: &str| fields.remove(field).ok_or_else(|| format!("a parameter has no \"{field}\""));
+        let name = take("name")?.as_str().ok_or("a parameter's \"name\" must be a text")?.to_string();
+        let label = take("label")?;
+        let wrong = |e: serde_json::Error| format!("the parameter \"{name}\": {e}");
+        let label = serde_json::from_value(label).map_err(wrong)?;
+        let kind = serde_json::from_value(Value::Object(fields)).map_err(wrong)?;
+        Ok(Param { name, label, kind })
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Kind {
     Number {
         default: f64,
@@ -276,6 +310,9 @@ impl Manifest {
             if !ids.insert(&a.id) {
                 return Err(format!("two actions are called \"{}\"", a.id));
             }
+            if let Some(around) = a.review.as_ref().and_then(|r| r.around.as_ref()) {
+                around.check().map_err(|e| format!("action \"{}\": \"review\": {e}", a.id))?;
+            }
         }
         Ok(())
     }
@@ -370,10 +407,15 @@ impl Manifest {
             .iter()
             .map(|a| {
                 let area = [("bbox", "the area: min_lat, min_lon, max_lat, max_lon (in the app: what the map shows, if left out)", false)];
-                let spec = ActionSpec::new(&crate::action_id(&self.id, &a.id), &text(&a.name), "Plugins", a.icon.as_deref().unwrap_or("puzzle"), &text(&a.description), &area);
+                let spec = ActionSpec::new(&crate::action_id(&self.id, &a.id), &text(&a.name), "Plugins", icon(a.icon.as_deref()), &text(&a.description), &area);
                 ActionSpec { access: vec!["network".into()], plugin: Some(self.id.clone()), ..spec }
             })
             .collect()
+    }
+
+    pub(crate) fn unknown_icons(&self) -> Vec<&str> {
+        let named = self.tools.iter().filter_map(|t| t.icon.as_deref()).chain(self.actions.iter().filter_map(|a| a.icon.as_deref()));
+        named.filter(|i| !is_icon(i)).collect()
     }
 
     pub(crate) fn check_codes(&self) -> Vec<&'static str> {
@@ -390,7 +432,7 @@ impl Manifest {
             .iter()
             .map(|t| ToolInfo {
                 id: keep(&format!("{}.{}", self.id, t.id)),
-                icon: keep(t.icon.as_deref().unwrap_or("puzzle")),
+                icon: keep(icon(t.icon.as_deref())),
                 name: text(&t.name),
                 description: text(&t.description),
                 category: Category::Geometry,
@@ -417,16 +459,27 @@ impl Manifest {
 
 impl CheckEntry {
     fn check(&self) -> Result<(), String> {
-        let read = |what: &str, q: &str| if q.trim().is_empty() { Err(format!("\"{what}\" is empty")) } else { Query::parse_foreign(q).map(|_| ()).map_err(|e| format!("\"{what}\": {e}")) };
-        read("objects", &self.objects)?;
-        if let Some(a) = &self.around {
-            read("query", &a.query)?;
-            if !(1.0..=FARTHEST).contains(&a.metres) {
-                return Err(format!("\"metres\" goes from 1 to {FARTHEST}"));
-            }
-        }
-        Ok(())
+        check_search("objects", &self.objects)?;
+        self.around.as_ref().map_or(Ok(()), Around::check)
     }
+}
+
+impl Around {
+    fn check(&self) -> Result<(), String> {
+        check_search("query", &self.query)?;
+        if (1.0..=FARTHEST).contains(&self.metres) { Ok(()) } else { Err(format!("\"metres\" goes from 1 to {FARTHEST}")) }
+    }
+
+    pub(crate) fn search(&self) -> Result<(Query, f64), String> {
+        Ok((Query::parse_foreign(&self.query)?, self.metres))
+    }
+}
+
+fn check_search(what: &str, query: &str) -> Result<(), String> {
+    if query.trim().is_empty() {
+        return Err(format!("\"{what}\" is empty"));
+    }
+    Query::parse_foreign(query).map(|_| ()).map_err(|e| format!("\"{what}\": {e}"))
 }
 
 impl ToolEntry {

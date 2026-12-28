@@ -138,6 +138,7 @@ pub fn import_localized(presets_json: &str, fields_json: &str, en_json: &str, lo
             }
         }
         let key_labels: BTreeMap<String, String> = t["types"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
+        let option_icons = f["icons"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
         let mut options = strs(&f["options"]);
         if options.is_empty() {
             options = option_labels.keys().cloned().collect();
@@ -165,6 +166,7 @@ pub fn import_localized(presets_json: &str, fields_json: &str, en_json: &str, lo
                 options,
                 option_labels,
                 option_descriptions,
+                option_icons,
                 key_labels,
                 placeholder: t["placeholder"].as_str().unwrap_or("").to_string(),
                 universal: f["universal"].as_bool().unwrap_or(false),

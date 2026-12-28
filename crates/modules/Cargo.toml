@@ -22,3 +22,9 @@ mapache-mod-view3d.workspace = true
 mapache-mod-shapes.workspace = true
 mapache-mod-geofiction.workspace = true
 mapache-mod-phone.workspace = true
+
+[dev-dependencies]
+mapache-core.workspace = true
+mapache-io.workspace = true
+mapache-validator.workspace = true
+serde_json.workspace = true

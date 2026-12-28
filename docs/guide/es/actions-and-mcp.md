@@ -94,6 +94,7 @@ acciones especializadas que aportan los módulos activados.
 | Acción | id | Parámetros | Accede a |
 | --- | --- | --- | --- |
 | Abrir capa de referencia | `reference.open` | `path` [`name`] [`task_url`] [`site`] | archivos |
+| Abrir capa de referencia desde una dirección | `reference.download` | `url` [`name`] [`site`] | red |
 | Cerrar capa de referencia | `reference.close` | `index` |  |
 | Seleccionar elemento de referencia | `reference.select` | `layer` `feature` |  |
 | Deseleccionar elemento de referencia | `reference.clear` |  |  |

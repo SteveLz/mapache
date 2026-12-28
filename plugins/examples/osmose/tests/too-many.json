@@ -1,0 +1,21 @@
+{
+  "action": "issues",
+  "answers": {
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12403.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12404.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12405.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12403.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12404.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12405.geojson": "full-tile.json"
+  },
+  "area": [
+    40.002,
+    0.002,
+    40.012,
+    0.018
+  ],
+  "data": "empty.osm",
+  "expect": {
+    "error": "Zoom in: there are too many issues in an area this large"
+  }
+}

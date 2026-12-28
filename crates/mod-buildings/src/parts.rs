@@ -57,7 +57,7 @@ impl Tool for MakePart {
             cmd.push(Edit::Tags { prim: Prim::Way(nw), tags });
             select.push(Prim::Way(nw));
         }
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 
@@ -160,7 +160,7 @@ impl Tool for SplitParts {
             }
         }
         share_new_nodes(ds, &mut cmd, &[w], &cut);
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 
@@ -239,7 +239,7 @@ impl Tool for RoundPart {
         if let Some(n) = node.filter(|&n| ds.node_free(n, |_| false)) {
             cmd.push(ds.delete_edit(Prim::Node(n)));
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Way(w)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Way(w)]))
     }
 }
 
@@ -297,7 +297,7 @@ impl Tool for HeightFromParts {
         let tags = ds.tags_with(p, &changes);
         let mut cmd = Command::new("Height from its parts");
         cmd.push(Edit::Tags { prim: p, tags });
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 
@@ -331,7 +331,7 @@ impl Tool for CopyFirst {
                 cmd.push(Edit::Tags { prim: p, tags });
             }
         }
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 
@@ -384,7 +384,7 @@ impl Tool for Relation {
             }
         }
         cmd.push(Edit::Members { rel: r, members });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Relation(r)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Relation(r)]))
     }
 }
 
@@ -506,7 +506,7 @@ impl Tool for FillParts {
             cmd.push(Edit::Tags { prim: Prim::Way(w), tags: tags.clone() });
             select.push(Prim::Way(w));
         }
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 
@@ -567,7 +567,7 @@ impl Tool for MergeParts {
                 cmd.push(ds.delete_edit(Prim::Node(n)));
             }
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Way(keep)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Way(keep)]))
     }
 }
 
@@ -614,7 +614,7 @@ impl Tool for PasteTags {
         let new = ds.tags_with(target, &changes);
         let mut cmd = Command::new("Paste 3D tags");
         cmd.push(Edit::Tags { prim: target, tags: new });
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 
@@ -848,6 +848,6 @@ impl Tool for SplitAlong {
                 }
             }
         }
-        Ok(Output { command: cmd, select: Some(vec![p]) })
+        Ok(Output::selecting(cmd, vec![p]))
     }
 }

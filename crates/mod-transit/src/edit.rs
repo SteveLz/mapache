@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use mapache_core::{Command, DataSet, LatLon, Member, NodeIdx, Prim, RelIdx, WayIdx};
 
 use crate::route::{self, Analysis, Role};
@@ -71,7 +73,8 @@ fn fill_one(p: &mut Planner, r: RelIdx, a: &Analysis, g: Gap) -> Result<(), Stri
     Ok(())
 }
 
-pub fn fill_gaps(ds: &mut DataSet, r: RelIdx, which: Option<&[usize]>) -> Result<(Command, usize), String> {
+pub fn fill_gaps(ds: &mut DataSet, r: RelIdx, which: Option<&[usize]>, most: Option<Duration>) -> Result<(Command, usize), String> {
+    let began = Instant::now();
     let a = route::analyze(ds, r);
     let all = gaps(&a);
     if all.is_empty() {
@@ -85,6 +88,9 @@ pub fn fill_gaps(ds: &mut DataSet, r: RelIdx, which: Option<&[usize]>) -> Result
     let mut filled = 0;
     let mut last_err = String::new();
     for g in chosen {
+        if most.is_some_and(|most| began.elapsed() >= most) {
+            return Err("No preview: this tool takes a while. Click it to run it".into());
+        }
         match fill_one(&mut p, r, &a, g) {
             Ok(()) => filled += 1,
             Err(e) => last_err = e,

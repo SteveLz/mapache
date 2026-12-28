@@ -96,6 +96,12 @@ impl Editor {
         Some(Box::new(move || work().map_err(|e| attributed(&action, e))))
     }
 
+    pub fn review_with(&self, call: &ActionCall, found: &Value) -> Option<Detached> {
+        let review = self.review_job(&call.action, found)?;
+        let action = call.action.clone();
+        Some(Box::new(move || review(&Default::default()).map_err(|e| attributed(&action, e))))
+    }
+
     pub fn missing_access(&self, call: &ActionCall, grants: &Grants) -> Vec<String> {
         self.access_of(&call.action, &call.params).into_iter().filter(|a| a != "upload" && !grants.allows(a)).collect()
     }

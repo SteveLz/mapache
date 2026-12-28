@@ -76,6 +76,7 @@ pub(crate) const QUICK_FILTERS: &[(&str, &str, &str, bool)] = &[
 
 pub struct Outliner {
     pub plugin_lists: crate::plugin_lists::Lists,
+    pub fixes: crate::fix_preview::FixPreview,
     levels: Option<((u64, u64), Vec<i32>)>,
     row_editable: bool,
     row_check: Option<String>,
@@ -182,6 +183,7 @@ impl Default for Outliner {
     fn default() -> Self {
         Outliner {
             plugin_lists: Default::default(),
+            fixes: Default::default(),
             levels: None,
             row_editable: false,
             row_check: None,
@@ -346,7 +348,7 @@ impl Outliner {
         match self.tab {
             Tab::Layers => self.layers_tab(ui, editor, imagery, overlays, &mut calls, &mut cmds),
             Tab::View => self.view_tab(ui, editor, &mut calls, &mut cmds),
-            Tab::Issues => issues_tab(ui, editor, &mut self.plugin_lists, &mut calls, &mut cmds),
+            Tab::Issues => issues_tab(ui, editor, &mut self.plugin_lists, &mut self.fixes, &mut calls, &mut cmds),
             Tab::History => {
                 let o = crate::history_list::ui(ui, editor, &mut calls);
                 if !o.hover.is_empty() {
@@ -714,6 +716,10 @@ impl Outliner {
             if section_header(ui, "reference", tr("Reference"), tr("Add a reference layer"), Some(n), |ui| {
                 if ui.button(icons::with("map", tr("Open reference layer…"))).on_hover_text(tr("GeoJSON, KML, KMZ, Shapefile or GPX")).clicked() {
                     cmds.push("app.open_reference");
+                    ui.close();
+                }
+                if ui.button(icons::with("cloud-download", tr("Open from an address…"))).on_hover_text(tr("A GPX, GeoJSON, KML, KMZ or OSM file on the web")).clicked() {
+                    cmds.push("app.reference_address");
                     ui.close();
                 }
                 if ui.button(icons::with("route", tr("Your GPS traces…"))).on_hover_text(tr("Your traces on OpenStreetMap, to open one as a reference layer")).clicked() {
@@ -1459,14 +1465,29 @@ fn section_header(ui: &mut egui::Ui, id: &str, title: &str, add_tip: &str, count
     })
 }
 
-fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plugin_lists::Lists, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
+pub fn unchecked_text(unchecked: &[&mapache_editor::Unchecked]) -> String {
+    trf("Not checked: {what}", &[("what", &unchecked.iter().map(|u| u.title.as_str()).collect::<Vec<_>>().join(", "))])
+}
+
+pub fn unchecked_why(unchecked: &[&mapache_editor::Unchecked]) -> String {
+    let mut why: Vec<String> = Vec::new();
+    for u in unchecked {
+        let text = crate::i18n::tr_msg(&u.why).to_string();
+        if !why.contains(&text) {
+            why.push(text);
+        }
+    }
+    why.join("\n")
+}
+
+fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plugin_lists::Lists, fixes: &mut crate::fix_preview::FixPreview, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
     crate::theme::panel_title(ui, tr("Issues"), |ui| {
         crate::theme::info(ui, tr("Problems in what you created or changed, and in the relations that contain it. Analysis checks all the loaded data."));
     });
     let packs = mapache_packs::manage::enabled();
     let n: usize = packs.iter().map(|c| c.pack.rules.len() + c.pack.mapcss.iter().map(|m| m.rules.len()).sum::<usize>()).sum();
     ui.label(crate::theme::hint(if n == 0 { tr("Built-in checks").to_string() } else { crate::i18n::trn("Built-in + {n} rule of the packs", "Built-in + {n} rules of the packs", n) }));
-    plugin_lists.ui(ui, editor, calls);
+    plugin_lists.ui(ui, editor, fixes, calls);
     let Some(l) = editor.layer() else {
         crate::ui::empty_state(ui, tr("No data"));
         return;
@@ -1492,8 +1513,20 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plug
             }
         });
     };
+    let unchecked = editor.unchecked();
+    if !unchecked.is_empty() {
+        crate::ui::notice_with(ui, crate::ui::Status::Warning, &unchecked_text(&unchecked), |ui| {
+            if ui.button(tr("See why")).on_hover_text(unchecked_why(&unchecked)).clicked() {
+                calls.push(ActionCall::new("app.settings", json!({ "section": "plugins" })));
+            }
+        });
+    }
     if issues.is_empty() {
-        ui.label(RichText::new(icons::with("circle-check", tr("No problems in your changes"))).weak());
+        if unchecked.is_empty() {
+            ui.label(RichText::new(icons::with("circle-check", tr("No problems in your changes"))).weak());
+        } else {
+            ui.label(RichText::new(tr("The other checks found no problems.")).weak());
+        }
         ignored_line(ui, calls);
         return;
     }
@@ -1668,7 +1701,9 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plug
             }
             if let Some(fix) = &issue.fix {
                 let b = egui::Rect::from_min_size(egui::pos2(rect.right() - fix_w, fix_mid - 11.0), Vec2::new(fix_w - 4.0, 22.0));
-                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(said(&fix.label));
+                let r = ui.put(b, egui::Button::new(fix_text));
+                let settled = !editor.issues_stale() && !(of_plugin && editor.checking());
+                let r = if settled { fixes.offer(r, &said(&fix.label), &fix.action, &fix.params, &issue.prims) } else { r.on_hover_text(said(&fix.label)) };
                 if r.clicked() {
                     calls.push(ActionCall::new("issue.fix", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                     fixed = true;
@@ -1735,6 +1770,10 @@ fn go_to_issues(ds: &mapache_core::DataSet, issues: &[&mapache_validator::Issue]
     }
     let place: Vec<mapache_core::Prim> = issues.iter().flat_map(|i| i.place(ds)).collect();
     calls.push(crate::map::select(ds, &live));
+    if let [Some(at)] = issues.iter().map(|i| i.at).collect::<Vec<_>>()[..] {
+        calls.push(ActionCall::new("view.fit", json!({ "points": [[at.lat(), at.lon()]], "meters": 60 })));
+        return;
+    }
     let b = ds.bbox_of(&place);
     if place.len() == live.len() || b.is_empty() {
         cmds.push("view.zoom_selection");
@@ -1763,6 +1802,34 @@ pub fn missing_members(n: usize) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pointing_at_a_fix_works_it_out_unless_the_issues_are_old() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        let mut e = Editor::new();
+        e.run_id("file.new", json!({})).unwrap();
+        for nodes in [[[0.0, -0.001], [0.0, 0.001]], [[-0.001, 0.0], [0.001, 0.0]]] {
+            e.run_id("draw.way", json!({ "nodes": nodes, "tags": { "highway": "residential" } })).unwrap();
+        }
+        e.run_id("selection.clear", json!({})).unwrap();
+        e.validate(mapache_validator::Scope::Changes);
+        assert!(e.issues().iter().any(|i| i.fix.as_ref().is_some_and(|f| f.action == "tool.join_crossings")), "the roads cross");
+        let pointed = |e: &mut Editor| {
+            let (mut lists, mut fixes) = (crate::plugin_lists::Lists::default(), crate::fix_preview::FixPreview::default());
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(320.0, 600.0));
+            (0..60).any(|step| {
+                let at = egui::pos2(screen.right() - 35.0, step as f32 * 10.0);
+                let input = egui::RawInput { events: vec![egui::Event::PointerMoved(at)], screen_rect: Some(screen), ..Default::default() };
+                ctx.run_ui(input, |ui| issues_tab(ui, e, &mut lists, &mut fixes, &mut Vec::new(), &mut Vec::new())).textures_delta.clear();
+                fixes.take_asked() && fixes.work_out(e).is_some_and(|r| r.is_ok_and(|command| !command.edits.is_empty()))
+            })
+        };
+        assert!(pointed(&mut e));
+        assert!(e.selection().is_empty() && !e.issues_stale(), "nothing done");
+        e.run_id("draw.node", json!({ "lat": 1.0, "lon": 1.0, "tags": { "amenity": "bench" } })).unwrap();
+        assert!(e.issues_stale() && !pointed(&mut e));
+    }
 
     #[test]
     fn an_issue_takes_to_the_part_at_fault() {

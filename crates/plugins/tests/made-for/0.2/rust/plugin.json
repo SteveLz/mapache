@@ -1,0 +1,139 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.2",
+  "id": "made-in-rust",
+  "name": {
+    "en": "Made for 0.2",
+    "es": "Hecho para 0.2"
+  },
+  "description": {
+    "en": "All that version 0.2 has"
+  },
+  "version": "1",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "homepage": "https://example.org/plugin",
+  "file": "plugin.wasm",
+  "network": [
+    {
+      "host": "example.org",
+      "reason": {
+        "en": "to try it"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "all",
+      "name": {
+        "en": "All"
+      },
+      "description": {
+        "en": "Makes every edit there is"
+      },
+      "icon": "map",
+      "applies": {
+        "types": [
+          "way"
+        ],
+        "min": 1,
+        "max": 1,
+        "query": "highway",
+        "hint": {
+          "en": "Select a road"
+        }
+      },
+      "params": [
+        {
+          "name": "metres",
+          "label": {
+            "en": "Metres"
+          },
+          "kind": "number",
+          "default": 10,
+          "min": 1,
+          "max": 100,
+          "unit": "m"
+        },
+        {
+          "name": "many",
+          "label": {
+            "en": "Many"
+          },
+          "kind": "count",
+          "min": 1,
+          "max": 9
+        },
+        {
+          "name": "lit",
+          "label": {
+            "en": "Lit"
+          },
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "called",
+          "label": {
+            "en": "Called"
+          },
+          "kind": "text",
+          "default": "A"
+        },
+        {
+          "name": "side",
+          "label": {
+            "en": "Side"
+          },
+          "kind": "choice",
+          "default": "left",
+          "options": [
+            {
+              "value": "left",
+              "label": {
+                "en": "Left"
+              }
+            },
+            {
+              "value": "right",
+              "label": {
+                "en": "Right"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "bench",
+      "title": {
+        "en": "A bench"
+      },
+      "objects": "amenity=bench",
+      "around": {
+        "query": "highway",
+        "metres": 100
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "ask",
+      "name": {
+        "en": "Ask"
+      },
+      "description": {
+        "en": "Asks a page"
+      },
+      "icon": "radar",
+      "review": {
+        "around": {
+          "query": "amenity=bench",
+          "metres": 100
+        }
+      }
+    }
+  ]
+}

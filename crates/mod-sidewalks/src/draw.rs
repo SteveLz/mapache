@@ -88,7 +88,7 @@ impl Tool for DrawSidewalk {
         if !crate::is_street(ds, w) {
             return Err("Not a street that can have sidewalks".into());
         }
-        let which: Vec<usize> = match params.get("side").and_then(Value::as_str).unwrap_or("both") {
+        let mut which: Vec<usize> = match params.get("side").and_then(Value::as_str).unwrap_or("both") {
             "left" => vec![LEFT],
             "right" => vec![RIGHT],
             "both" => vec![LEFT, RIGHT],
@@ -101,22 +101,22 @@ impl Tool for DrawSidewalk {
         if ds.way(w).nodes.len() < 2 || ds.way(w).is_closed() {
             return Err("Only open streets can get a sidewalk drawn apart".into());
         }
+        let mut sides = tags::read(ds, w);
+        let beside = crate::separate_nearby(ds, w);
+        which.retain(|&i| sides[i].presence != Presence::Separate || !beside[i]);
+        if which.is_empty() {
+            return Err("The sidewalk is already drawn there".into());
+        }
         let mut all = Command::new("Draw a sidewalk apart");
         let mut steps: Vec<Vec<Edit>> = Vec::new();
         let trial = ds.trial_start();
         if with_crossings {
-            let sides_now = tags::read(ds, w);
-            let drawn: Vec<usize> = which.iter().copied().filter(|&i| sides_now[i].presence != Presence::Separate).collect();
-            crossings_on_sides(ds, &mut all, &mut steps, w, &drawn, &shape, setback, offset);
+            crossings_on_sides(ds, &mut all, &mut steps, w, &which, &shape, setback, offset);
         }
         let mut cmd = Command::new("Draw a sidewalk apart");
-        let mut sides = tags::read(ds, w);
         let mut made = Vec::new();
         let mut pending = Pending::default();
         for i in which {
-            if sides[i].presence == Presence::Separate {
-                continue;
-            }
             match draw_side(ds, &mut cmd, &mut pending, w, i, &sides[i], offset, &shape) {
                 Ok(ways) => made.extend(ways.into_iter().map(Prim::Way)),
                 Err(e) => {
@@ -137,7 +137,7 @@ impl Tool for DrawSidewalk {
                 ds.apply_all(inv);
             }
             ds.trial_end(trial);
-            return Ok(Output { command: cmd, select: Some(vec![Prim::Way(w)]) });
+            return Ok(Output::selecting(cmd, vec![Prim::Way(w)]));
         }
         all.name = if made.len() > 1 { "Draw sidewalks apart".into() } else { "Draw a sidewalk apart".into() };
         crate::generate::apply(ds, &mut all, &mut steps, cmd);
@@ -156,7 +156,7 @@ impl Tool for DrawSidewalk {
             ds.apply_all(inv);
         }
         ds.trial_end(trial);
-        Ok(Output { command: all, select: Some(vec![Prim::Way(w)]) })
+        Ok(Output::selecting(all, vec![Prim::Way(w)]))
     }
 }
 
@@ -480,13 +480,24 @@ pub(crate) fn side_offsets(ds: &DataSet, w: WayIdx, side: usize, offset: Option<
     stretch_offsets(ds, &pts, &asked_line, side, asked, road_width(ds, w) / 2.0 + 0.5, shape.buildings, &asked_stretches)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn draw_side(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pending, w: WayIdx, side: usize, attrs: &tags::Side, offset: Option<f64>, shape: &Shape) -> Result<Vec<WayIdx>, String> {
-    draw_side_except(ds, cmd, pending, w, side, attrs, offset, shape, &[])
+pub fn mostly_beside(spans: impl IntoIterator<Item = (f64, f64)>, x: f64, y: f64) -> bool {
+    let mut spans: Vec<(f64, f64)> = spans.into_iter().map(|(c, d)| (c.max(x), d.min(y))).filter(|(c, d)| d > c).collect();
+    spans.sort_by(|p, q| p.0.total_cmp(&q.0));
+    let (mut sum, mut end) = (0.0, f64::MIN);
+    for (c, d) in &spans {
+        sum += (d - c.max(end)).max(0.0);
+        end = end.max(*d);
+    }
+    !spans.is_empty() && sum >= 0.5 * (y - x)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn draw_side_except(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pending, w: WayIdx, side: usize, attrs: &tags::Side, offset: Option<f64>, shape: &Shape, covered: &[(f64, f64)]) -> Result<Vec<WayIdx>, String> {
+pub fn draw_side(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pending, w: WayIdx, side: usize, attrs: &tags::Side, offset: Option<f64>, shape: &Shape) -> Result<Vec<WayIdx>, String> {
+    draw_side_except(ds, cmd, pending, w, side, attrs, offset, shape, &mut |_, _| false)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn draw_side_except(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pending, w: WayIdx, side: usize, attrs: &tags::Side, offset: Option<f64>, shape: &Shape, leave_out: &mut dyn FnMut(f64, f64) -> bool) -> Result<Vec<WayIdx>, String> {
     let ns = ds.way(w).nodes.clone();
     if ns.len() < 2 || ds.way(w).is_closed() {
         return Err("Only open streets can get a sidewalk drawn apart".into());
@@ -495,20 +506,10 @@ pub fn draw_side_except(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pendi
     let offs = side_offsets(ds, w, side, offset, shape);
     let line = offset_segments(&pts, &offs, side);
     let mut stretches = stretches_of(ds, w, &ns, &line, side, offs[0], offs[offs.len() - 1], shape);
-    if !covered.is_empty() {
-        stretches.retain(|&(a, b)| {
-            let (x, y) = (crate::along_road(ds, w, point_at(&line, a)), crate::along_road(ds, w, point_at(&line, b)));
-            let (x, y) = (x.min(y), x.max(y));
-            let mut spans: Vec<(f64, f64)> = covered.iter().map(|&(c, d)| (c.max(x), d.min(y))).filter(|(c, d)| d > c).collect();
-            spans.sort_by(|p, q| p.0.total_cmp(&q.0));
-            let (mut sum, mut end) = (0.0, f64::MIN);
-            for (c, d) in spans {
-                sum += (d - c.max(end)).max(0.0);
-                end = end.max(d);
-            }
-            sum < 0.5 * (y - x)
-        });
-    }
+    stretches.retain(|&(a, b)| {
+        let (x, y) = (crate::along_road(ds, w, point_at(&line, a)), crate::along_road(ds, w, point_at(&line, b)));
+        !leave_out(x.min(y), x.max(y))
+    });
     let all = hits(ds, &line, w);
     let shared: Vec<&Hit> = all.iter().filter(|h| !shape.cuts(ds, h.way)).collect();
     let mut ends = crossing_ends_near(ds, &line);

@@ -89,6 +89,7 @@ enabled modules.
 | Action | id | Params | Reaches |
 | --- | --- | --- | --- |
 | Open reference layer | `reference.open` | `path` [`name`] [`task_url`] [`site`] | files |
+| Open a reference layer from an address | `reference.download` | `url` [`name`] [`site`] | network |
 | Close reference layer | `reference.close` | `index` |  |
 | Select reference feature | `reference.select` | `layer` `feature` |  |
 | Deselect reference feature | `reference.clear` |  |  |

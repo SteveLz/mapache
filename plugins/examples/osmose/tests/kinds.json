@@ -1,0 +1,41 @@
+{
+ "categories": [
+  {
+   "title": {
+    "auto": "Structure"
+   },
+   "items": [
+    {
+     "item": 1170,
+     "title": {
+      "auto": "Relation"
+     },
+     "class": [
+      {
+       "class": 11703,
+       "title": {
+        "auto": "Missing outer way"
+       },
+       "level": 1
+      }
+     ]
+    },
+    {
+     "item": 3040,
+     "title": {
+      "auto": "Tag value"
+     },
+     "class": [
+      {
+       "class": 1,
+       "title": {
+        "auto": "Bad value of {{0.key}}, or {{1.key}}"
+       },
+       "level": 3
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

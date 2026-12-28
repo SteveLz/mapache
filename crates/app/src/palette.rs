@@ -18,6 +18,7 @@ pub struct AppCommand {
 pub const APP_COMMANDS: &[AppCommand] = &[
     AppCommand { id: "app.open_dialog", name: "Open file…", shortcut: Some("Cmd+O"), icon: "folder-open" },
     AppCommand { id: "app.open_reference", name: "Open reference layer (GeoJSON, KML, Shapefile)…", shortcut: Some("Cmd+Shift+O"), icon: "map" },
+    AppCommand { id: "app.reference_address", name: "Open reference layer from an address…", shortcut: None, icon: "map" },
     AppCommand { id: "app.save", name: "Save", shortcut: Some("Cmd+S"), icon: "save" },
     AppCommand { id: "app.save_as", name: "Save as…", shortcut: Some("Cmd+Shift+S"), icon: "save" },
     AppCommand { id: "app.open_session", name: "Open session…", shortcut: None, icon: "folder-open" },

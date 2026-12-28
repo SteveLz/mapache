@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use mapache_core::{DataSet, Prim};
+use mapache_core::Prim;
 use mapache_editor::Editor;
 use mapache_plugins::{Level, Plugin};
 use serde_json::{json, Map, Value};
@@ -74,21 +74,36 @@ fn outcome(folder: &Path, dir: &Path, test: &Map<String, Value>) -> Result<(Valu
             }
             editor.run_id("file.open", data()?)?;
             editor.run_id("selection.set", json!({ "ids": test.get("select").ok_or("it has no \"select\": the ids the tool is run on")? }))?;
-            let before = tags(&editor);
+            let before = seen(&editor);
             let params = test.get("params").cloned().unwrap_or_else(|| json!({}));
             super::check_names(&manifest, tool, &params)?;
             match editor.run_id(&format!("tool.{}.{tool}", manifest.id), params) {
-                Ok(_) => json!({ "changes": changes(&editor, &before), "selected": editor.selection().iter().filter_map(|&p| editor.osm_id(p)).map(|i| i.to_string()).collect::<Vec<_>>() }),
+                Ok(done) => {
+                    let mut got = json!({ "changes": changes(before, seen(&editor)), "selected": editor.selection().iter().filter_map(|&p| editor.osm_id(p)).map(|i| i.to_string()).collect::<Vec<_>>() });
+                    if !done["message"].is_null() {
+                        got["message"] = done["message"].clone();
+                    }
+                    got
+                }
                 Err(why) => json!({ "error": why }),
             }
         }
         (None, None, Some(action)) => {
-            if manifest.actions.iter().all(|a| a.id != action) {
-                return Err(format!("the plugin has no action \"{action}\""));
+            let entry = manifest.actions.iter().find(|a| a.id == action).ok_or(format!("the plugin has no action \"{action}\""))?;
+            if entry.review.is_some() {
+                editor.run_id("file.open", data()?)?;
+            } else if test.contains_key("data") {
+                return Err(format!("the action \"{action}\" has no \"review\" in plugin.json, so it never sees \"data\""));
             }
             let area = test.get("area").ok_or("it has no \"area\": [min_lat, min_lon, max_lat, max_lon]")?;
             match editor.run_id(&mapache_plugins::action_id(&manifest.id, action), json!({ "bbox": area })) {
-                Ok(found) => json!({ "findings": found["findings"] }),
+                Ok(found) => {
+                    let mut got = json!({ "findings": found["findings"].as_array().into_iter().flatten().map(finding).collect::<Vec<_>>() });
+                    if !found["left_out"].is_null() {
+                        got["left_out"] = found["left_out"].clone();
+                    }
+                    got
+                }
                 Err(why) => json!({ "error": why }),
             }
         }
@@ -119,46 +134,87 @@ fn answers(dir: &Path, test: &Map<String, Value>) -> Result<HashMap<String, Stri
         .collect()
 }
 
-type Tags = BTreeMap<String, String>;
-
-fn tags_of(ds: &DataSet, p: Prim) -> Tags {
-    ds.tags(p).iter().map(|&(k, v)| (ds.str(k).to_string(), ds.str(v).to_string())).collect()
+#[derive(PartialEq)]
+struct Seen {
+    tags: BTreeMap<String, String>,
+    shape: Map<String, Value>,
 }
 
-fn tags(editor: &Editor) -> BTreeMap<String, Tags> {
-    let Some(l) = editor.layer() else { return BTreeMap::new() };
-    l.ds.prims().map(|p| (l.ds.osm_id(p).to_string(), tags_of(&l.ds, p))).collect()
-}
-
-fn changes(editor: &Editor, before: &BTreeMap<String, Tags>) -> Vec<Value> {
+fn seen(editor: &Editor) -> Vec<(String, Seen)> {
     let Some(l) = editor.layer() else { return Vec::new() };
-    let (ds, changed) = (&l.ds, l.ds.changes());
-    let mut out = Vec::new();
-    for &p in &changed.created {
-        let mut o = json!({ "id": ds.osm_id(p).to_string(), "tags": tags_of(ds, p) });
-        if let Some(n) = p.node() {
-            let c = ds.coord(n);
-            (o["lat"], o["lon"]) = (json!(c.lat()), json!(c.lon()));
+    let ds = &l.ds;
+    let one = |p: Prim| {
+        let mut shape = Map::new();
+        match p {
+            Prim::Node(n) => {
+                if !ds.meta(p).is_incomplete() {
+                    let c = ds.coord(n);
+                    shape.extend([("lat".into(), json!(c.lat())), ("lon".into(), json!(c.lon()))]);
+                }
+            }
+            Prim::Way(w) => {
+                shape.insert("nodes".into(), json!(ds.id_strings(ds.way(w).nodes.iter().map(|&n| Prim::Node(n)))));
+            }
+            Prim::Relation(r) => {
+                let members = ds.relation(r).members.iter().map(|m| json!({ "id": ds.osm_id(m.prim).to_string(), "role": ds.str(m.role) }));
+                shape.insert("members".into(), members.collect());
+            }
         }
-        out.push(o);
+        (ds.osm_id(p).to_string(), Seen { tags: ds.tag_vec(p).into_iter().collect(), shape })
+    };
+    ds.prims().filter(|&p| ds.is_live(p)).map(one).collect()
+}
+
+fn changes(before: Vec<(String, Seen)>, now: Vec<(String, Seen)>) -> Vec<Value> {
+    let there: BTreeSet<String> = now.iter().map(|(id, _)| id.clone()).collect();
+    let deleted: Vec<Value> = before.iter().filter(|(id, _)| !there.contains(id)).map(|(id, _)| json!({ "id": id, "deleted": true })).collect();
+    let before: BTreeMap<String, Seen> = before.into_iter().collect();
+    let (mut made, mut changed) = (Vec::new(), Vec::new());
+    for (id, is) in now {
+        let mut o = Map::from_iter([("id".to_string(), json!(id))]);
+        let Some(was) = before.get(&id) else {
+            o.insert("tags".into(), json!(is.tags));
+            o.extend(is.shape);
+            made.push(Value::Object(o));
+            continue;
+        };
+        if *was == is {
+            continue;
+        }
+        if was.tags != is.tags {
+            let mut tags: Map<String, Value> = was.tags.keys().filter(|k| !is.tags.contains_key(*k)).map(|k| (k.clone(), Value::Null)).collect();
+            tags.extend(is.tags.iter().filter(|(k, v)| was.tags.get(*k) != Some(v)).map(|(k, v)| (k.clone(), json!(v))));
+            o.insert("tags".into(), Value::Object(tags));
+        }
+        if was.shape != is.shape {
+            o.extend(is.shape);
+        }
+        changed.push(Value::Object(o));
     }
-    for &p in &changed.modified {
-        let id = ds.osm_id(p).to_string();
-        let (was, now) = (before.get(&id).cloned().unwrap_or_default(), tags_of(ds, p));
-        let mut tags: Map<String, Value> = was.keys().filter(|k| !now.contains_key(*k)).map(|k| (k.clone(), Value::Null)).collect();
-        tags.extend(now.iter().filter(|(k, v)| was.get(*k) != Some(v)).map(|(k, v)| (k.clone(), json!(v))));
-        out.push(json!({ "id": id, "tags": tags }));
-    }
-    out
+    made.into_iter().chain(changed).chain(deleted).collect()
 }
 
 fn issue(i: &Value) -> Value {
     let mut out = json!({ "severity": i["severity"], "detail": i["detail"], "ids": i["ids"] });
-    if !i["key"].is_null() {
-        out["key"] = i["key"].clone();
+    for optional in ["key", "at"] {
+        if !i[optional].is_null() {
+            out[optional] = i[optional].clone();
+        }
     }
     if !i["fix"].is_null() {
-        out["fix"] = json!({ "label": i["fix"]["label"], "edits": i["fix"]["params"]["edits"] });
+        out["fix"] = fix(&i["fix"]);
+    }
+    out
+}
+
+fn fix(f: &Value) -> Value {
+    json!({ "label": f["label"], "edits": f["params"]["edits"] })
+}
+
+fn finding(f: &Value) -> Value {
+    let mut out = f.clone();
+    if !f["fix"].is_null() {
+        out["fix"] = fix(&f["fix"]);
     }
     out
 }

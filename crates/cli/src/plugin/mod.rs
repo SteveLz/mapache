@@ -3,7 +3,7 @@ mod test;
 
 use std::path::Path;
 
-use mapache_editor::{Editor, Event};
+use mapache_editor::Editor;
 use mapache_plugins::{Manifest, Plugin};
 use serde_json::{json, Value};
 
@@ -15,7 +15,7 @@ pub fn command(args: &[String], editor: impl FnOnce() -> Editor, usage: &str) ->
         ["test", folder, "--accept"] | ["test", "--accept", folder] => test::run(Path::new(folder), true),
         ["check", folder] => check(Path::new(folder)),
         ["issues", folder, file] => issues(editor(), Path::new(folder), file),
-        ["act", folder, action, area] => act(editor(), Path::new(folder), action, area),
+        ["act", folder, action, area, file @ ..] if file.len() < 2 => act(editor(), Path::new(folder), action, area, file.first().copied()),
         ["run", folder, tool, file, ids, rest @ ..] if rest.len() < 2 => {
             let params = rest.first().map_or(Ok(json!({})), |p| serde_json::from_str(p).map_err(|e| format!("the parameters: {e}")))?;
             run(editor(), Path::new(folder), tool, file, ids, params)
@@ -66,22 +66,24 @@ fn issues(mut editor: Editor, folder: &Path, file: &str) -> Result<(), String> {
 }
 
 fn issues_in(editor: &mut Editor, id: &str) -> Result<Vec<Value>, String> {
-    editor.take_events();
     let all = editor.run_id("data.validate", json!({ "scope": "all" }))?;
     if editor.checking() {
         return Err("it hasn't finished in a minute".into());
     }
-    if let Some(why) = editor.take_events().into_iter().find_map(|e| if let Event::Message(m) = e { m.strip_prefix("⚠ ").map(str::to_string) } else { None }) {
-        return Err(why);
+    if let Some(u) = editor.unchecked().first() {
+        return Err(u.why.clone());
     }
     Ok(all.as_array().into_iter().flatten().filter(|i| i["plugin"] == json!(id)).cloned().collect())
 }
 
-fn act(mut editor: Editor, folder: &Path, action: &str, area: &str) -> Result<(), String> {
+fn act(mut editor: Editor, folder: &Path, action: &str, area: &str, file: Option<&str>) -> Result<(), String> {
     let plugin = Plugin::load(folder, "en")?;
     let id = mapache_plugins::action_id(&plugin.manifest().id, action);
     let area: Vec<f64> = area.split(',').map(|n| n.trim().parse().map_err(|_| format!("\"{n}\" in the area isn't a number"))).collect::<Result<_, String>>()?;
     add(&mut editor, plugin);
+    if let Some(file) = file {
+        editor.run_id("file.open", json!({ "path": file }))?;
+    }
     let found = editor.run_id(&id, json!({ "bbox": area }))?;
     println!("{}", serde_json::to_string_pretty(&found).map_err(|e| e.to_string())?);
     Ok(())

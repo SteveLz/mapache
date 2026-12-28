@@ -249,8 +249,16 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
   Relations** before editing objects near the edge of your downloaded
   area.
 - **Reference layers (`Ctrl+⇧+O` / `⇧⌘O`)**: open GeoJSON, KML, KMZ, or
-  Shapefile layers. Click a polygon for **Download OSM data inside**, or
-  a line for **Download along**.
+  Shapefile layers. While your data layers are empty, the map goes to
+  the new layer. Click a polygon for **Download OSM data inside**, or a
+  line for **Download along**.
+- **Reference layers from the web** (**File → Open Reference Layer from
+  an Address…**, or **Layers → Reference → + → Open from an address…**):
+  paste the address of a GPX, GeoJSON, KML, KMZ, or OSM file (up to
+  64 MB) that opens without signing in. It must be the file's own
+  address, not the page that links to it. A saved session downloads it
+  again when you open it. Being able to see a file doesn't mean its data
+  can go into OSM: check its license before you copy anything from it.
 - **Sessions and layers**: **File → Save Session…** saves all open
   layers, edits, imagery, and your current view into a single `.mapache`
   file. Each data layer can only upload to the server its data came
@@ -342,6 +350,12 @@ menu, and the command bar (`Ctrl+K` / `⌘K`). Tools with adjustable
 parameters run immediately using your last values; a small options card
 appears beside the tool column (named after the tool) so you can tweak
 parameters and watch the result update live.
+
+If there are tools you never use, right-click one in the tool column →
+**Hide this tool**, or choose them in **Settings → Tools**, one by one or
+a whole group at a time. The tool column and the radial menu stop
+showing them. They remain in the **Tools** menu and the command bar, and
+their shortcuts still work.
 
 ## Relations
 

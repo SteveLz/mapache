@@ -1,0 +1,39 @@
+{
+  "action": "issues",
+  "answers": {
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12403.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12404.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16384/12405.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12403.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12404.geojson": "full-tile.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/15/16385/12405.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/16/32770/24808.geojson": "quarter.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/16/32770/24809.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/16/32771/24808.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/issues/16/32771/24809.geojson": "nothing.json",
+    "https://osmose.openstreetmap.fr/api/0.3/items": "kinds.json"
+  },
+  "area": [
+    40.002,
+    0.002,
+    40.012,
+    0.018
+  ],
+  "data": "empty.osm",
+  "expect": {
+    "findings": [
+      {
+        "at": [
+          40.0086834,
+          0.0137329
+        ],
+        "detail": "Relation",
+        "ids": [],
+        "link": "https://osmose.openstreetmap.fr/en/issue/00000001-0000-0000-0000-000000000000",
+        "severity": "warning",
+        "title": "Missing outer way"
+      }
+    ],
+    "left_out": 0
+  }
+}

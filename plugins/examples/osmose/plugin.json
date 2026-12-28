@@ -1,6 +1,6 @@
 {
   "format": "mapache-plugin/1",
-  "api": "0.1",
+  "api": "0.2",
   "id": "osmose",
   "name": { "en": "Osmose issues", "es": "Problemas de Osmose" },
   "description": {
@@ -23,10 +23,11 @@
       "id": "issues",
       "name": { "en": "Osmose issues in view", "es": "Problemas de Osmose en la vista" },
       "description": {
-        "en": "Asks Osmose for the issues of the area in view and lists them. They are of its last analysis, which may be older than your data",
-        "es": "Pide a Osmose los problemas de la zona que estás viendo y los lista. Son de su último análisis, que puede ser más antiguo que tus datos"
+        "en": "Asks Osmose for the issues of the area in view and lists them, saying which are near something you changed. They are of its last analysis, which may be older than your data",
+        "es": "Pide a Osmose los problemas de la zona que estás viendo y los lista, y dice cuáles están cerca de algo que has cambiado. Son de su último análisis, que puede ser más antiguo que tus datos"
       },
-      "icon": "radar"
+      "icon": "radar",
+      "review": { "around": { "query": "modified", "metres": 10 } }
     }
   ]
 }

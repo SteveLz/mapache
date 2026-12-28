@@ -106,6 +106,41 @@ pub fn separate_ways(ds: &DataSet, w: WayIdx) -> [Vec<WayIdx>; 2] {
     })
 }
 
+const SIDEWALK_REACH: f64 = 5.0;
+
+pub(crate) fn untagged_sidewalks(ds: &DataSet, w: WayIdx) -> [Vec<WayIdx>; 2] {
+    untagged_pieces(ds, w).map(|pieces| pieces.into_iter().map(|(o, ..)| o).collect::<std::collections::BTreeSet<_>>().into_iter().collect())
+}
+
+pub(crate) fn untagged_pieces(ds: &DataSet, w: WayIdx) -> [Vec<(WayIdx, f64, f64)>; 2] {
+    let plain = |o: WayIdx| {
+        let p = Prim::Way(o);
+        ds.tag(p, "highway") == Some("footway") && ds.tag(p, "footway").is_none() && ds.tag(p, "area") != Some("yes")
+    };
+    let street = way_length(ds, w);
+    by_the_edge(ds, w, &plain, &|length| length.min(street) / 2.0)
+}
+
+pub(crate) fn own_sidewalks(ds: &DataSet, w: WayIdx) -> [std::collections::BTreeSet<WayIdx>; 2] {
+    by_the_edge(ds, w, &|o| ds.tag(Prim::Way(o), "footway") == Some("sidewalk"), &|length| length / 2.0).map(|pieces| pieces.into_iter().map(|(o, ..)| o).collect())
+}
+
+fn way_length(ds: &DataSet, w: WayIdx) -> f64 {
+    mapache_core::measure::path_length(ds, &ds.way(w).nodes)
+}
+
+fn by_the_edge(ds: &DataSet, w: WayIdx, pred: &dyn Fn(WayIdx) -> bool, least: &dyn Fn(f64) -> f64) -> [Vec<(WayIdx, f64, f64)>; 2] {
+    alongside(ds, w, crossings::road_width(ds, w) / 2.0 + SIDEWALK_REACH, false, pred).map(|mut pieces| {
+        let mut beside: rustc_hash::FxHashMap<WayIdx, f64> = Default::default();
+        for &(o, from, to) in &pieces {
+            *beside.entry(o).or_default() += to - from;
+        }
+        beside.retain(|&o, m| *m >= least(way_length(ds, o)));
+        pieces.retain(|(o, ..)| beside.contains_key(o));
+        pieces
+    })
+}
+
 fn spans(v: [Vec<(WayIdx, f64, f64)>; 2]) -> [Vec<(f64, f64)>; 2] {
     v.map(|s| s.into_iter().map(|(_, a, b)| (a, b)).collect())
 }
@@ -136,6 +171,33 @@ fn road_along(road: &[mapache_core::EastNorth], p: mapache_core::EastNorth) -> f
 
 fn ground_frame(b: BBox) -> mapache_core::geodesy::Flat {
     mapache_core::geodesy::Flat::new(b.center())
+}
+
+const PARALLEL: f64 = 0.85;
+
+fn covers_half(road: &[mapache_core::EastNorth], a: mapache_core::EastNorth, b: mapache_core::EastNorth, max: f64) -> Option<usize> {
+    let (sx, sy) = (b.x - a.x, b.y - a.y);
+    let (mut length, mut covered) = (0.0, [0.0; 2]);
+    for r in road.windows(2) {
+        let (rx, ry) = (r[1].x - r[0].x, r[1].y - r[0].y);
+        let len = rx.hypot(ry);
+        length += len;
+        if len < 1e-9 || (sx * rx + sy * ry).abs() < PARALLEL * len * sx.hypot(sy) {
+            continue;
+        }
+        let along = |p: mapache_core::EastNorth| ((p.x - r[0].x) * rx + (p.y - r[0].y) * ry) / (len * len);
+        let (ta, tb) = (along(a), along(b));
+        let (from, to) = (ta.min(tb).max(0.0), ta.max(tb).min(1.0));
+        if to <= from {
+            continue;
+        }
+        let t = ((from + to) / 2.0 - ta) / (tb - ta);
+        let off = (rx * (a.y + sy * t - r[0].y) - ry * (a.x + sx * t - r[0].x)) / len;
+        if (1.0..=max).contains(&off.abs()) {
+            covered[if off > 0.0 { LEFT } else { RIGHT }] += (to - from) * len;
+        }
+    }
+    [LEFT, RIGHT].into_iter().find(|&side| covered[side] > 0.0 && covered[side] >= length / 2.0)
 }
 
 fn alongside(ds: &DataSet, w: WayIdx, max: f64, apart: bool, pred: &dyn Fn(WayIdx) -> bool) -> [Vec<(WayIdx, f64, f64)>; 2] {
@@ -185,13 +247,19 @@ fn alongside(ds: &DataSet, w: WayIdx, max: f64, apart: bool, pred: &dyn Fn(WayId
                 })
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             let Some((d, rx, ry, px, py)) = best else { continue };
+            let (x, y) = (road_along(&road, a), road_along(&road, b));
+            if d == f64::MAX {
+                if let Some(side) = covers_half(&road, a, b, max) {
+                    out[side].push((o, x.min(y), x.max(y)));
+                }
+                continue;
+            }
             let rlen = (rx * rx + ry * ry).sqrt().max(1e-9);
             let cos = ((sx * rx + sy * ry) / (slen * rlen)).abs();
-            if d > max || d < 1.0 || cos < 0.85 {
+            if d > max || d < 1.0 || cos < PARALLEL {
                 continue;
             }
             let cross = rx * (mid.y - py) - ry * (mid.x - px);
-            let (x, y) = (road_along(&road, a), road_along(&road, b));
             out[if cross > 0.0 { LEFT } else { RIGHT }].push((o, x.min(y), x.max(y)));
         }
     }
@@ -201,10 +269,17 @@ fn alongside(ds: &DataSet, w: WayIdx, max: f64, apart: bool, pred: &dyn Fn(WayId
 pub fn generate_inspector(ds: &DataSet, sel: &[Prim]) -> Inspector {
     let streets: Vec<WayIdx> = sel.iter().filter_map(|p| p.way()).filter(|&w| generate::generates(ds, w)).collect();
     let drawn = streets.iter().filter(|&&w| tags::read(ds, w).iter().all(|s| s.presence == Presence::Separate)).count();
+    let footways: std::collections::BTreeSet<WayIdx> = streets
+        .iter()
+        .flat_map(|&w| {
+            let sides = tags::read(ds, w);
+            untagged_sidewalks(ds, w).into_iter().enumerate().filter(move |(i, _)| sides[*i].presence != Presence::No).flat_map(|(_, ways)| ways)
+        })
+        .collect();
     Inspector {
         title: "Sidewalks".into(),
         summary: format!("{n} streets selected, {drawn} with their sidewalks drawn apart", n = streets.len()),
-        generate: Some(mapache_editor::module::GenerateForm { ways: streets.iter().map(|&w| ds.osm_id(Prim::Way(w)).to_string()).collect(), drawn, action: "tool.sidewalks_generate".into() }),
+        generate: Some(mapache_editor::module::GenerateForm { ways: streets.iter().map(|&w| ds.osm_id(Prim::Way(w)).to_string()).collect(), drawn, footways: ds.id_strings(footways.into_iter().map(Prim::Way)), action: "tool.sidewalks_generate".into() }),
         ..Default::default()
     }
 }
@@ -342,9 +417,12 @@ pub fn inspect(ds: &DataSet, w: WayIdx) -> Inspector {
     let p = Prim::Way(w);
     let sides = tags::read(ds, w);
     let near = separate_ways(ds, w);
+    let plain = untagged_sidewalks(ds, w);
+    let own = own_sidewalks(ds, w);
+    let ids = |ways: &[WayIdx]| ds.id_strings(ways.iter().map(|&o| Prim::Way(o)));
     let side = |i: usize| {
         let s = &sides[i];
-        StreetSide { presence: s.presence.as_str().into(), surface: s.surface.clone(), width: s.width.clone(), smoothness: s.smoothness.clone(), separate_nearby: !near[i].is_empty(), separate: near[i].iter().map(|&o| ds.osm_id(Prim::Way(o)).to_string()).collect() }
+        StreetSide { presence: s.presence.as_str().into(), surface: s.surface.clone(), width: s.width.clone(), smoothness: s.smoothness.clone(), separate_nearby: !near[i].is_empty(), separate: ids(&near[i]), takers: ds.id_strings(own[i].iter().map(|&o| Prim::Way(o))), footways: if near[i].is_empty() { ids(&plain[i]) } else { Vec::new() } }
     };
     let label = mapache_core::highway::road_label(ds, w);
     let oneway = mapache_core::highway::oneway(ds, w);

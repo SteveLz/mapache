@@ -1,11 +1,11 @@
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mapache_core::{DataSet, OsmId, Prim};
+use mapache_core::{DataSet, LatLon, NodeIdx, OsmId, Prim};
 use mapache_validator::{Fix, Issue, Scope, Severity};
 
 use crate::{is_ignored, Editor, Event};
@@ -19,9 +19,23 @@ pub struct FoundIssue {
     pub ids: Vec<OsmId>,
     pub key: Option<String>,
     pub fix: Option<Fix>,
+    pub at: Option<LatLon>,
 }
 
-pub type CheckJob = Box<dyn FnOnce(&Arc<AtomicBool>) -> Result<Vec<FoundIssue>, String> + Send>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unchecked {
+    pub code: &'static str,
+    pub title: String,
+    pub why: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Checked {
+    pub issues: Vec<FoundIssue>,
+    pub unchecked: Vec<Unchecked>,
+}
+
+pub type CheckJob = Box<dyn FnOnce(&Arc<AtomicBool>) -> Checked + Send>;
 
 pub struct Validated<'a> {
     pub ds: &'a DataSet,
@@ -31,7 +45,16 @@ pub struct Validated<'a> {
 
 impl Validated<'_> {
     pub fn objects(&self) -> &[Prim] {
-        self.objects.get_or_init(|| mapache_validator::objects_in(self.ds, self.scope))
+        self.objects.get_or_init(|| {
+            let mut objects = mapache_validator::objects_in(self.ds, self.scope);
+            if self.scope == Scope::Changes {
+                let mut there: HashSet<Prim> = objects.iter().copied().collect();
+                let nodes: Vec<NodeIdx> = objects.iter().filter_map(|p| p.node()).collect();
+                let ways = nodes.into_iter().flat_map(|n| self.ds.parent_ways(n)).map(Prim::Way);
+                objects.extend(ways.filter(|&w| self.ds.is_live(w) && there.insert(w)));
+            }
+            objects
+        })
     }
 
     pub fn is_on(&self, code: &str) -> bool {
@@ -39,7 +62,7 @@ impl Validated<'_> {
     }
 }
 
-type Answer = (&'static str, Result<Vec<FoundIssue>, String>);
+type Answer = (&'static str, Checked);
 
 #[derive(Default)]
 pub(crate) struct CheckJobs {
@@ -49,7 +72,14 @@ pub(crate) struct CheckJobs {
     answers: Option<Mutex<Receiver<Answer>>>,
     pending: BTreeSet<&'static str>,
     began: Option<Instant>,
-    found: BTreeMap<&'static str, (Vec<Issue>, usize)>,
+    found: BTreeMap<&'static str, Found>,
+}
+
+#[derive(Default)]
+struct Found {
+    issues: Vec<Issue>,
+    hidden: usize,
+    unchecked: Vec<Unchecked>,
 }
 
 impl Drop for CheckJobs {
@@ -81,8 +111,8 @@ impl Editor {
                 && let Some(l) = self.layer()
             {
                 now.found = std::mem::take(&mut before.found).into_iter().filter(|(id, _)| now.pending.contains(id)).collect();
-                for (issues, _) in now.found.values_mut() {
-                    issues.retain(|i| i.prims.iter().all(|&p| l.ds.is_live(p)));
+                for f in now.found.values_mut() {
+                    f.issues.retain(|i| i.prims.iter().all(|&p| l.ds.is_live(p)));
                 }
             }
             let (tx, rx) = std::sync::mpsc::channel();
@@ -156,23 +186,22 @@ impl Editor {
         if self.issues_stale() || self.issues_for != self.check_jobs.of {
             return false;
         }
-        let found = match answer {
-            Ok(found) => found,
-            Err(why) => {
-                self.check_jobs.found.remove(module);
+        let mut said: Vec<String> = self.check_jobs.found.get(module).map(|f| f.unchecked.iter().map(|u| u.why.clone()).collect()).unwrap_or_default();
+        for Unchecked { why, .. } in &answer.unchecked {
+            if !said.contains(why) {
+                said.push(why.clone());
                 self.emit(Event::Message(format!("⚠ {why}")));
-                self.list_found();
-                return true;
             }
-        };
+        }
         let Some(l) = self.layer() else { return false };
         let settings = mapache_validator::check_settings();
-        let mut issues: Vec<Issue> = found
+        let mut issues: Vec<Issue> = answer
+            .issues
             .into_iter()
             .filter_map(|f| {
                 let prims = f.ids.iter().map(|&id| l.ds.find_live(id)).collect::<Option<Vec<Prim>>>().filter(|p| !p.is_empty())?;
                 let mut i = mapache_validator::issue(f.severity, f.code, &f.message, f.detail, prims, f.fix);
-                i.key = f.key;
+                (i.key, i.at) = (f.key, f.at);
                 i.severity = match settings.get(f.code).and_then(|s| s.severity) {
                     Some(mapache_packs::pack::Severity::Info) => Severity::Info,
                     Some(_) => Severity::Warning,
@@ -185,18 +214,45 @@ impl Editor {
         let all = issues.len();
         issues.retain(|i| !is_ignored(&l.ds, &self.ignored, i));
         let hidden = all - issues.len();
-        self.check_jobs.found.insert(module, (issues, hidden));
+        self.check_jobs.found.insert(module, Found { issues, hidden, unchecked: answer.unchecked });
         self.list_found();
         true
     }
 
     fn list_found(&mut self) {
-        let mut found: Vec<Issue> = self.check_jobs.found.values().flat_map(|(i, _)| i.iter().cloned()).collect();
+        let mut found: Vec<Issue> = self.check_jobs.found.values().flat_map(|f| f.issues.iter().cloned()).collect();
         found.sort_by_key(|i| i.severity);
         self.issues.truncate(self.own_issues.0);
         self.issues.extend(found);
-        self.ignored_hidden = self.own_issues.1 + self.check_jobs.found.values().map(|(_, hidden)| hidden).sum::<usize>();
+        self.ignored_hidden = self.own_issues.1 + self.check_jobs.found.values().map(|f| f.hidden).sum::<usize>();
         self.object_issues.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+
+    pub fn unchecked(&self) -> Vec<&Unchecked> {
+        let of = self.check_jobs.of.map(|(uid, _)| uid);
+        if of.is_none() || self.layer().map(|l| l.uid) != of {
+            return Vec::new();
+        }
+        self.check_jobs.found.values().flat_map(|f| &f.unchecked).collect()
+    }
+
+    pub(crate) fn unchecked_json(&self) -> Vec<serde_json::Value> {
+        let one = |u: &&Unchecked| serde_json::json!({ "code": u.code, "message": u.title, "detail": u.why, "plugin": mapache_validator::plugin_of(u.code) });
+        self.unchecked().iter().map(one).collect()
+    }
+
+    pub fn issues_json(&self) -> serde_json::Value {
+        let Some(l) = self.layer() else { return serde_json::Value::Null };
+        let mut v = mapache_validator::to_json(&l.ds, self.issues());
+        if let Some(all) = v.as_array_mut() {
+            all.extend(self.unchecked_json().into_iter().map(|mut u| {
+                u["unchecked"] = true.into();
+                u["severity"] = "warning".into();
+                u["ids"] = serde_json::json!([]);
+                u
+            }));
+        }
+        v
     }
 
     pub(crate) fn found_now(&self) -> &[Issue] {
@@ -248,7 +304,7 @@ mod tests {
 
     const CODE: &str = "slow/bench";
 
-    struct Slow(Mutex<Vec<Receiver<Result<Vec<FoundIssue>, String>>>>);
+    struct Slow(Mutex<Vec<Receiver<Checked>>>);
 
     impl Module for Slow {
         fn info(&self) -> ModuleInfo {
@@ -262,11 +318,19 @@ mod tests {
                 return None;
             }
             let answer = self.0.lock().unwrap().pop()?;
-            Some(Box::new(move |_| answer.recv().unwrap_or_else(|_| Err("not told".into()))))
+            Some(Box::new(move |_| answer.recv().unwrap_or_else(|_| unchecked("not told"))))
         }
     }
 
-    type Answers = Vec<Sender<Result<Vec<FoundIssue>, String>>>;
+    type Answers = Vec<Sender<Checked>>;
+
+    fn checked(issues: Vec<FoundIssue>) -> Checked {
+        Checked { issues, unchecked: Vec::new() }
+    }
+
+    fn unchecked(why: &str) -> Checked {
+        Checked { issues: Vec::new(), unchecked: vec![Unchecked { code: CODE, title: "Bench".into(), why: why.into() }] }
+    }
 
     fn editor(n: usize) -> (Editor, Answers) {
         let (answers, asked): (Answers, Vec<_>) = (0..n).map(|_| channel()).unzip();
@@ -282,7 +346,7 @@ mod tests {
 
     fn found(id: &str, value: &str) -> FoundIssue {
         let fix = Fix::new("Change", "edit.apply", json!({ "edits": [{ "id": id, "tags": { "backrest": value } }] }));
-        FoundIssue { code: CODE, severity: Severity::Error, message: "Bench".into(), detail: value.into(), ids: vec![id.parse().unwrap()], key: Some("backrest".into()), fix: Some(fix) }
+        FoundIssue { code: CODE, severity: Severity::Error, message: "Bench".into(), detail: value.into(), ids: vec![id.parse().unwrap()], key: Some("backrest".into()), fix: Some(fix), at: None }
     }
 
     fn benches(e: &Editor) -> Vec<String> {
@@ -313,7 +377,7 @@ mod tests {
         e.check_wait = Duration::ZERO;
         assert!(e.check_changes(), "they are at it");
         assert_eq!(late(&mut e), 0);
-        answers[0].send(Ok(vec![found(&ids[0], "yes")])).unwrap();
+        answers[0].send(checked(vec![found(&ids[0], "yes")])).unwrap();
         settle(&mut e);
         assert!(!e.check_changes(), "they did, about this");
         assert_eq!(late(&mut e), 1);
@@ -327,7 +391,7 @@ mod tests {
         assert!(e.checking());
         let own = list(&e);
         assert!(!own.is_empty() && own.iter().all(|i| i["plugin"].is_null()));
-        answers[0].send(Ok(vec![found(&ids[0], "yes"), found(&ids[1], "no")])).unwrap();
+        answers[0].send(checked(vec![found(&ids[0], "yes"), found(&ids[1], "no")])).unwrap();
         settle(&mut e);
         let all = list(&e);
         assert_eq!(all[..own.len()], own[..], "the others where they were");
@@ -348,7 +412,7 @@ mod tests {
         let (mut e, answers) = editor(2);
         let ids = benches(&e);
         e.validate(Scope::Changes);
-        answers[0].send(Ok(vec![found(&ids[0], "yes"), found(&ids[1], "no")])).unwrap();
+        answers[0].send(checked(vec![found(&ids[0], "yes"), found(&ids[1], "no")])).unwrap();
         settle(&mut e);
         let before = list(&e);
         let of = |v: &[Value], detail: &str| v.iter().find(|i| i["detail"] == detail).unwrap()["id"].clone();
@@ -359,7 +423,7 @@ mod tests {
         assert_eq!(list(&e).iter().filter(|i| !i["plugin"].is_null()).count(), 2, "still listed meanwhile");
         assert!(e.run_id("issue.fix", json!({ "id": no })).unwrap_err().contains("still checking"));
         assert!(e.run_id("issue.ignore", json!({ "id": no })).is_err());
-        answers[1].send(Ok(vec![found(&ids[1], "no")])).unwrap();
+        answers[1].send(checked(vec![found(&ids[1], "no")])).unwrap();
         settle(&mut e);
         assert!(e.run_id("issue.fix", json!({ "id": yes })).unwrap_err().contains("no such issue"));
         assert_eq!(of(&list(&e), "no"), no, "the same issue keeps its id");
@@ -374,32 +438,46 @@ mod tests {
         e.validate(Scope::Changes);
         let own = list(&e).len();
         e.run_id("edit.set_tags", json!({ "ids": [ids[0]], "tags": { "colour": "red" } })).unwrap();
-        answers[0].send(Ok(vec![found(&ids[0], "yes")])).unwrap();
+        answers[0].send(checked(vec![found(&ids[0], "yes")])).unwrap();
         settle(&mut e);
         assert_eq!(list(&e).len(), own);
     }
 
     #[test]
     fn ignored_ones_and_a_check_that_fails() {
-        let (mut e, answers) = editor(3);
+        let (mut e, answers) = editor(5);
         let ids = benches(&e);
         e.validate(Scope::Changes);
-        answers[0].send(Ok(vec![found(&ids[0], "yes")])).unwrap();
+        answers[0].send(checked(vec![found(&ids[0], "yes")])).unwrap();
         settle(&mut e);
         let id = list(&e).last().unwrap()["id"].clone();
         let p = e.layer().unwrap().ds.find_live(ids[0].parse().unwrap()).unwrap();
         assert!(e.object_issues(p).iter().any(|i| i.code == CODE), "in the properties panel too");
         e.run_id("issue.ignore", json!({ "id": id })).unwrap();
         e.validate(Scope::Changes);
-        answers[1].send(Ok(vec![FoundIssue { message: "Banco".into(), ..found(&ids[0], "yes") }])).unwrap();
+        answers[1].send(checked(vec![FoundIssue { message: "Banco".into(), ..found(&ids[0], "yes") }])).unwrap();
         settle(&mut e);
         assert!(list(&e).iter().all(|i| i["plugin"].is_null()));
         assert_eq!(e.ignored_hidden, 1);
         e.validate(Scope::Changes);
-        answers[2].send(Err("The plugin slow failed (no reason)".into())).unwrap();
+        answers[2].send(unchecked("The plugin slow failed (no reason)")).unwrap();
         settle(&mut e);
-        assert!(e.take_events().iter().any(|v| matches!(v, Event::Message(m) if m.contains("The plugin slow failed"))));
-        assert!(!e.checking());
+        let said = |e: &mut Editor| e.take_events().iter().any(|v| matches!(v, Event::Message(m) if m.contains("The plugin slow failed")));
+        assert!(said(&mut e) && !e.checking());
+        assert_eq!(e.unchecked().len(), 1);
+        let last = e.issues_json().as_array().unwrap().last().unwrap().clone();
+        assert_eq!((&last["unchecked"], &last["message"], &last["plugin"]), (&json!(true), &json!("Bench"), &json!("slow")));
+        assert_eq!(e.run_id("data.review", json!({})).unwrap()["unchecked"][0]["code"], CODE);
+        e.validate(Scope::Changes);
+        assert_eq!(e.unchecked().len(), 1, "meanwhile too");
+        answers[3].send(unchecked("The plugin slow failed (no reason)")).unwrap();
+        settle(&mut e);
+        assert!(!said(&mut e) && e.unchecked().len() == 1);
+        e.validate(Scope::Changes);
+        answers[4].send(checked(Vec::new())).unwrap();
+        settle(&mut e);
+        assert!(e.unchecked().is_empty());
+        assert!(e.run_id("data.review", json!({})).unwrap()["unchecked"].is_null());
     }
 
     #[test]

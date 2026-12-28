@@ -374,7 +374,7 @@ impl Tool for SplitAtJunction {
             sp.split(ds, &mut cmd, w, &at);
         }
         sp.finish(ds, &mut cmd);
-        Ok(Output { command: cmd, select: Some(vec![Prim::Node(n)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Node(n)]))
     }
 }
 
@@ -414,7 +414,7 @@ impl Tool for ConnectLanes {
             if let Some(r) = existing {
                 cmd.push(ds.delete_edit(Prim::Relation(r)));
             }
-            return Ok(Output { command: cmd, select: None });
+            return Ok(Output::new(cmd));
         };
         let links = parse(value)?;
         for (f, tos) in &links {
@@ -435,7 +435,7 @@ impl Tool for ConnectLanes {
         };
         let t = ds.tags_with(Prim::Relation(r), [("type", Some("connectivity")), ("connectivity", Some(&value))]);
         cmd.push(Edit::Tags { prim: Prim::Relation(r), tags: t });
-        Ok(Output { command: cmd, select: None })
+        Ok(Output::new(cmd))
     }
 }
 

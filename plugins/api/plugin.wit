@@ -1,15 +1,15 @@
-// What a plugin and Mapache say to each other. Experimental: another
-// version of it may come with a later Mapache, which then says that a
-// plugin was made for this one instead of running it.
-package mapache:plugin@0.1.0;
+// What a plugin and Mapache say to each other. Experimental, but what is
+// here stays as it is: more comes as new functions, or as another version
+// beside this one, so a plugin made for it goes on running.
+package mapache:plugin@0.2.0;
 
 interface types {
-  // An object: "n123", "w-5", "r7". A negative number is an object not
-  // uploaded yet: it changes on uploading, so it isn't to be kept.
-  // In edits also "new:1", "new:2"…: an object the same edits make.
+  /// An object: "n123", "w-5", "r7". A negative number is an object not
+  /// uploaded yet: it changes on uploading, so it isn't to be kept.
+  /// In edits also "new:1", "new:house"…: an object the same edits make.
   type id = string;
 
-  // Degrees.
+  /// Degrees.
   record place { lat: f64, lon: f64 }
 
   record tag { key: string, value: string }
@@ -19,66 +19,105 @@ interface types {
   record object {
     id: id,
     tags: list<tag>,
-    // A way's nodes, in order. Empty for the others.
+    /// A way's nodes, in order. Empty for the others.
     nodes: list<id>,
-    // Where each of `nodes` is, or a node itself (one place). None: not
-    // downloaded. A relation has none: ask for its members.
+    /// Where each of `nodes` is, or a node itself (one place). None: not
+    /// downloaded. A relation has none: ask for its members.
     places: list<option<place>>,
     members: list<member>,
-    // Changed since it was downloaded, or new.
+    /// Changed since it was downloaded, or new.
     edited: bool,
-    // Known only by its id: not downloaded.
+    /// Known only by its id: not downloaded.
     incomplete: bool,
   }
 
+  /// They say how objects end up, and are made all or none. Two that differ
+  /// about the same (two places for a node) are an error. A "new:…" id is of
+  /// your choice, and names its object in the edits after the one that makes
+  /// it.
   variant edit {
-    // The object, the key, and its value (none takes the tag off).
+    /// The object, the key, and its value (none takes the tag off).
     set-tag(tuple<id, string, option<string>>),
-    // A "new:…" id of your choice, where, and its tags.
+    /// A "new:…" id, where, and its tags.
     add-node(tuple<id, place, list<tag>>),
+    /// A "new:…" id, its nodes in order, and its tags. An area ends with the
+    /// node it starts with.
+    add-way(tuple<id, list<id>, list<tag>>),
+    /// A "new:…" id, its members in order, and its tags.
+    add-relation(tuple<id, list<member>, list<tag>>),
+    move-node(tuple<id, place>),
+    /// All the nodes a way has from now on. One it no longer has goes too, if
+    /// it has no tags and nothing else has it.
+    set-nodes(tuple<id, list<id>>),
+    /// All the members a relation has from now on.
+    set-members(tuple<id, list<member>>),
+    /// It leaves the ways and relations it is in. A way takes its nodes along,
+    /// those without tags that nothing else has.
+    delete(id),
   }
 
   record outcome {
     edits: list<edit>,
-    // What is selected afterwards ("new:…" too). Empty: as it was.
+    /// What is selected afterwards ("new:…" too). Empty: as it was.
     select: list<id>,
+    /// Said to the user once it is done: "3 had a number already".
+    message: option<string>,
   }
 
-  // Never an error: those stop an upload, which is Mapache's to say.
+  /// Never an error: those stop an upload, which is Mapache's to say.
   enum severity { warning, info }
 
   record fix {
-    // Said on its button: "Change to Main Street".
+    /// Said on its button: "Change to Main Street".
     label: string,
-    // Only of the issue's objects, and new ones.
+    /// Only of the objects its issue or its finding names, and new ones.
     edits: list<edit>,
   }
 
-  // Its title is its check's, in `plugin.json`.
+  /// Its title is its check's, in `plugin.json`.
   record issue {
     severity: severity,
-    // What is particular to this one.
+    /// What is particular to this one.
     detail: string,
-    // The objects it is about, at least one.
+    /// The objects it is about, at least one.
     ids: list<id>,
-    // The tag it is about, shown under its field.
+    /// The tag it is about, shown under its field.
     key: option<string>,
     fix: option<fix>,
+    /// Where on them, for a click to go there: a crossing, a gap.
+    at: option<place>,
   }
 
-  // A part of the map, in degrees.
+  /// A part of the map, in degrees.
   record area { south: f64, west: f64, north: f64, east: f64 }
 
-  // Something an action found, a row of its list. It needs objects, a
-  // place, or both: a click on it goes there.
+  /// Something an action found, a row of its list. It needs objects, a
+  /// place, or both: a click on it goes there.
   record finding {
     title: string,
     detail: string,
     severity: severity,
     ids: list<id>,
     at: option<place>,
-    // A page about it, on one of the plugin's sites.
+    /// A page about it, on one of the plugin's sites.
     link: option<string>,
+    /// Never shown: what `review` needs to know of it, such as the address
+    /// that the site gives. 10,000 characters at most.
+    data: option<string>,
+  }
+
+  /// What `review` says of a finding. What it leaves out stays as `act` had
+  /// it.
+  record reviewed {
+    /// Which one: its place in the list given, from 0.
+    finding: u32,
+    title: option<string>,
+    detail: option<string>,
+    severity: option<severity>,
+    ids: option<list<id>>,
+    at: option<place>,
+    /// Offered on its row: it is made only if the user says so.
+    fix: option<fix>,
   }
 }
 
@@ -87,70 +126,143 @@ interface host {
 
   enum level { info, warning, error }
 
-  // Said to whoever writes the plugin.
+  /// Said to whoever writes the plugin.
   log: func(level: level, text: string);
 
-  // The objects with these ids. Those not there are left out. More than
-  // the 64 MB a plugin has, at once, stops it.
+  /// The objects with these ids. Those not there are left out. More than
+  /// the 64 MB a plugin has, at once, stops it.
   get: func(ids: list<id>) -> list<object>;
 
-  // What the keys are worth, each value once and in order, on the points,
-  // ways and relations that match a search and are within so many metres
-  // (1000 at most) of a place. The search as in Mapache's, and the keys
-  // too: "name:*" is every key that starts so; 100 at most. In a check, only what
-  // `around` asks for in `plugin.json` is there to be found.
+  /// The points, ways and relations that match a search and are within so
+  /// many metres (1000 at most) of a place: the nearest first, and no more
+  /// than `most` of them (10,000 at most). The search as in Mapache's. How far
+  /// an area is, is how far its outline is. In a check, only what `around`
+  /// asks for in `plugin.json` is there to be found.
+  find: func(query: string, near: place, metres: f64, most: u32) -> result<list<id>, string>;
+
+  /// The ways a node is in, and the relations an object is a member of. In a
+  /// check, those of them it was given.
+  parents: func(id: id) -> list<id>;
+
+  /// What the keys are worth, each value once and in order, on what `find`
+  /// would give, without a copy of each object: far quicker for many. "name:*"
+  /// is every key that starts so; 100 at most.
   values: func(query: string, keys: list<string>, near: place, metres: f64) -> result<list<string>, string>;
 
-  // Whether all of what is that near was downloaded. If it wasn't, what
-  // isn't there may still exist. Never beyond 1000 metres.
+  /// Whether all of what is that near was downloaded. If it wasn't, what
+  /// isn't there may still exist. Never beyond 1000 metres.
   loaded: func(near: place, metres: f64) -> bool;
 
-  // The interface's language: "en", "es", "pt-BR".
+  /// The interface's language: "en", "es", "pt-BR".
   language: func() -> string;
-
-  // Metres between two places, on the ellipsoid. Not a number (NaN) when
-  // one isn't on Earth.
-  distance: func(a: place, b: place) -> f64;
-
-  // The place so many metres along a line, or its nearer end when that
-  // is off it. None for a line without places.
-  along: func(%line: list<place>, metres: f64) -> option<place>;
 }
 
-// Only for actions: a tool or a check that asks is refused.
+/// Measures and places on the ellipsoid, in metres and degrees. What it is
+/// given is taken as the map keeps places, to about a centimetre. A place that
+/// isn't on Earth gives not a number (NaN), none or nothing. A ring is the line
+/// around an area, its first place repeated at the end or not.
+interface geometry {
+  use types.{place};
+
+  distance: func(a: place, b: place) -> f64;
+
+  length: func(%line: list<place>) -> f64;
+
+  /// Square metres.
+  area: func(ring: list<place>) -> f64;
+
+  /// Whether a place is inside.
+  inside: func(ring: list<place>, at: place) -> bool;
+
+  /// The direction from one place to another, clockwise from north: 0 to 360.
+  bearing: func(a: place, b: place) -> f64;
+
+  /// The place so many metres away in a direction.
+  towards: func(%from: place, bearing: f64, metres: f64) -> option<place>;
+
+  /// The place so many metres along a line, or its nearer end when that
+  /// is off it. None for a line without places.
+  along: func(%line: list<place>, metres: f64) -> option<place>;
+
+  record foot {
+    at: place,
+    /// How far it is, and how far along the line.
+    metres: f64,
+    along: f64,
+    /// The piece of the line it is on: 0 from its first place to its second.
+    piece: u32,
+  }
+
+  /// The place of a line nearest another. None for one of fewer than two.
+  nearest: func(%line: list<place>, to: place) -> option<foot>;
+
+  record crossing {
+    at: place,
+    /// The piece of each line it is on.
+    piece-a: u32,
+    piece-b: u32,
+  }
+
+  /// Where two lines cross or touch, along the first, each place once; the
+  /// first 10,000. Not where they run together.
+  crossings: func(a: list<place>, b: list<place>) -> list<crossing>;
+
+  /// The line moved sideways: to its right, or its left when negative. A ring
+  /// (first and last the same) stays one.
+  offset: func(%line: list<place>, metres: f64) -> list<place>;
+}
+
+/// Only for actions: a tool or a check that asks is refused.
 interface net {
-  // The text at an https address of one of the sites in "network" of
-  // `plugin.json`. The error is for the user.
+  /// The text at an https address of one of the sites in "network" of
+  /// `plugin.json`. The error is for the user.
   fetch: func(url: string) -> result<string, string>;
 }
 
 world tool-plugin {
   import host;
+  import geometry;
   use types.{id, outcome};
 
-  // Run one of the tools `plugin.json` lists on the selection. `params`
-  // is a JSON object with a value for every parameter it lists. The error
-  // is shown to the user.
+  /// Run one of the tools `plugin.json` lists on the selection. `params`
+  /// is a JSON object with a value for every parameter it lists. The error
+  /// is shown to the user.
   export run: func(tool: string, selection: list<id>, params: string) -> result<outcome, string>;
 }
 
 world check-plugin {
   import host;
+  import geometry;
   use types.{object, issue};
 
-  // Run one of the checks `plugin.json` lists on some of the objects it
-  // asks for. Called again until all were seen, away from the interface.
+  /// Run one of the checks `plugin.json` lists on some of the objects it
+  /// asks for. Called again until all were seen, away from the interface.
   export check: func(check: string, objects: list<object>) -> result<list<issue>, string>;
 }
 
 world action-plugin {
   import host;
+  import geometry;
   import net;
   use types.{area, finding};
 
-  // Run one of the actions `plugin.json` lists on the part of the map in
-  // view, away from the interface. It isn't given the open data: `get` and
-  // `values` find nothing. What it finds is shown as a list. The error is
-  // shown to the user.
-  export act: func(action: string, area: area) -> result<list<finding>, string>;
+  /// Run one of the actions `plugin.json` lists on the part of the map in
+  /// view, away from the interface. It isn't given the open data: `get` and
+  /// `find` find nothing. What it finds is shown as a list. `params` is a JSON
+  /// object, empty for now. The error is shown to the user.
+  export act: func(action: string, area: area, params: string) -> result<list<finding>, string>;
+}
+
+world review-plugin {
+  import host;
+  import geometry;
+  use types.{area, finding, reviewed};
+
+  /// Look at some of what an action found beside the open data, away from the
+  /// interface: which still stand, and how to fix them. One it doesn't answer
+  /// about is left out. Called again until all were seen, and all over again
+  /// when the data changes. It has the objects the findings name and what
+  /// `review` asks for in `plugin.json`, and never the network: it adds no
+  /// links, and `act` isn't told what it saw. `params` are those of `act`.
+  export review: func(action: string, area: area, findings: list<finding>, params: string) -> result<list<reviewed>, string>;
 }

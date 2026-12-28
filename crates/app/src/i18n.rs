@@ -423,6 +423,8 @@ mod tests {
         let name = mapache_core::text::trnf("Orthogonalize {n} way ({skipped})", "Orthogonalize {n} ways ({skipped})", 3, &[("skipped", &skipped)]);
         assert_eq!(tr_msg_depth(es, &name, 3), "Ortogonalizar 3 vías (1 omitida por no ser ortogonal)");
         assert_eq!(tr_msg_depth(es, &mapache_core::text::trn("Rotate {n} node", "Rotate {n} nodes", 1), 3), "Rotar 1 nodo");
+        let also = mapache_core::text::trnf("The plugin also changed {n} object that wasn't selected · {message}", "The plugin also changed {n} objects that weren't selected · {message}", 2, &[("message", &"Done: 5")]);
+        assert_eq!(tr_msg_depth(es, &also, 3), "El complemento cambió también 2 objetos que no estaban seleccionados · Done: 5");
     }
 
     #[test]

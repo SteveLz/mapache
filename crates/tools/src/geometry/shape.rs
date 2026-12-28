@@ -359,7 +359,7 @@ impl Tool for CreateCircle {
         }
         ring.push(ring[0]);
         let w = cmd.add_way(ds, ring);
-        Ok(Output { command: cmd, select: Some(vec![Prim::Way(w)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Way(w)]))
     }
 }
 
@@ -419,7 +419,7 @@ impl Tool for Extrude {
         out.extend([a2, b2]);
         out.extend(&nodes[j..]);
         cmd.push(Edit::WayNodes { way: w, nodes: out });
-        Ok(Output { command: cmd, select: Some(vec![Prim::Node(a2), Prim::Node(b2)]) })
+        Ok(Output::selecting(cmd, vec![Prim::Node(a2), Prim::Node(b2)]))
     }
 }
 

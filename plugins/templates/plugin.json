@@ -1,6 +1,6 @@
 {
   "format": "mapache-plugin/1",
-  "api": "0.1",
+  "api": "0.2",
   "id": "{{id}}",
   "name": { "en": "{{name}}" },
   "description": { "en": "What it does, in a sentence" },

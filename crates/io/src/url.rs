@@ -47,6 +47,10 @@ pub fn file_name(s: &str) -> &str {
     s.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("")
 }
 
+pub fn is_web(s: &str) -> bool {
+    ["http://", "https://"].iter().any(|p| s.len() > p.len() && s.get(..p.len()).is_some_and(|x| x.eq_ignore_ascii_case(p)))
+}
+
 pub fn slug(s: &str) -> String {
     let mut out = String::new();
     for c in mapache_core::text::fold(s).chars() {
@@ -86,6 +90,7 @@ mod tests {
         assert_eq!(file_name("https://x.org/a/Rules.mapcss?v=2#top"), "Rules.mapcss");
         assert_eq!(file_name("C:\\packs\\mis presets.xml"), "mis presets.xml");
         assert_eq!(file_name("https://x.org/dir/"), "dir");
+        assert!(is_web("https://x.org/a.gpx") && is_web("HTTP://x.org") && !is_web("https://") && !is_web("/tmp/a.gpx") && !is_web("file:///tmp/a.gpx"));
         assert_eq!(slug("mis presets (v2)"), "mis-presets-v2");
         assert_eq!(slug("my_rules"), "my_rules");
         assert_eq!(slug("¿?"), "");

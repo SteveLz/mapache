@@ -85,14 +85,16 @@ fn street(ds: &DataSet, w: WayIdx, out: &mut Vec<Issue>) {
     for i in 0..2 {
         let name = if i == LEFT { "left" } else { "right" };
         match (sides[i].presence, near[i]) {
-            (Presence::Separate, false) => out.push(issue(
-                Severity::Warning,
-                "sw_separate_missing",
-                "Street says its sidewalk is drawn apart, but none is",
-                format!("No footway=sidewalk along the {name} side"),
-                vec![p],
-                Some(Fix::new("Draw it", "tool.sidewalk_draw", json!({ "way": ds.osm_id(p).to_string(), "side": name }))),
-            )),
+            (Presence::Separate, false) => {
+                let plain: Vec<Prim> = crate::untagged_sidewalks(ds, w)[i].iter().map(|&o| Prim::Way(o)).collect();
+                let ids = ds.id_strings(plain.iter().copied());
+                let (detail, fix) = if plain.is_empty() {
+                    (format!("No footway=sidewalk along the {name} side"), Some(Fix::new("Draw it", "tool.sidewalk_draw", json!({ "way": ds.osm_id(p).to_string(), "side": name }))))
+                } else {
+                    (format!("{} along the {name} side, without footway=sidewalk", ids.join(", ")), mapache_validator::set_tags_fix_on(&ids, json!({ "footway": "sidewalk" }), "Tag it as a sidewalk"))
+                };
+                out.push(issue(Severity::Warning, "sw_separate_missing", "Street says its sidewalk is drawn apart, but none is", detail, std::iter::once(p).chain(plain).collect(), fix));
+            }
             (Presence::Yes, true) => out.push(issue(
                 Severity::Warning,
                 "sw_twice",

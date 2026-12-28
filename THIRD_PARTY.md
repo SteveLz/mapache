@@ -23,6 +23,7 @@ licenses; on macOS, in the Mapache menu).
 | Map point icons: Maki, Temaki, Pinhead | `crates/app/assets/poi/` | CC0 1.0 |
 | Map point icons: Font Awesome Free | `crates/app/assets/poi/` | CC BY 4.0 — © Fonticons, Inc., https://fontawesome.com/license/free |
 | Map point icons: Röntgen | `crates/app/assets/poi/` | CC BY 4.0 — © Sergey Vartanov, https://github.com/enzet/Roentgen |
+| Icons of crossing markings, roads, waterways and relations: iD | `crates/app/assets/poi/` | ISC — © iD Contributors (`LICENSES.md`) |
 | country-coder's borders (countries and regions by place) | `crates/core/data/` | ISC (`country-coder-LICENSE.md`) |
 | iD tagging schema (presets, fields, translations, deprecated tags) | `crates/presets/data/`, `crates/validator/data/`, `packs/id-tagging-schema/` | ISC (`id-tagging-schema/LICENSE.md`) |
 | iD's address formats (how addresses are written in each country) | `crates/presets/data/id-editor/` | ISC (`id-editor/LICENSE.md`) |

@@ -1,0 +1,10 @@
+{
+  "data": "parking.osm",
+  "expect": {
+    "error": "There is room for more than 200 spaces: say how many"
+  },
+  "select": [
+    "w5"
+  ],
+  "tool": "draw"
+}

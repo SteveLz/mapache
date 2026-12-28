@@ -405,6 +405,19 @@ mod tests {
     }
 
     #[test]
+    fn a_fields_option_icons_refined() {
+        let mut b = base();
+        b.fields = vec![serde_json::from_str(r#"{"id":"design","key":"design","type":"combo","options":["delta","portal"],"option_icons":{"delta":"roentgen-power_tower_delta"}}"#).unwrap()];
+        b.presets = vec![serde_json::from_str(r#"{"id":"power/tower","name":"Tower","geometry":["point"],"tags":{"power":"tower"},"fields":["design"]}"#).unwrap()];
+        let icons = |field: &str| {
+            let p = resolve(&ext(&format!(r#""extends":"base","fields":[{field}]"#)), &[b.clone()]).unwrap().pack;
+            crate::presets::presets_in(&p, "en").unwrap().fields["design"].option_icons.clone().into_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(icons(r#"{"id":"design","label":"Design"}"#), [("delta".to_string(), "roentgen-power_tower_delta".to_string())]);
+        assert_eq!(icons(r#"{"id":"design","option_icons":{"portal":"maki-gate"}}"#), [("portal".to_string(), "maki-gate".to_string())]);
+    }
+
+    #[test]
     fn a_mapcss_rule_dropped() {
         let mut b = base();
         b.mapcss = vec![crate::pack::MapcssFile { file: "mapcss/t.mapcss".into(), rules: vec!["a1".into(), "b2".into()], text: "*[x] { throwWarning: \"x\"; }".into(), ..Default::default() }];

@@ -38,7 +38,7 @@
       "files": [
         "pack.json"
       ],
-      "version": "7.4.0+5",
+      "version": "7.4.0+6",
       "homepage": "https://github.com/openstreetmap/id-tagging-schema",
       "default": true
     },

@@ -36,7 +36,7 @@ function check(name, objects) {
     if (meant) {
       // Offered: it is changed only if the user says so.
       issue.severity = "warning";
-      issue.fix = { label: texts.change(meant), edits: [{ tag: "set-tag", val: [object.id, "addr:street", meant] }] };
+      issue.fix = { label: texts.change(meant), edits: [edit.setTag(object.id, "addr:street", meant)] };
     }
     issues.push(issue);
   }

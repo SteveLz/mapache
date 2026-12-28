@@ -147,7 +147,7 @@ impl Tool for Split {
         }
         splitter.finish(ds, &mut cmd);
         cmd.name = format!("Split way into {} parts", result.len());
-        Ok(Output { command: cmd, select: Some(result) })
+        Ok(Output::selecting(cmd, result))
     }
 }
 
@@ -247,7 +247,7 @@ impl Tool for Combine {
             }
         }
         cmd.push(Edit::WayNodes { way: kw, nodes: seq });
-        Ok(Output { command: cmd, select: Some(vec![keep]) })
+        Ok(Output::selecting(cmd, vec![keep]))
     }
 }
 
@@ -309,7 +309,7 @@ impl Tool for Merge {
         for p in delete {
             cmd.push(ds.delete_edit(p));
         }
-        Ok(Output { command: cmd, select: Some(vec![keep]) })
+        Ok(Output::selecting(cmd, vec![keep]))
     }
 }
 
@@ -375,7 +375,7 @@ impl Tool for Unglue {
             }
         }
         pending.finish(&mut cmd);
-        Ok(Output { command: cmd, select: Some(select) })
+        Ok(Output::selecting(cmd, select))
     }
 }
 

@@ -19,7 +19,7 @@ impl Tool for Generate {
             id: "sidewalks_generate",
             icon: "footprints",
             name: "Generate sidewalks",
-            description: "For the selected streets (or \"ways\"), add crossings over the roads at their junctions (kind left to review) and sidewalks drawn apart on each side not tagged \"no\", each block not beside one already drawn, joined at the corners (params: ways, unknown: draw or skip, crossings: true or false, beyond_kerb: meters from each street's curb to its sidewalks' axis, default 1.5; building_clearance: meters kept from buildings, default 0.5; crossing_setback: meters from the crossed street's curb to the crossing, default 2; min_stretch: no crossing over a stretch of street shorter than this many meters between junctions, default 0; min_dead_end: dead-end streets shorter than this many meters get none, default 0)",
+            description: "For the selected streets (or \"ways\"), add crossings over the roads at their junctions (kind left to review) and sidewalks drawn apart on each side not tagged \"no\", each block not beside one already drawn or a plain footway that may be one, joined at the corners (params: ways, unknown: draw or skip, crossings: true or false, beyond_kerb: meters from each street's curb to its sidewalks' axis, default 1.5; building_clearance: meters kept from buildings, default 0.5; crossing_setback: meters from the crossed street's curb to the crossing, default 2; min_stretch: no crossing over a stretch of street shorter than this many meters between junctions, default 0; min_dead_end: dead-end streets shorter than this many meters get none, default 0)",
             category: Category::Panel,
             shortcut: None,
             params: vec![],
@@ -70,6 +70,8 @@ impl Tool for Generate {
                 s
             })
             .collect();
+        let untagged: Vec<[Vec<(WayIdx, f64, f64)>; 2]> = streets.iter().map(|&w| crate::untagged_pieces(ds, w)).collect();
+        let mut footways: FxHashSet<WayIdx> = Default::default();
         let mut all = Command::new("Generate sidewalks");
         let mut steps: Vec<Vec<Edit>> = Vec::new();
         let trial = ds.trial_start();
@@ -118,7 +120,18 @@ impl Tool for Generate {
                 if !go {
                     continue;
                 }
-                match draw::draw_side_except(ds, &mut cmd, &mut pending, w, i, &sides[i], None, &shape, &near[i]) {
+                let plain = &untagged[si][i];
+                let mut leave_out = |x: f64, y: f64| {
+                    if draw::mostly_beside(near[i].iter().copied(), x, y) {
+                        return true;
+                    }
+                    let left_out = draw::mostly_beside(near[i].iter().copied().chain(plain.iter().map(|&(_, c, d)| (c, d))), x, y);
+                    if left_out {
+                        footways.extend(plain.iter().filter(|&&(_, c, d)| c < y && d > x).map(|&(o, ..)| o));
+                    }
+                    left_out
+                };
+                match draw::draw_side_except(ds, &mut cmd, &mut pending, w, i, &sides[i], None, &shape, &mut leave_out) {
                     Ok(ways) if ways.is_empty() => continue,
                     Ok(ways) => made.extend(ways),
                     Err(e) => {
@@ -158,7 +171,11 @@ impl Tool for Generate {
         }
         ds.trial_end(trial);
         all.name = "Generate sidewalks".into();
-        Ok(Output { command: all, select: Some(made.into_iter().map(Prim::Way).collect()) })
+        let mut out = Output::selecting(all, made.into_iter().map(Prim::Way).collect());
+        if !footways.is_empty() {
+            out.message = Some(mapache_editor::trn("No sidewalk drawn along {n} footway without footway=sidewalk. Check whether it is one", "No sidewalk drawn along {n} footways without footway=sidewalk. Check whether they are sidewalks", footways.len()));
+        }
+        Ok(out)
     }
 }
 
