@@ -358,7 +358,8 @@ the matches under their kinds.
 Selecting a relation lists its members in the right panel. Points and
 relations show their number (`ref`) before their name, so you can see
 whether markers are in order or one is missing. A route without a name
-shows where it goes (`from` and `to`). Hold the pointer over a name to
+shows where it goes (`from`, `to` and the first two places of `via`).
+**Layers** names relations the same way. Hold the pointer over a name to
 see its ID and tags.
 
 - **Navigate and inspect**: click a member to highlight it in the list,

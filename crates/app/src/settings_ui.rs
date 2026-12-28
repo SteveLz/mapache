@@ -162,6 +162,10 @@ pub enum Out {
     SetPanoramaxServer(String),
     SetPanoramaxToken(String),
     SetStartImagery(Option<String>),
+    StartWithDefault,
+    StartWithSet(usize),
+    StartWithShown,
+    SetSetLayers(usize, Vec<crate::session::ImageryEntry>),
     SetStartLayer(bool),
     SetStartWindow(bool),
     SetImageryKey(String, String),
@@ -224,7 +228,10 @@ pub struct State<'a> {
     pub overpass: &'a str,
     pub overpass_fallback: bool,
     pub start_imagery: Option<String>,
+    pub start_imagery_chosen: bool,
     pub imagery_offered: Vec<std::sync::Arc<crate::imagery::Source>>,
+    pub imagery_sets: &'a crate::imagery_sets::Sets,
+    pub imagery_shown: bool,
     pub start_layer: bool,
     pub start_window: bool,
     pub imagery_keys: &'a std::collections::BTreeMap<String, String>,
@@ -522,7 +529,7 @@ impl SettingsWindow {
     }
 
     fn imagery_keys(&mut self, ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
-        crate::theme::group_title(ui, tr("Imagery keys"), Some(tr("Some imagery needs a key of yours. With one, it shows in Layers → Add → Imagery for this area. Keys stay in your settings on this computer.")));
+        crate::theme::group_title(ui, tr("Imagery keys"), Some(tr("Some imagery needs a key of yours. With one, it can be added in Layers → Imagery. Keys stay in your settings on this computer.")));
         let typed = self.imagery_keys.get_or_insert_with(|| st.imagery_keys.clone());
         crate::ui::FormGrid::new("imagery_keys").columns(3).show(ui, |ui| {
             for (id, label, link) in crate::imagery::KEY_PROVIDERS {
@@ -2029,11 +2036,75 @@ fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, said: Option<&str>) {
         crate::ui::notice_raw(ui, crate::ui::Status::Warning, text);
     }
     crate::theme::group_gap(ui);
-    crate::theme::group_title(ui, tr("Background at start"), Some(tr("Shown when Mapache opens; more imagery is in Layers → Add.")));
-    let mut imagery: Vec<(Option<&str>, String)> = vec![(None, tr("None").to_string())];
-    imagery.extend(st.imagery_offered.iter().map(|s| (Some(s.id.as_str()), icons::with("image", &s.name))));
-    if let Some(id) = crate::ui::segmented_pick(ui, st.start_imagery.as_deref(), &imagery) {
-        out.push(Out::SetStartImagery(id.map(str::to_string)));
+    start_imagery(ui, st, out);
+}
+
+fn start_imagery(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Start<'a> {
+        Source(Option<&'a str>),
+        Set(usize),
+    }
+    crate::theme::group_title(ui, tr("Background at start"), Some(tr("What Mapache opens with: one source, or a set of your imagery layers. Your sets are also in Layers → Imagery, under the bookmark.")));
+    let sets = &st.imagery_sets.list;
+    let chosen = st.imagery_sets.start();
+    let mut options = vec![(Start::Source(None), tr("None").to_string())];
+    options.extend(st.imagery_offered.iter().map(|s| (Start::Source(Some(s.id.as_str())), icons::with("image", &s.name))));
+    options.extend(sets.iter().enumerate().map(|(i, s)| (Start::Set(i), icons::with("bookmark", &s.name))));
+    match crate::ui::segmented_pick(ui, chosen.map_or(Start::Source(st.start_imagery.as_deref()), Start::Set), &options) {
+        Some(Start::Source(id)) => out.push(Out::SetStartImagery(id.map(str::to_string))),
+        Some(Start::Set(i)) => out.push(Out::StartWithSet(i)),
+        None => {}
+    }
+    if let Some(i) = chosen {
+        set_layers(ui, i, crate::session::imagery_entries(&sets[i].layers), out);
+    }
+    let label = chosen.map_or_else(|| tr("Use the layers shown now").to_string(), |i| trf("Update {name} with the layers shown now", &[("name", &sets[i].name)]));
+    let tip = tr("The imagery in Layers as it is now: its order, opacity and offset, and which of it is hidden");
+    ui.horizontal_wrapped(|ui| {
+        if ui.add_enabled(st.imagery_shown, egui::Button::new(icons::with("layers", &label))).on_hover_text(tip).on_disabled_hover_text(tr("Add imagery in Layers first")).clicked() {
+            out.push(Out::StartWithShown);
+        }
+        if st.start_imagery_chosen && ui.button(icons::with("rotate-ccw", tr("Back to default"))).clicked() {
+            out.push(Out::StartWithDefault);
+        }
+    });
+    ui.label(crate::theme::hint(tr("Imagery of one country leaves the rest of the world empty: keep a world map under it.")));
+}
+
+fn set_layers(ui: &mut egui::Ui, set: usize, mut layers: Vec<crate::session::ImageryEntry>, out: &mut Vec<Out>) {
+    let (mut changed, mut remove, mut swap) = (false, None, None);
+    let n = layers.len();
+    if n == 0 {
+        ui.label(crate::theme::hint(tr("None: Mapache opens without a background")));
+    }
+    for (i, l) in layers.iter_mut().enumerate().rev() {
+        ui.horizontal(|ui| {
+            changed |= ui.checkbox(&mut l.visible, &l.name).on_hover_text(tr("Shown when Mapache opens (else in the list, hidden)")).changed();
+            if l.opacity < 1.0 {
+                ui.label(crate::theme::hint(format!("{:.0} %", l.opacity * 100.0)));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::theme::icon_button(ui, "trash-2").on_hover_text(tr("Remove from this list")).clicked() {
+                    remove = Some(i);
+                }
+                if crate::theme::icon_button_if(ui, i > 0, "chevron-down").on_hover_text(tr("Move down")).clicked() {
+                    swap = Some((i, i - 1));
+                }
+                if crate::theme::icon_button_if(ui, i + 1 < n, "chevron-up").on_hover_text(tr("Move up")).clicked() {
+                    swap = Some((i, i + 1));
+                }
+            });
+        });
+    }
+    if let Some((a, b)) = swap {
+        layers.swap(a, b);
+    }
+    if let Some(i) = remove {
+        layers.remove(i);
+    }
+    if changed || swap.is_some() || remove.is_some() {
+        out.push(Out::SetSetLayers(set, layers));
     }
 }
 

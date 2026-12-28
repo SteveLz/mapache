@@ -389,8 +389,9 @@ filtrar, las coincidencias aparecen bajo su tipo.
 Al seleccionar una relación, sus miembros aparecen en el panel derecho.
 Los puntos y las relaciones muestran su número (`ref`) antes del nombre,
 así se ve si los hitos están en orden o si falta alguno. Una ruta sin
-nombre muestra de dónde a dónde va (`from` y `to`). Deja el puntero sobre
-un nombre para ver su ID y sus etiquetas.
+nombre muestra de dónde a dónde va y por dónde (`from`, `to` y los dos
+primeros lugares de `via`). **Capas** nombra las relaciones igual. Deja el
+puntero sobre un nombre para ver su ID y sus etiquetas.
 
 - **Navegar y revisar**: haz clic en un miembro para marcarlo en la
   lista, haz clic en su posición en la línea de continuidad de la

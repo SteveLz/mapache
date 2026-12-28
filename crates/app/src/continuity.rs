@@ -186,7 +186,7 @@ pub fn cell(ui: &mut egui::Ui, ds: &DataSet, members: &[Member], links: &[Link],
     if resp.hovered() && !matches!(l.brk, Break::Gap { .. }) {
         out.hover = prims.clone();
     }
-    let name = |j: usize| ds.label(members[j].prim);
+    let name = |j: usize| crate::props::called(ds, members[j].prim);
     egui::Popup::menu(&resp).show(|ui| {
         ui.set_max_width(crate::ui::width::INPUT_MD);
         if ui.button(crate::icons::with("scan-search", tr("Zoom here"))).clicked() {
@@ -218,7 +218,7 @@ pub fn cell(ui: &mut egui::Ui, ds: &DataSet, members: &[Member], links: &[Link],
 }
 
 fn fix_label(ds: &DataSet, members: &[Member], l: &Link) -> Option<(&'static str, String)> {
-    let name = |j: usize| ds.label(members[j].prim);
+    let name = |j: usize| crate::props::called(ds, members[j].prim);
     Some(match l.fix.as_ref()? {
         Fix::Remove(ix) if routes(members, ix) => ("x", trn("Remove this member from the relation", "Remove these {n} members from the relation", ix.len())),
         Fix::Remove(ix) => ("x", trn("Remove this way from the relation", "Remove these {n} ways from the relation", ix.len())),

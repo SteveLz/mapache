@@ -572,8 +572,12 @@ msgstr ""
 msgid "Add from a folder…"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/imagery.rs crates/app/src/outliner.rs
 msgid "Add imagery"
+msgstr ""
+
+#: crates/app/src/settings_ui.rs
+msgid "Add imagery in Layers first"
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
@@ -764,14 +768,6 @@ msgstr ""
 
 #: crates/app/src/building_ui.rs
 msgid "Adobe"
-msgstr ""
-
-#: crates/app/src/outliner.rs
-msgid "Aerial photos and maps are of real places, and this map's places aren't on Earth"
-msgstr ""
-
-#: crates/app/src/outliner.rs
-msgid "Aerial photos and maps from the editor-layer-index"
 msgstr ""
 
 #: crates/app/src/tips.rs
@@ -1004,6 +1000,10 @@ msgstr ""
 msgid "Another copy of it is being tried, from the folder in MAPACHE_PLUGIN"
 msgstr ""
 
+#: crates/app/src/imagery_sets.rs
+msgid "Another set has this name"
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "Another type"
 msgstr ""
@@ -1174,7 +1174,7 @@ msgstr ""
 msgid "At most 50 m at a time"
 msgstr ""
 
-#: crates/app/src/settings_ui.rs
+#: crates/app/src/main.rs crates/app/src/settings_ui.rs
 msgid "At start"
 msgstr ""
 
@@ -1218,6 +1218,10 @@ msgstr ""
 
 #: crates/app/src/shapes_ui.rs
 msgid "A→B along x"
+msgstr ""
+
+#: crates/app/src/settings_ui.rs
+msgid "Back to default"
 msgstr ""
 
 #: crates/app/src/profile_ui.rs
@@ -2390,6 +2394,10 @@ msgstr ""
 msgid "Curved and pointed"
 msgstr ""
 
+#: crates/app/src/imagery.rs
+msgid "Custom"
+msgstr ""
+
 #: crates/mod-buildings/src/parts.rs
 msgid "Cut a building (into two parts; the outline stays) or a part in two along a line drawn across it; the line's nodes inside become the cut, the line goes"
 msgstr ""
@@ -2488,6 +2496,10 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Delete this offset"
+msgstr ""
+
+#: crates/app/src/imagery_sets.rs
+msgid "Delete this set"
 msgstr ""
 
 #: crates/app/src/shapes_ui.rs
@@ -3132,7 +3144,7 @@ msgstr ""
 msgid "Edit the selection precisely"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/imagery.rs
 msgid "Edit this imagery"
 msgstr ""
 
@@ -3640,7 +3652,7 @@ msgstr ""
 msgid "Forbid this turn"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/imagery.rs
 msgid "Forget this imagery"
 msgstr ""
 
@@ -3692,7 +3704,7 @@ msgstr ""
 msgid "From a file that doesn't say its server · its menu checks it against {server}"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/imagery.rs
 msgid "From an address…"
 msgstr ""
 
@@ -4198,14 +4210,6 @@ msgid "Imagery added: {name}"
 msgstr ""
 
 #: crates/app/src/imagery.rs
-msgid "Imagery for this area"
-msgstr ""
-
-#: crates/app/src/outliner.rs
-msgid "Imagery for this area…"
-msgstr ""
-
-#: crates/app/src/imagery.rs
 msgid "Imagery from an address"
 msgstr ""
 
@@ -4213,7 +4217,11 @@ msgstr ""
 msgid "Imagery keys"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/settings_ui.rs
+msgid "Imagery of one country leaves the rest of the world empty: keep a world map under it."
+msgstr ""
+
+#: crates/app/src/imagery.rs
 msgid "Imagery of real places isn't offered, because this map's places aren't on Earth."
 msgstr ""
 
@@ -6219,6 +6227,10 @@ msgstr ""
 msgid "None yet"
 msgstr ""
 
+#: crates/app/src/settings_ui.rs
+msgid "None: Mapache opens without a background"
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "Normal mode: {map}"
 msgstr ""
@@ -7905,6 +7917,10 @@ msgstr ""
 msgid "Remove from the way"
 msgstr ""
 
+#: crates/app/src/settings_ui.rs
+msgid "Remove from this list"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "Remove from this relation"
 msgstr ""
@@ -8041,7 +8057,7 @@ msgid_plural "Remove {n} members"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/app/src/outliner.rs crates/app/src/recent_selections.rs
+#: crates/app/src/imagery_sets.rs crates/app/src/outliner.rs crates/app/src/recent_selections.rs
 msgid "Rename"
 msgstr ""
 
@@ -8073,7 +8089,7 @@ msgstr ""
 msgid "Repeat turn arrows along the road"
 msgstr ""
 
-#: crates/app/src/imagery.rs crates/app/src/replace_ui.rs
+#: crates/app/src/imagery.rs crates/app/src/imagery_sets.rs crates/app/src/replace_ui.rs
 msgid "Replace"
 msgstr ""
 
@@ -8550,7 +8566,7 @@ msgstr ""
 msgid "Sat"
 msgstr ""
 
-#: crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/query_ui.rs crates/app/src/settings_ui.rs
+#: crates/app/src/imagery.rs crates/app/src/imagery_sets.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/query_ui.rs crates/app/src/settings_ui.rs
 msgid "Save"
 msgstr ""
 
@@ -8584,6 +8600,10 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Save steps as macro (JSON)…"
+msgstr ""
+
+#: crates/app/src/imagery_sets.rs
+msgid "Save these layers as…"
 msgstr ""
 
 #: crates/app/src/query_ui.rs
@@ -9532,7 +9552,7 @@ msgid "Show/hide the right panel"
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
-msgid "Shown when Mapache opens; more imagery is in Layers → Add."
+msgid "Shown when Mapache opens (else in the list, hidden)"
 msgstr ""
 
 #: crates/app/src/review.rs
@@ -9752,7 +9772,7 @@ msgid "Solid arrows along one-way streets, in each street's color, pointing wher
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
-msgid "Some imagery needs a key of yours. With one, it shows in Layers → Add → Imagery for this area. Keys stay in your settings on this computer."
+msgid "Some imagery needs a key of yours. With one, it can be added in Layers → Imagery. Keys stay in your settings on this computer."
 msgstr ""
 
 #: crates/mod-transit/src/others.rs
@@ -10489,8 +10509,16 @@ msgstr ""
 msgid "The highlight marks what is selected or on; text over it turns dark or white to stay readable."
 msgstr ""
 
+#: crates/app/src/settings_ui.rs
+msgid "The imagery in Layers as it is now: its order, opacity and offset, and which of it is hidden"
+msgstr ""
+
 #: crates/app/src/shapes_ui.rs
 msgid "The imagery layer shown on the map, where the design lies (a new one goes in the middle of the map, as it is now)"
+msgstr ""
+
+#: crates/app/src/imagery.rs
+msgid "The imagery you add by its address is kept here"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
@@ -11023,7 +11051,7 @@ msgctxt "building_material"
 msgid "Tiles"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/imagery.rs
 msgid "Tiles or a WMS of your own, by their address"
 msgstr ""
 
@@ -11482,6 +11510,10 @@ msgstr ""
 msgid "Update data"
 msgstr ""
 
+#: crates/app/src/imagery_sets.rs
+msgid "Update it with the layers shown now"
+msgstr ""
+
 #: crates/tools/src/relations.rs
 msgid "Update multipolygon"
 msgstr ""
@@ -11492,6 +11524,10 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Update to {version}"
+msgstr ""
+
+#: crates/app/src/settings_ui.rs
+msgid "Update {name} with the layers shown now"
 msgstr ""
 
 #: crates/editor/src/actions.rs
@@ -11608,6 +11644,10 @@ msgstr ""
 msgid "Use the item it was merged into"
 msgstr ""
 
+#: crates/app/src/settings_ui.rs
+msgid "Use the layers shown now"
+msgstr ""
+
 #: crates/mod-buildings/src/checks.rs
 msgid "Use the number alone"
 msgstr ""
@@ -11622,6 +11662,10 @@ msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Use the whole number"
+msgstr ""
+
+#: crates/app/src/imagery_sets.rs
+msgid "Use these layers in place of the imagery shown now"
 msgstr ""
 
 #: crates/app/src/settings_ui.rs
@@ -11732,6 +11776,10 @@ msgstr ""
 msgid "Very large area, so the download may take minutes or time out"
 msgstr ""
 
+#: crates/app/src/props.rs
+msgid "Via {places}"
+msgstr ""
+
 #: crates/app/src/menus.rs crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "View"
 msgstr ""
@@ -11830,6 +11878,10 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Welcome to Mapache"
+msgstr ""
+
+#: crates/app/src/settings_ui.rs
+msgid "What Mapache opens with: one source, or a set of your imagery layers. Your sets are also in Layers → Imagery, under the bookmark."
 msgstr ""
 
 #: crates/app/src/agents_ui.rs
@@ -12163,6 +12215,10 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Your photos…"
+msgstr ""
+
+#: crates/app/src/imagery_sets.rs
+msgid "Your sets of imagery layers"
 msgstr ""
 
 #: crates/app/src/outliner.rs
@@ -14967,6 +15023,12 @@ msgid_plural "{n} keys not renamed because the objects already have the new key 
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/app/src/imagery_sets.rs
+msgid "{n} layer"
+msgid_plural "{n} layers"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/app/src/building_ui.rs
 msgid "{n} level"
 msgid_plural "{n} levels"
@@ -15557,6 +15619,10 @@ msgstr ""
 
 #: crates/mod-transit/src/others.rs
 msgid "{route_key} differs in some routes"
+msgstr ""
+
+#: crates/app/src/props.rs
+msgid "{route} via {places}"
 msgstr ""
 
 #: crates/app/src/analysis_ui.rs

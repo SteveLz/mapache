@@ -1769,7 +1769,7 @@ pub(crate) fn pointed_name(ds: &mapache_core::DataSet, p: Prim) -> String {
         Prim::Way(w) if mapache_mod_buildings::kind(ds, p) == Some(mapache_mod_buildings::Kind::Part) => mapache_mod_buildings::building_of(ds, w),
         _ => None,
     };
-    building.and_then(|b| ds.tag(b, "name")).map_or_else(|| ds.label(p), str::to_string)
+    building.and_then(|b| ds.tag(b, "name")).map_or_else(|| crate::props::called(ds, p), str::to_string)
 }
 
 fn shapes(ds: &mapache_core::DataSet, r: mapache_core::RelIdx) -> bool {

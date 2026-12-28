@@ -118,7 +118,7 @@ pub struct ReferenceEntry {
     pub site: Option<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ImageryEntry {
     pub source: crate::imagery::SourceEntry,
     pub name: String,
@@ -127,6 +127,14 @@ pub struct ImageryEntry {
     pub offset: [f64; 2],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offset_lat: Option<f64>,
+}
+
+pub fn imagery_values(entries: &[ImageryEntry]) -> Vec<serde_json::Value> {
+    entries.iter().filter_map(|e| serde_json::to_value(e).ok()).collect()
+}
+
+pub fn imagery_entries(values: &[serde_json::Value]) -> Vec<ImageryEntry> {
+    values.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()
 }
 
 pub const VERSION: u32 = 1;

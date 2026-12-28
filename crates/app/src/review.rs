@@ -34,7 +34,7 @@ fn affected_routes(ds: &DataSet, issues: &[Issue]) -> Option<String> {
     if routes.is_empty() {
         return None;
     }
-    let mut names = routes.iter().take(NAMED_ROUTES).map(|&r| ds.label(r)).collect::<Vec<_>>().join(", ");
+    let mut names = routes.iter().take(NAMED_ROUTES).map(|&r| crate::props::called(ds, r)).collect::<Vec<_>>().join(", ");
     if routes.len() > NAMED_ROUTES {
         names = format!("{names} {}", trn("and {n} more", "and {n} more", routes.len() - NAMED_ROUTES));
     }

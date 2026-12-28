@@ -195,6 +195,10 @@ impl Search {
     pub fn finds(&self, text: &str) -> bool {
         self.0.is_empty() || mapache_presets::fold(text).contains(&self.0)
     }
+
+    pub fn finds_id(&self, id: &str) -> bool {
+        (self.0.len() > 1 && id.starts_with(&self.0)) || id.get(1..) == Some(&self.0)
+    }
 }
 
 pub fn tr(s: &str) -> &str {
@@ -383,6 +387,17 @@ pub fn trf(s: &str, args: &[(&str, &dyn Display)]) -> String {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn an_id_is_found_from_its_start_or_whole() {
+        let finds = |typed: &str| Search::new(typed).finds_id("r6391669");
+        for typed in ["r6391669", "R639", " r6 ", "6391669"] {
+            assert!(finds(typed), "{typed}");
+        }
+        for typed in ["", "r", "639", "1669", "91", "w6391669", "r91"] {
+            assert!(!finds(typed), "{typed}");
+        }
+    }
 
     #[test]
     fn searches_ignore_case_and_accents() {

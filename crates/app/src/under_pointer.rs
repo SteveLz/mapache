@@ -49,7 +49,7 @@ fn choose(ds: &DataSet, selection: &[Prim], from: Option<Prim>, to: Prim) -> Act
 
 fn describe(editor: &Editor, ds: &DataSet, p: Prim) -> String {
     let kind = crate::props::kind_of(editor, ds, p).unwrap_or_else(|| trf("Untyped ({geometry})", &[("geometry", &tr(geometry_of(ds, p).label()))]));
-    let called = ds.title(p).map(|t| format!(" · {t}")).unwrap_or_default();
+    let called = crate::props::title(ds, p).map(|t| format!(" · {t}")).unwrap_or_default();
     format!("{}  {kind}{called}", crate::icons::icon(crate::icons::prim(ds, p)))
 }
 

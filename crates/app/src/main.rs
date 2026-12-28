@@ -25,6 +25,7 @@ mod history_list;
 mod hours_ui;
 mod i18n;
 mod imagery;
+mod imagery_sets;
 mod loader;
 mod log;
 mod log_ui;
@@ -663,6 +664,7 @@ impl App {
         app.start_agents(&ctx);
         app.imagery.keys = app.settings.imagery_keys.clone();
         app.imagery.custom = app.settings.custom_imagery.clone();
+        app.imagery.sets = imagery_sets::Sets::new(app.settings.imagery_sets.clone());
         app.imagery.saved_offsets = app.settings.saved_offsets.clone();
         app.add_start_imagery();
         app.add_start_layer();
@@ -783,9 +785,11 @@ impl App {
 
     fn sync_zoom(&mut self) {
         let z = self.map.look.style.uses_zoom.then(|| mapache_render::mapcss::zoom_of(self.map.scale));
-        if z != self.map.look.zoom {
+        let painted = self.map.lanes_painted(&self.editor);
+        if z != self.map.look.zoom || painted != self.map.look.painted.is_some() {
             let mut look = self.map.look.clone();
             look.zoom = z;
+            look.painted = painted.then_some(|ds, w| map::lanes_to_paint(ds, w).is_some());
             self.map.look = look;
         }
     }
@@ -837,7 +841,7 @@ impl App {
             }
         };
         let zoom = style.uses_zoom.then(|| mapache_render::mapcss::zoom_of(self.map.scale));
-        self.map.look = mapache_render::Look { style, filters: std::sync::Arc::new(self.editor.view.filters.clone()), zoom, highlight_new: !self.settings.hide_new_highlight };
+        self.map.look = mapache_render::Look { style, filters: std::sync::Arc::new(self.editor.view.filters.clone()), zoom, highlight_new: !self.settings.hide_new_highlight, painted: self.map.look.painted };
         self.settings.capture_view(&self.editor.view);
         self.save_settings();
         self.ctx.request_repaint();
@@ -3000,18 +3004,26 @@ impl App {
 
     fn add_start_imagery(&mut self) {
         self.imagery_world();
-        let offered = self.imagery.offered();
-        let find = |id: &str| offered.iter().find(|s| s.id == id).cloned();
-        let start = self.settings.start_imagery();
-        if let Some(src) = start.as_deref().and_then(find) {
-            self.imagery.add(src);
+        for p in self.imagery.restore(&self.start_entries()) {
+            self.warn(p);
         }
+        let set = self.imagery.sets.start().map(|i| &self.imagery.sets.list[i]);
+        let wanted = set.map_or_else(|| self.settings.start_imagery().is_some(), |s| !s.layers.is_empty());
         if self.imagery.layers.is_empty()
-            && (!self.imagery.refused.is_empty() || start.is_some())
-            && let Some(src) = self.editor.server.info().background.and_then(|id| find(&id))
+            && (!self.imagery.refused.is_empty() || wanted)
+            && let Some(src) = self.editor.server.info().background.and_then(|id| self.imagery.offered().into_iter().find(|s| s.id == id))
         {
             self.imagery.add(src);
         }
+    }
+
+    fn start_entries(&self) -> Vec<session::ImageryEntry> {
+        if let Some(i) = self.imagery.sets.start() {
+            return session::imagery_entries(&self.imagery.sets.list[i].layers);
+        }
+        let id = self.settings.start_imagery();
+        let source = self.imagery.offered().into_iter().find(|s| Some(&s.id) == id.as_ref());
+        source.map(|s| session::ImageryEntry { source: s.entry(&self.imagery.keys), name: s.name.clone(), visible: true, opacity: 1.0, offset: [0.0, 0.0], offset_lat: None }).into_iter().collect()
     }
 
     fn forget_closed_layers(&mut self) {
@@ -3041,7 +3053,7 @@ impl App {
     }
 
     fn server_background(&mut self) {
-        if self.settings.start_imagery.is_some() {
+        if self.settings.start_imagery.is_some() || self.imagery.sets.start().is_some() {
             return;
         }
         let defaults: Vec<String> = std::iter::once(mapache_editor::config::DEFAULT_IMAGERY.to_string()).chain(mapache_io::osm_auth::servers().into_iter().filter_map(|s| s.background)).collect();
@@ -3439,7 +3451,7 @@ impl App {
             Some(l) => {
                 let picked = match l.selection() {
                     [] => String::new(),
-                    [p] => match l.ds.name_or_ref(*p) {
+                    [p] => match props::title(&l.ds, *p) {
                         Some(name) => format!(" | {}: {name}", l.ds.osm_id(*p)),
                         None => format!(" | {}", l.ds.osm_id(*p)),
                     },
@@ -3468,12 +3480,7 @@ impl App {
                 .iter()
                 .map(|r| session::ReferenceEntry { name: r.name.clone(), path: r.path.clone(), visible: r.visible, task_url: r.task.as_ref().map(|t| t.boundary_url()), site: r.task.as_ref().and_then(|t| t.site.clone()) })
                 .collect(),
-            imagery: self
-                .imagery
-                .layers
-                .iter()
-                .map(|l| session::ImageryEntry { source: l.source.entry(&self.imagery.keys), name: l.name.clone(), visible: l.visible, opacity: l.opacity, offset: l.offset, offset_lat: l.offset_lat })
-                .collect(),
+            imagery: self.imagery.entries(),
             photos: self.photos.layers.iter().filter(|(s, _)| *s != photos::Source::Local).map(|(s, _)| s.name().to_string()).chain(self.photos.local_dirs.iter().map(|d| format!("folder:{}", d.display()))).collect(),
             notes: self.notes.enabled,
             windows: session::Windows {
@@ -3550,7 +3557,7 @@ impl App {
                 problems.push(trf("{name} isn't at {path} any more", &[("name", &r.name), ("path", &r.path.display().to_string())]));
             }
         }
-        problems.extend(self.restore_imagery(&file.imagery));
+        problems.extend(self.imagery.restore(&file.imagery));
         for p in &file.photos {
             match p.as_str() {
                 "Panoramax" => self.run_app_command("app.add_panoramax"),
@@ -3627,12 +3634,7 @@ impl App {
             files.extend(self.editor.layers().iter().filter_map(|l| l.path.clone()));
             files.extend(self.editor.references().iter().map(|r| r.path.clone()));
         }
-        let imagery = self
-            .imagery
-            .layers
-            .iter()
-            .filter_map(|l| serde_json::to_value(session::ImageryEntry { source: l.source.entry(&self.imagery.keys), name: l.name.clone(), visible: l.visible, opacity: l.opacity, offset: l.offset, offset_lat: l.offset_lat }).ok())
-            .collect();
+        let imagery = session::imagery_values(&self.imagery.entries());
         let downloads = if self.session_path.is_some() { Vec::new() } else { self.session_downloads.clone() };
         mapache_editor::config::LastWork { files, downloads, imagery, view: Some((center.lat(), center.lon(), self.map.scale)), server: self.editor.server.key() }
     }
@@ -3641,9 +3643,8 @@ impl App {
         let key = self.editor.server.key();
         let Some(w) = self.settings.last_work.clone().filter(|w| mapache_editor::config::of_server(&w.server, &key)) else { return };
         if !w.imagery.is_empty() && !w.files.iter().any(|f| is_session(f)) {
-            let entries: Vec<session::ImageryEntry> = w.imagery.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect();
             self.imagery.layers.clear();
-            for p in self.restore_imagery(&entries) {
+            for p in self.imagery.restore(&session::imagery_entries(&w.imagery)) {
                 self.warn(p);
             }
         }
@@ -3661,25 +3662,6 @@ impl App {
             self.set_view(lat, lon, scale);
             self.zoom_pending = false;
         }
-    }
-
-    fn restore_imagery(&mut self, entries: &[session::ImageryEntry]) -> Vec<String> {
-        let mut problems = Vec::new();
-        for e in entries {
-            match imagery::Source::from_entry(&e.source, &self.imagery.keys) {
-                Ok(src) => {
-                    self.imagery.add(std::sync::Arc::new(src));
-                    if let Some(l) = self.imagery.layers.last_mut() {
-                        l.name = e.name.clone();
-                        l.visible = e.visible;
-                        l.opacity = e.opacity;
-                        (l.offset, l.offset_lat) = (e.offset, e.offset_lat);
-                    }
-                }
-                Err(err) => problems.push(err),
-            }
-        }
-        problems
     }
 
     fn ask_updates(&mut self, ctx: &egui::Context) {
@@ -3786,6 +3768,7 @@ impl App {
         self.imagery = imagery::Imagery::new(self.ctx.clone());
         self.imagery.keys = self.settings.imagery_keys.clone();
         self.imagery.custom = self.settings.custom_imagery.clone();
+        self.imagery.sets = imagery_sets::Sets::new(self.settings.imagery_sets.clone());
         self.imagery.saved_offsets = self.settings.saved_offsets.clone();
         self.add_start_imagery();
         self.preview = None;
@@ -4779,7 +4762,6 @@ impl eframe::App for App {
                 self.map.rating = self.outliner.rating.clone();
                 self.outliner.show_lanes = self.map.show_lanes;
                 self.outliner.show_zebras = self.map.show_zebras;
-                self.outliner.earth = self.editor.server.on_earth();
                 self.outliner.lanes_opacity = self.settings.lanes_opacity();
                 let me = self.account().map(|a| a.user.clone());
                 let overlays = outliner::Overlays { photos: &mut self.photos, notes: &mut self.notes, scale: self.map.scale, notes_server: tr(&self.settings.server().name).to_string(), me };
@@ -5122,7 +5104,7 @@ impl eframe::App for App {
                 [id] => self
                     .editor
                     .layer()
-                    .and_then(|l| l.ds.find(*id).map(|p| l.ds.label(p)))
+                    .and_then(|l| l.ds.find(*id).map(|p| props::called(&l.ds, p)))
                     .unwrap_or_else(|| id.to_string()),
                 ids => trn("{n} object", "{n} objects", ids.len()),
             };
@@ -5636,6 +5618,7 @@ impl eframe::App for App {
         if std::mem::take(&mut self.imagery.settings_changed) {
             self.settings.custom_imagery = self.imagery.custom.clone();
             self.settings.saved_offsets = self.imagery.saved_offsets.clone();
+            self.settings.imagery_sets = self.imagery.sets.list.clone();
             self.save_settings();
         }
         if let Ok(id) = std::env::var("MAPACHE_IMAGERY_ID") {
@@ -5704,7 +5687,10 @@ impl eframe::App for App {
                 overpass: &self.settings.overpass,
                 overpass_fallback: !self.settings.overpass_no_fallback,
                 start_imagery: self.settings.start_imagery(),
+                start_imagery_chosen: self.settings.start_imagery.is_some() || self.imagery.sets.start().is_some(),
                 imagery_offered: self.imagery.offered(),
+                imagery_sets: &self.imagery.sets,
+                imagery_shown: !self.imagery.layers.is_empty(),
                 start_layer: !self.settings.start_layer_off,
                 start_window: !self.settings.start_window_off,
                 imagery_keys: &self.settings.imagery_keys,
@@ -5935,7 +5921,31 @@ impl eframe::App for App {
                     }
                     settings_ui::Out::SetStartImagery(id) => {
                         self.settings.start_imagery = Some(id.unwrap_or_default());
-                        self.save_settings();
+                        self.imagery.sets.set_start(None);
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithDefault => {
+                        self.settings.start_imagery = None;
+                        self.imagery.sets.set_start(None);
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithSet(i) => {
+                        self.imagery.sets.set_start(Some(i));
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithShown => {
+                        let shown = self.imagery.entries();
+                        let sets = &mut self.imagery.sets;
+                        let name = sets.start().map_or_else(|| tr("At start").to_string(), |i| sets.list[i].name.clone());
+                        let i = sets.save(&name, &shown);
+                        sets.set_start(Some(i));
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::SetSetLayers(i, layers) => {
+                        if let Some(s) = self.imagery.sets.list.get_mut(i) {
+                            s.layers = session::imagery_values(&layers);
+                            self.imagery.settings_changed = true;
+                        }
                     }
                     settings_ui::Out::SetImageryKey(provider, key) => {
                         if key.is_empty() {

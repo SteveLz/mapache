@@ -93,7 +93,6 @@ pub struct Outliner {
     pub color_sidewalks: bool,
     pub show_lanes: bool,
     pub show_zebras: bool,
-    pub earth: bool,
     pub lanes_opacity: u8,
     pub lanes_opacity_changed: bool,
     pub lanes_opacity_done: bool,
@@ -203,7 +202,6 @@ impl Default for Outliner {
             color_sidewalks: false,
             show_lanes: true,
             show_zebras: true,
-            earth: true,
             lanes_opacity: mapache_editor::config::LANES_OPACITY,
             lanes_opacity_changed: false,
             lanes_opacity_done: false,
@@ -796,62 +794,21 @@ impl Outliner {
                     }
                 }
             }
-            let n = imagery.layers.len();
             let mut delete = None;
-            let mut add_custom = None;
             let mut ask_offsets = None;
             let mut drag_imagery = None;
             let mut reorder = None;
             let imagery_n = imagery.layers.len();
-            if section_header(ui, "imagery", tr("Imagery"), tr("Add imagery"), Some(imagery_n), |ui| {
-                if !self.earth {
-                    ui.label(crate::theme::hint(tr("Imagery of real places isn't offered, because this map's places aren't on Earth.")));
-                }
-                for s in imagery.offered() {
-                    if ui.button(icons::with("image", &s.name)).clicked() {
-                        imagery.add(s);
-                        ui.close();
-                    }
-                }
-                let (mut forget, mut edit) = (None, None);
-                for (i, c) in imagery.custom.iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        if ui.button(icons::with("image", &c.name)).on_hover_text(&c.url).clicked() {
-                            add_custom = Some(i);
-                        }
-                        if crate::theme::icon_button(ui, "pencil").on_hover_text(tr("Edit this imagery")).clicked() {
-                            edit = Some(i);
-                        }
-                        if crate::theme::icon_button(ui, "trash-2").on_hover_text(tr("Forget this imagery")).clicked() {
-                            forget = Some(i);
-                        }
-                    });
-                }
-                if let Some(i) = forget {
-                    imagery.forget_custom(i);
-                }
-                if let Some(i) = edit {
-                    imagery.edit_custom(i);
-                    ui.close();
-                }
-                if add_custom.is_some() {
-                    ui.close();
-                }
-                ui.separator();
-                if ui
-                    .add_enabled(self.earth, egui::Button::new(icons::with("library", tr("Imagery for this area…"))))
-                    .on_hover_text(tr("Aerial photos and maps from the editor-layer-index"))
-                    .on_disabled_hover_text(tr("Aerial photos and maps are of real places, and this map's places aren't on Earth"))
-                    .clicked()
-                {
+            let open = crate::theme::collapsible_with(ui, "layers.imagery", tr("Imagery"), Some(imagery_n), true, |ui| {
+                if ui.add(add_button()).on_hover_text(tr("Add imagery")).clicked() {
                     imagery.browser.open = true;
-                    ui.close();
                 }
-                if ui.button(icons::with("link", tr("From an address…"))).on_hover_text(tr("Tiles or a WMS of your own, by their address")).clicked() {
-                    imagery.address.open = true;
-                    ui.close();
+                if crate::imagery_sets::menu(ui, imagery) {
+                    self.offset_open = None;
                 }
-            }) {
+            });
+            let n = imagery.layers.len();
+            if open {
                 for i in (0..n).rev() {
                     let (name, visible, mut opacity) = {
                         let l = &imagery.layers[i];
@@ -931,10 +888,6 @@ impl Outliner {
             }
             if let Some(i) = ask_offsets {
                 imagery.ask_offsets(i, ui.ctx());
-            }
-            if let Some(c) = add_custom.and_then(|i| imagery.custom.get(i)) {
-                let s = std::sync::Arc::new(imagery::Source::custom(c));
-                imagery.add(s);
             }
 
             let Overlays { photos, notes, scale, notes_server, me } = overlays;
@@ -1115,9 +1068,9 @@ impl Outliner {
                 .map(|r| {
                     let p = mapache_core::Prim::Relation(r);
                     let kind = crate::props::relation_kind(editor, ds, p);
-                    let name = ds.label(p);
+                    let name = crate::props::called(ds, p);
                     let icon = icons::relation(ds, p);
-                    let key = format!("{name} {kind}");
+                    let key = format!("{name} {kind} {}", crate::props::superroute_word(ds, r));
                     let missing = ds.members_to_download(r).0.len();
                     RelRow { rel: r, icon, name, kind, key, missing }
                 })
@@ -1182,6 +1135,7 @@ impl Outliner {
             });
         }
         let q = crate::i18n::Search::new(&self.rels_filter);
+        let found = |i: usize| q.finds(&rows[i].key) || q.finds_id(&ds.osm_id(mapache_core::Prim::Relation(rows[i].rel)).to_string());
         let mut shown: Vec<Shown> = Vec::new();
         let tree_from = |shown: &mut Vec<Shown>, starts: &[usize], top: usize| {
             let mut stack: Vec<(usize, usize, Vec<usize>)> = starts.iter().rev().map(|&i| (i, top, Vec::new())).collect();
@@ -1207,13 +1161,13 @@ impl Outliner {
                     }
                 }
             }
-            (false, true) => shown.extend((0..rows.len()).filter(|&i| q.finds(&rows[i].key)).map(|i| Shown::Rel(i, 0, false, false))),
+            (false, true) => shown.extend((0..rows.len()).filter(|&i| found(i)).map(|i| Shown::Rel(i, 0, false, false))),
             (false, false) => {
                 for (g, group) in tree.groups.iter().enumerate() {
-                    let found: Vec<usize> = group.rows.iter().copied().filter(|&i| q.finds(&rows[i].key)).collect();
-                    if !found.is_empty() {
-                        shown.push(Shown::Kind(g, found.len(), None));
-                        shown.extend(found.into_iter().map(|i| Shown::Rel(i, 1, false, false)));
+                    let matches: Vec<usize> = group.rows.iter().copied().filter(|&i| found(i)).collect();
+                    if !matches.is_empty() {
+                        shown.push(Shown::Kind(g, matches.len(), None));
+                        shown.extend(matches.into_iter().map(|i| Shown::Rel(i, 1, false, false)));
                     }
                 }
             }
@@ -1310,11 +1264,11 @@ impl Outliner {
             let font = egui::TextStyle::Body.resolve(child.style());
             job.append(&row.name, 0.0, egui::TextFormat::simple(font.clone(), child.visuals().text_color()));
             job.append(&row.kind, 6.0, egui::TextFormat::simple(font, child.visuals().weak_text_color()));
-            child.add(egui::Label::new(job).truncate().selectable(false));
+            child.add(egui::Label::new(job).truncate().show_tooltip_when_elided(false).selectable(false));
             if resp.hovered() && active {
                 hover = Some(p);
             }
-            let resp = resp.on_hover_text(format!("{} · {}\n{}", row.name, row.kind, tr("Click: select · double-click: select and frame")));
+            let resp = resp.on_hover_text(format!("{} · {}\n{id}\n{}", row.name, row.kind, tr("Click: select · double-click: select and frame")));
             if let Some(c) = crate::object_menu::show(&resp, ds, &web, p) {
                 if !active {
                     calls.push(ActionCall::new("layer.activate", json!({ "index": index })));
@@ -1495,10 +1449,13 @@ impl Outliner {
     }
 }
 
+fn add_button() -> egui::Button<'static> {
+    egui::Button::new(RichText::new(icons::icon("plus")).size(crate::theme::size::ROW_ICON)).frame(false)
+}
+
 fn section_header(ui: &mut egui::Ui, id: &str, title: &str, add_tip: &str, count: Option<usize>, add: impl FnOnce(&mut egui::Ui)) -> bool {
     crate::theme::collapsible_with(ui, &format!("layers.{id}"), title, count, true, |ui| {
-        let button = egui::Button::new(RichText::new(icons::icon("plus")).size(crate::theme::size::ROW_ICON)).frame(false);
-        crate::ui::menu_with(ui, button, false, add).response.on_hover_text(add_tip);
+        crate::ui::menu_with(ui, add_button(), false, add).response.on_hover_text(add_tip);
     })
 }
 
@@ -1794,7 +1751,7 @@ fn in_context(ds: &mapache_core::DataSet, issue: &mapache_validator::Issue) -> (
     {
         said = format!("{said} · {k}={v}");
     }
-    let around: Vec<String> = issue.prims[fault.len()..].iter().map(|&p| ds.title(p).unwrap_or_else(|| ds.osm_id(p).to_string())).collect();
+    let around: Vec<String> = issue.prims[fault.len()..].iter().map(|&p| crate::props::called(ds, p)).collect();
     (said, around.join(", "))
 }
 

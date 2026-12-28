@@ -1725,7 +1725,7 @@ impl Props {
             });
             ui.label(crate::theme::hint(trn("{n} object in focus", "{n} objects in focus", only.len())));
             if let [id] = &only[..] {
-                let name = editor.layer().and_then(|l| l.ds.find(*id).map(|p| l.ds.label(p))).unwrap_or_else(|| id.to_string());
+                let name = editor.layer().and_then(|l| l.ds.find(*id).map(|p| called(&l.ds, p))).unwrap_or_else(|| id.to_string());
                 ui.label(crate::theme::hint(name));
             }
             ui.add_space(crate::theme::space::XS);
@@ -2618,7 +2618,7 @@ fn relations_found<'a>(found: &'a mut Option<RelFound>, editor: &Editor, l: &map
     let key = (l.uid, ds.generation(), crate::i18n::current(), q.to_string());
     if found.as_ref().is_none_or(|c| c.0 != key) {
         let ql = crate::i18n::Search::new(q);
-        let list = ds.relation_indices().filter(|&r| ds.is_live(Prim::Relation(r)) && ql.finds(&format!("{} {}", relation_label(editor, ds, r), ds.osm_id(Prim::Relation(r))))).collect();
+        let list = ds.relation_indices().filter(|&r| ds.is_live(Prim::Relation(r)) && (ql.finds(&format!("{} {}", relation_label(editor, ds, r), superroute_word(ds, r))) || ql.finds_id(&ds.osm_id(Prim::Relation(r)).to_string()))).collect();
         *found = Some((key, list));
     }
     found.as_ref().map_or(&[], |c| &c.1)
@@ -2627,7 +2627,12 @@ fn relations_found<'a>(found: &'a mut Option<RelFound>, editor: &Editor, l: &map
 type RelFound = ((u64, u64, &'static str, String), Vec<mapache_core::RelIdx>);
 
 pub(crate) fn kind_of(editor: &Editor, ds: &DataSet, p: Prim) -> Option<String> {
-    editor.presets.match_prim(ds, p).map(|r| kind_named(editor, r, mapache_presets::is_superroute(ds, p)))
+    let superroute = mapache_presets::is_superroute(ds, p);
+    editor.presets.match_prim(ds, p).map(|r| kind_named(editor, r, superroute && editor.presets.get(r).tags.len() == 1))
+}
+
+pub(crate) fn superroute_word(ds: &DataSet, r: mapache_core::RelIdx) -> &'static str {
+    if mapache_presets::is_superroute(ds, Prim::Relation(r)) { tr("Superroute") } else { "" }
 }
 
 pub(crate) fn kind_named(editor: &Editor, r: PresetRef, superroute: bool) -> String {
@@ -4368,9 +4373,23 @@ enum Edited {
     Changed(String),
 }
 
-fn title(ds: &DataSet, p: Prim) -> Option<String> {
+const VIA_SHOWN: usize = 2;
+
+pub(crate) fn called(ds: &DataSet, p: Prim) -> String {
+    title(ds, p).unwrap_or_else(|| ds.osm_id(p).to_string())
+}
+
+pub(crate) fn title(ds: &DataSet, p: Prim) -> Option<String> {
     let tag = |k: &str| ds.tag(p, k).map(str::trim).filter(|v| !v.is_empty());
-    let title = ds.title(p);
+    let via = tag("via").filter(|_| matches!(p, Prim::Relation(_)) && tag("name").is_none()).map(|v| {
+        let places: Vec<&str> = v.split(';').map(str::trim).filter(|x| !x.is_empty()).collect();
+        format!("{}{}", places[..places.len().min(VIA_SHOWN)].join(", "), if places.len() > VIA_SHOWN { "…" } else { "" })
+    });
+    let title = match (ds.title(p), via.filter(|v| !v.is_empty())) {
+        (Some(route), Some(places)) => Some(trf("{route} via {places}", &[("route", &route), ("places", &places)])),
+        (None, Some(places)) => Some(trf("Via {places}", &[("places", &places)])),
+        (title, None) => title,
+    };
     match tag("stage").filter(|s| matches!(p, Prim::Relation(_)) && !tag("name").is_some_and(|n| mapache_core::text::says(n, s))) {
         Some(stage) => Some(match title {
             Some(t) => trf("{name}, stage {stage}", &[("name", &t), ("stage", &stage)]),
@@ -4380,17 +4399,24 @@ fn title(ds: &DataSet, p: Prim) -> Option<String> {
     }
 }
 
-fn member_card(ui: &mut egui::Ui, ds: &DataSet, p: Prim, label: &str) {
+fn card_tags(keys: &[&str]) -> Vec<usize> {
     const MOST: usize = 12;
+    (0..keys.len()).filter(|&i| i < MOST || keys[i] == "via").collect()
+}
+
+fn member_card(ui: &mut egui::Ui, ds: &DataSet, p: Prim, label: &str) {
     ui.set_max_width(crate::ui::width::INPUT_MD);
     ui.label(RichText::new(label).strong());
     ui.label(crate::theme::hint(ds.osm_id(p).to_string()));
     let tags = ds.tags(p);
-    for (k, v) in tags.iter().take(MOST) {
-        ui.add(egui::Label::new(RichText::new(format!("{}={}", ds.str(*k), ds.str(*v))).monospace()).truncate());
+    let keys: Vec<&str> = tags.iter().map(|(k, _)| ds.str(*k)).collect();
+    let shown = card_tags(&keys);
+    for &i in &shown {
+        let tag = egui::Label::new(RichText::new(format!("{}={}", keys[i], ds.str(tags[i].1))).monospace());
+        ui.add(if keys[i] == "via" { tag.wrap() } else { tag.truncate() });
     }
-    if tags.len() > MOST {
-        ui.label(crate::theme::hint(crate::i18n::trn("and {n} more", "and {n} more", tags.len() - MOST)));
+    if shown.len() < tags.len() {
+        ui.label(crate::theme::hint(crate::i18n::trn("and {n} more", "and {n} more", tags.len() - shown.len())));
     }
 }
 
@@ -4730,12 +4756,27 @@ mod tests {
             (rel(&[("ref", "GR 5"), ("name", "Lakes Way"), ("stage", "3")]), Some("GR 5 · Lakes Way, stage 3")),
             (rel(&[("name", "Lakes Way 3"), ("stage", "3")]), Some("Lakes Way 3")),
             (rel(&[("stage", "3")]), Some("Stage 3")),
+            (rel(&[("from", "Massy"), ("via", "Chartres"), ("to", "Vouvray")]), Some("Massy → Vouvray via Chartres")),
+            (rel(&[("from", "Paris"), ("via", "Malakoff; Chatillon;Antony;Massy"), ("to", "Igny"), ("stage", "2")]), Some("Paris → Igny via Malakoff, Chatillon…, stage 2")),
+            (rel(&[("via", "Porte Cailhau")]), Some("Via Porte Cailhau")),
+            (rel(&[("via", " ; ")]), None),
+            (rel(&[("ref", "12"), ("via", "Antony")]), Some("12 via Antony")),
+            (rel(&[("name", "Lakes Way"), ("via", "Antony")]), Some("Lakes Way")),
             (road, Some("Coast Road")),
             (plain, Some("A-7")),
         ];
         for (p, want) in cases {
             assert_eq!(title(&b.ds, p).as_deref(), want);
         }
+    }
+
+    #[test]
+    fn a_card_always_shows_via() {
+        let mut keys = vec!["k"; 14];
+        assert_eq!(card_tags(&keys), (0..12).collect::<Vec<_>>());
+        keys[13] = "via";
+        assert_eq!(card_tags(&keys), (0..12).chain([13]).collect::<Vec<_>>());
+        assert_eq!(card_tags(&["from", "via"]), [0, 1]);
     }
 
     #[test]

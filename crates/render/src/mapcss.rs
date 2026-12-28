@@ -278,6 +278,15 @@ pub struct WayLook {
     pub order: f32,
 }
 
+impl WayLook {
+    pub fn unedged(mut self) -> WayLook {
+        let width = self.width;
+        self.casing = None;
+        self.extra.retain(|x| !x.below || x.offset != 0.0 || x.width <= width);
+        self
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NodeLook {
     pub color: Rgba,
@@ -1162,6 +1171,74 @@ mod tests {
     fn built_in_styles_load() {
         assert!(Style::dark().rule_count() > 20);
         assert!(Style::light().palette.light);
+    }
+
+    #[test]
+    fn bridges_and_tunnels_stand_out() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let ends = [b.point(0.0, 0.0), b.point(0.0, 0.001)];
+        let mut way = |tags: &[(&str, &str)]| Prim::Way(b.way(&ends, tags));
+        let motorway = way(&[("highway", "motorway")]);
+        let plain = [way(&[("highway", "path")]), way(&[("highway", "path"), ("bridge", "no")]), way(&[("highway", "path"), ("tunnel", "no")])];
+        let bridges = [way(&[("highway", "path"), ("bridge", "yes")]), way(&[("railway", "rail"), ("bridge", "viaduct")]), way(&[("waterway", "canal"), ("bridge", "aqueduct")])];
+        let tunnels = [way(&[("highway", "primary"), ("tunnel", "yes")]), way(&[("railway", "subway"), ("tunnel", "yes")]), way(&[("waterway", "stream"), ("tunnel", "culvert")])];
+        let ds = b.done();
+        for style in [Style::dark(), Style::light()] {
+            assert_eq!(style.skipped, 0, "{:?}", style.warnings);
+            let near = |p| style.way_at(&ds, p, Some(16)).unwrap();
+            for p in plain {
+                assert_eq!(near(p), near(plain[0]));
+                assert!(near(p).extra.is_empty() && near(p).dashes.is_none());
+            }
+            for p in bridges {
+                let look = near(p);
+                assert!(look.layer > near(motorway).layer);
+                let [edge, gap] = &look.extra[..] else { panic!("{:?}", look.extra) };
+                assert!(edge.below && gap.below && edge.width > gap.width && gap.width > look.width);
+            }
+            for p in tunnels {
+                let look = near(p);
+                assert!(look.dashes.is_some() && look.color[3] < 255 && look.layer <= near(motorway).layer);
+            }
+            assert_eq!(style.way_at(&ds, bridges[0], Some(15)), style.way_at(&ds, plain[0], Some(15)));
+        }
+    }
+
+    #[test]
+    fn ticks_on_the_low_side() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let ends = [b.point(0.0, 0.0), b.point(0.0, 0.001)];
+        let mut way = |tags: &[(&str, &str)]| Prim::Way(b.way(&ends, tags));
+        let low = [
+            ("barrier", "retaining_wall"),
+            ("barrier", "city_wall"),
+            ("barrier", "kerb"),
+            ("natural", "cliff"),
+            ("natural", "earth_bank"),
+            ("man_made", "embankment"),
+            ("waterway", "weir"),
+        ]
+        .map(|t| way(&[t]));
+        let plain = [
+            way(&[("barrier", "city_wall"), ("two_sided", "yes")]),
+            way(&[("waterway", "weir"), ("area", "yes")]),
+            way(&[("barrier", "wall")]),
+            way(&[("barrier", "fence")]),
+            way(&[("barrier", "guard_rail")]),
+        ];
+        let ds = b.done();
+        for style in [Style::dark(), Style::light()] {
+            assert_eq!(style.skipped, 0, "{:?}", style.warnings);
+            for p in low {
+                let look = style.way_at(&ds, p, Some(16)).unwrap();
+                let [ticks] = &look.extra[..] else { panic!("{:?}", look.extra) };
+                assert!(ticks.offset < 0.0 && ticks.dashes.is_some(), "on the right: {ticks:?}");
+                assert!(style.way_at(&ds, p, Some(15)).unwrap().extra.is_empty());
+            }
+            for p in plain {
+                assert!(style.way_at(&ds, p, Some(16)).unwrap().extra.is_empty());
+            }
+        }
     }
 
     #[test]

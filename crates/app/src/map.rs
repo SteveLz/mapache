@@ -2834,25 +2834,17 @@ impl MapView {
         });
     }
 
+    pub fn lanes_painted(&self, editor: &Editor) -> bool {
+        self.scale <= self.lanes_scale && self.lanes_drawn(editor)
+    }
+
     fn lanes_drawn(&self, editor: &Editor) -> bool {
         self.show_lanes && editor.modules().any(|(m, on)| on && m.id == "lanes")
     }
 
     fn lanes_of(&self, ds: &DataSet, w: WayIdx) -> Option<(mapache_mod_lanes::tags::Lanes, f32, f32, f32)> {
-        let p = Prim::Way(w);
-        if !mapache_mod_lanes::is_drawn(ds, w)
-            || !ds.tag_pairs(p).any(|(k, _)| k.contains("lanes") || k.starts_with("cycleway") || k.starts_with("parking:") || k.starts_with("shoulder"))
-        {
-            return None;
-        }
-        let fade = self.filter_fade(ds, p)?;
-        let l = mapache_mod_lanes::tags::read(ds, w);
-        let has_side_feat = l.cycle.iter().any(|c| matches!(c.as_deref(), Some("lane" | "track" | "shared_lane" | "share_busway")))
-            || l.parking.iter().any(|p| p.parks() || p.restriction.is_some())
-            || l.shoulder.iter().any(|&s| s);
-        if !l.tagged && (l.cycle_path || !has_side_feat) {
-            return None;
-        }
+        let fade = self.filter_fade(ds, Prim::Way(w))?;
+        let l = lanes_to_paint(ds, w)?;
         let default_m = mapache_mod_lanes::lane_width_for(ds, w, &l);
         Some((l, default_m, default_m / self.scale as f32, fade))
     }
@@ -4234,6 +4226,19 @@ fn follow_next(ds: &DataSet, a: NodeIdx, b: NodeIdx) -> Option<NodeIdx> {
         };
         step(ib, fwd).map(|i| ring[i]).filter(|&n| n != a)
     })
+}
+
+pub(crate) fn lanes_to_paint(ds: &DataSet, w: WayIdx) -> Option<mapache_mod_lanes::tags::Lanes> {
+    if !mapache_mod_lanes::is_drawn(ds, w)
+        || !ds.tag_pairs(Prim::Way(w)).any(|(k, _)| k.contains("lanes") || k.starts_with("cycleway") || k.starts_with("parking:") || k.starts_with("shoulder"))
+    {
+        return None;
+    }
+    let l = mapache_mod_lanes::tags::read(ds, w);
+    let has_side_feat = l.cycle.iter().any(|c| matches!(c.as_deref(), Some("lane" | "track" | "shared_lane" | "share_busway")))
+        || l.parking.iter().any(|p| p.parks() || p.restriction.is_some())
+        || l.shoulder.iter().any(|&s| s);
+    (l.tagged || (!l.cycle_path && has_side_feat)).then_some(l)
 }
 
 pub(crate) fn level(ds: &DataSet, w: WayIdx) -> i32 {
