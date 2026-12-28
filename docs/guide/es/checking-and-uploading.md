@@ -26,7 +26,14 @@ vía que ahora empieza o termina a mitad de otra, o vías que ya no llevan
 a ninguna parte. No se avisa de los huecos que la ruta ya tenía ni de
 los miembros que no están descargados, porque es habitual que las rutas
 estén mapeadas o descargadas a medias. Al deshacer la edición, el aviso
-desaparece. La lista de miembros de la relación muestra todos los
+desaparece. Al acortar, alargar o borrar la primera o la última vía de
+una ruta no queda ningún hueco, pero la ruta ya no llega adonde llegaba:
+la pestaña avisa con *Extremo de una ruta movido por tus ediciones* e
+indica a cuántos metros. No avisa si cambias tú los miembros de la ruta
+(al agregar una vía al final o quitar la última), ni si ese extremo no
+está descargado. Si el camino sí continúa más allá de la ruta, divídelo
+ahí y deja el tramo nuevo fuera de la ruta. La lista de miembros de la
+relación muestra todos los
 cortes, viejos y nuevos, en su columna de continuidad. Una superruta
 (una ruta larga hecha de rutas) se revisa igual, entre sus rutas: si una
 ya no empieza donde termina la anterior, es un hueco. Una ruta con
@@ -96,7 +103,8 @@ cualquier objeto que selecciones, lo hayas editado o no.
 
 **Revisar y subir** (el botón de la nube, `Ctrl+⇧+U` / `⇧⌘U`) lista los
 objetos creados, modificados y borrados, los resalta en el mapa, muestra
-el resultado del validador (los errores impiden subir) y propone un
+el resultado del validador (los errores impiden subir), nombra las rutas
+que tus ediciones cortaron o cuyo extremo movieron, y propone un
 comentario para el conjunto de cambios. Bajo **Fuente**, sugiere las
 imágenes de fondo que tuviste visibles mientras editabas (sin incluir
 mapas dibujados a partir de OSM): haz clic en una para añadirla.

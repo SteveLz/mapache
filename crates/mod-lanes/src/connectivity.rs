@@ -83,7 +83,8 @@ pub struct Arm {
     pub bw: bool,
     pub turns_in: Vec<Turns>,
     pub tagged: bool,
-    pub dir: (f64, f64),
+    pub dir: [f64; 2],
+    pub away: [f64; 2],
     pub width: f32,
     pub x_in: Vec<f32>,
     pub x_out: Vec<f32>,
@@ -93,6 +94,7 @@ pub struct Arm {
 pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
     let mut arms = Vec::new();
     let mut through = 0;
+    let flat = mapache_core::geodesy::Flat::new(ds.coord(n));
     for w in ds.parent_ways(n) {
         if !crate::is_road(ds, w) {
             continue;
@@ -107,10 +109,7 @@ pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
         let (din, dout) = if last { ("forward", "backward") } else { ("backward", "forward") };
         let (inward, outward) = (l.dir(din), l.dir(dout));
         let s = if last { -1.0 } else { 1.0 };
-        let o = ds.coord(n).project();
-        let q = ds.coord(if last { nodes[nodes.len() - 2] } else { nodes[1] }).project();
-        let (dx, dy) = (q.x - o.x, q.y - o.y);
-        let len = (dx * dx + dy * dy).sqrt().max(1e-9);
+        let Some(line) = out_of(ds, &flat, w, n) else { continue };
         arms.push(Arm {
             way: w,
             ends_here: last,
@@ -119,7 +118,8 @@ pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
             bw: l.both_ways > 0,
             turns_in: inward.iter().map(|x| x.turns.clone()).collect(),
             tagged: l.tagged,
-            dir: (dx / len, dy / len),
+            dir: unit(line[1]),
+            away: away(&line),
             width: l.total().max(1) as f32,
             x_in: (0..inward.len()).map(|i| s * l.lane_x(din, i)).collect(),
             x_out: (0..outward.len()).map(|i| s * l.lane_x(dout, i)).collect(),
@@ -223,60 +223,29 @@ fn far_end(ds: &DataSet, n: NodeIdx, via: &[Prim], to: WayIdx) -> Option<NodeIdx
     ds.way(to).nodes.contains(&end).then_some(end)
 }
 
-#[derive(Clone, Debug)]
-pub struct Placed {
-    pub from: [f64; 2],
-    pub from_dir: [f64; 2],
-    pub to: [f64; 2],
-    pub to_dir: [f64; 2],
-    pub optional: bool,
-}
-
-pub fn placed(ds: &DataSet, n: NodeIdx, stop: &dyn Fn(WayIdx) -> f64) -> Vec<Placed> {
-    let flat = mapache_core::geodesy::Flat::new(ds.coord(n));
-    let lane = |w: WayIdx, toward: bool, id: LaneId| -> Option<((f64, f64), (f64, f64))> {
-        let LaneId::N(i) = id else { return None };
-        let nodes = &ds.way(w).nodes;
-        let last = nodes[nodes.len() - 1] == n;
-        if nodes.len() < 2 || (!last && nodes[0] != n) {
-            return None;
-        }
-        let other = if last { nodes[nodes.len() - 2] } else { nodes[1] };
-        let [dx, dy] = flat.to_xy(ds.coord(other));
-        let len = (dx * dx + dy * dy).sqrt().max(1e-9);
-        let away = (dx / len, dy / len);
-        let run = if last { (-away.0, -away.1) } else { away };
-        let right = (run.1, -run.0);
-        let l = tags::read(ds, w);
-        let dir = if last == toward { "forward" } else { "backward" };
-        if i as usize > l.dir(dir).len() {
-            return None;
-        }
-        let x = l.lane_x(dir, i as usize - 1) as f64 * crate::lane_width_for(ds, w, &l) as f64;
-        Some((away, (right.0 * x, right.1 * x)))
-    };
-    let point = |(away, side): ((f64, f64), (f64, f64)), m: f64| {
-        let (lat, lon) = flat.to_deg([away.0 * m + side.0, away.1 * m + side.1]);
-        [lat, lon]
-    };
-    let mut out = Vec::new();
-    for (from, to, value) in at(ds, n) {
-        let Ok(links) = parse(&value) else { continue };
-        for (f, tos) in links {
-            let Some(a) = lane(from, true, f) else { continue };
-            for (t, optional) in tos {
-                let Some(b) = lane(to, false, t) else { continue };
-                out.push(Placed { from: point(a, stop(from)), from_dir: [-a.0 .0, -a.0 .1], to: point(b, stop(to)), to_dir: [b.0 .0, b.0 .1], optional });
-            }
-        }
+pub fn out_of(ds: &DataSet, flat: &mapache_core::geodesy::Flat, w: WayIdx, n: NodeIdx) -> Option<Vec<crate::junction::P>> {
+    let nodes = &ds.way(w).nodes;
+    let mut line: Vec<_> = nodes.iter().map(|&x| flat.to_xy(ds.coord(x))).collect();
+    if nodes.len() < 2 {
+        return None;
     }
-    out
+    if nodes[nodes.len() - 1] == n {
+        line.reverse();
+    } else if nodes[0] != n {
+        return None;
+    }
+    Some(line)
 }
 
-pub fn paths(ds: &DataSet, n: NodeIdx) -> Vec<Vec<[f64; 2]>> {
-    let near = placed(ds, n, &|_| 5.0);
-    let far = placed(ds, n, &|_| 14.0);
-    near.iter().zip(far).map(|(a, b)| vec![b.from, a.from, a.to, b.to]).collect()
+fn away(line: &[crate::junction::P]) -> [f64; 2] {
+    let end = crate::junction::length(line).min(40.0);
+    let (a, b) = (crate::junction::along(line, end / 4.0).0, crate::junction::along(line, end).0);
+    unit([b[0] - a[0], b[1] - a[1]])
+}
+
+fn unit(d: [f64; 2]) -> [f64; 2] {
+    let len = d[0].hypot(d[1]).max(1e-9);
+    [d[0] / len, d[1] / len]
 }
 
 pub fn rank(ds: &DataSet, w: WayIdx) -> (u8, usize, usize) {
@@ -553,6 +522,18 @@ mod tests {
     }
 
     #[test]
+    fn a_junction_with_a_bus_lane_against_a_one_way_road() {
+        let (mut ds, j, [w1, ..]) = junction();
+        let tags = ds.tags_with(Prim::Way(w1), [("lanes", Some("3")), ("lanes:psv:backward", Some("1"))]);
+        ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w1), tags }]);
+        let (arms, _) = arms(&ds, j);
+        let arm = arms.iter().find(|a| a.way == w1).unwrap();
+        assert_eq!((arm.lanes_in, arm.lanes_out), (2, 1));
+        assert_eq!((&arm.x_in[..], &arm.x_out[..]), (&[0.0, -1.0][..], &[1.0][..]));
+        assert!(crate::inspect_junction(&ds, j).is_some());
+    }
+
+    #[test]
     fn the_main_road_goes_through() {
         let (mut ds, j, [w1, w2, w3]) = junction();
         let mut t = through(&ds, j);
@@ -657,9 +638,9 @@ mod tests {
         let (arms, through) = arms(&ds, j);
         assert_eq!((arms.len(), through), (3, 0));
         assert_eq!((arms[0].lanes_in, arms[0].lanes_out), (2, 0));
-        assert!(arms[0].dir.0 < -0.99);
+        assert!(arms[0].dir[0] < -0.99);
         assert_eq!(arms[0].x_in, vec![0.5, -0.5]);
-        assert!(arms[1].dir.1 > 0.99);
+        assert!(arms[1].dir[1] > 0.99);
         assert_eq!((arms[1].x_in.clone(), arms[1].x_out.clone()), (vec![-0.5], vec![0.5]));
         let out = ConnectLanes.run(&mut ds, &[], &json!({ "node": "n2", "from": "w100", "to": "w200", "value": "1:1|2:(1)" })).unwrap();
         ds.apply_all(out.command.edits);

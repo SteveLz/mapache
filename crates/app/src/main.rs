@@ -62,6 +62,7 @@ mod session;
 mod settings_ui;
 mod tag_hints;
 mod junction_ui;
+mod connections_ui;
 mod lanes_ui;
 mod lanes_marks;
 mod lanes_mesh;
@@ -2990,6 +2991,7 @@ impl App {
             repeat_arrows: !s.lanes_one_arrow,
             arrow_every: s.lanes_arrow_every.map_or(lanes_mesh::ARROW_EVERY_M, |m| m.clamp(*settings_ui::LANES_ARROW_EVERY.start(), *settings_ui::LANES_ARROW_EVERY.end())),
             sign_lines: !s.lanes_no_sign_lines,
+            connections: true,
         };
         self.map.lanes_look = look;
         self.map.lanes_scale = map::lanes_scale(&s.lanes_zoom);
@@ -4397,6 +4399,9 @@ impl eframe::App for App {
             }
             if let Some((way, dir, i)) = self.debug.lane_pick.take() {
                 lanes_ui::set_picked(ui.ctx(), &way, Some((dir, i)));
+            }
+            if let Some((node, way, lane)) = self.debug.connection_pick.take() {
+                connections_ui::set_picked(ui.ctx(), &node, connections_ui::Pick { way, lane: lane.map(mapache_mod_lanes::connectivity::LaneId::N) });
             }
             if let Some([a, b, c, d]) = self.debug.area {
                 let (p, q) = (mapache_core::geo::project(a, b), mapache_core::geo::project(c, d));

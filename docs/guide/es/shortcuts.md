@@ -62,6 +62,10 @@ estilo de JOSM**.
 | Historial de OSM del objeto seleccionado | `H` | `H` |
 | Nueva nota de OSM (con la capa de notas visible) | `N` | `N` |
 
+En el panel derecho, `Tab` pasa de la casilla de texto de un campo a la
+siguiente y `⇧Tab` a la anterior; en la tabla de etiquetas, `Tab` pasa de
+una clave a su valor y de ahí a la siguiente clave.
+
 ## Dibujo, geometría y topología
 
 | Comando | Atajo |

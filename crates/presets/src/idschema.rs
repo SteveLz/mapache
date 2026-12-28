@@ -37,10 +37,11 @@ fn tags(v: &Value) -> BTreeMap<String, String> {
 
 fn kind(t: &str) -> FieldKind {
     match t {
-        "combo" | "typeCombo" | "directionalCombo" | "networkCombo" => FieldKind::Combo,
+        "combo" | "typeCombo" | "networkCombo" => FieldKind::Combo,
         "radio" => FieldKind::Radio,
         "structureRadio" => FieldKind::Structure,
         "access" => FieldKind::Access,
+        "directionalCombo" => FieldKind::Sides,
         "check" | "defaultCheck" | "onewayCheck" => FieldKind::Check,
         "semiCombo" => FieldKind::MultiCombo,
         "number" | "integer" | "roadspeed" | "roadheight" => FieldKind::Number,
@@ -142,7 +143,7 @@ pub fn import_localized(presets_json: &str, fields_json: &str, en_json: &str, lo
             options = option_labels.keys().cloned().collect();
         }
         let keys = match k {
-            FieldKind::Address | FieldKind::Structure | FieldKind::Checks | FieldKind::Wikidata | FieldKind::Access => strs(&f["keys"]),
+            FieldKind::Address | FieldKind::Structure | FieldKind::Checks | FieldKind::Wikidata | FieldKind::Access | FieldKind::Sides => strs(&f["keys"]),
             _ => Vec::new(),
         };
         let requires = f["prerequisiteTag"].as_object().map(|r| crate::Requires {

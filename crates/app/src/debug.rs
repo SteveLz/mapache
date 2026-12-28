@@ -45,6 +45,7 @@ pub struct Debug {
     pub palette: Option<String>,
     pub radial: Option<egui::Pos2>,
     pub lane_pick: Option<(String, String, usize)>,
+    pub connection_pick: Option<(String, String, Option<u32>)>,
     pub members_pick: Option<Vec<usize>>,
     pub members_mode: bool,
     pub imagery: Option<usize>,
@@ -85,6 +86,10 @@ impl Debug {
             lane_pick: var("MAPACHE_LANE_PICK").and_then(|s| {
                 let v: Vec<&str> = s.split(':').collect();
                 Some((v.first()?.to_string(), v.get(1)?.to_string(), v.get(2)?.parse().ok()?))
+            }),
+            connection_pick: var("MAPACHE_CONNECTION_PICK").and_then(|s| {
+                let v: Vec<&str> = s.split(':').collect();
+                Some((v.first()?.to_string(), v.get(1)?.to_string(), v.get(2).and_then(|l| l.parse().ok()).filter(|&l| l > 0)))
             }),
             imagery: var("MAPACHE_IMAGERY").and_then(|s| s.parse().ok()),
             imagery_added: false,

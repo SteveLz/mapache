@@ -70,11 +70,15 @@ fn a_turning_lanes_arrows_along_it() {
 }
 
 fn one_way_road(more: &[(&str, &str)], look: Look) -> (LaneMesh, f32) {
+    one_way_road_of(200.0, more, look)
+}
+
+fn one_way_road_of(long: f64, more: &[(&str, &str)], look: Look) -> (LaneMesh, f32) {
     use mapache_core::{LatLon, Meta};
     let deg = |m: f64| m / 111_319.49;
     let mut ds = DataSet::new();
-    let a = ds.load_node(Meta { id: 1, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, deg(-100.0)));
-    let b = ds.load_node(Meta { id: 2, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, deg(100.0)));
+    let a = ds.load_node(Meta { id: 1, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, deg(-long / 2.0)));
+    let b = ds.load_node(Meta { id: 2, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, deg(long / 2.0)));
     let mut tags = vec![("highway", "secondary"), ("oneway", "yes"), ("lanes", "2")];
     tags.extend_from_slice(more);
     let t = ds.make_tags(tags);
@@ -97,6 +101,50 @@ fn bus_and_bike_lanes_in_the_colours_set() {
     let (set, _) = one_way_road(&tags, Look { bus: blue, bike: Color32::from_rgb(200, 40, 30), ..Look::default() });
     assert!(has(&set, on_asphalt(blue, 0.75)) && has(&set, on_asphalt(Color32::from_rgb(200, 40, 30), 0.85)));
     assert!(!has(&set, on_asphalt(lanes_ui::BUS_RED, 0.75)), "not the usual red too");
+}
+
+#[test]
+fn taxis_are_painted_where_they_may_use_the_bus_lane() {
+    let marks = |more: &[(&str, &str)]| drawn_in(&one_way_road(more, Look::default()).0, MARK..MARK + 1);
+    let (bus, taxi) = (marks(&[("bus:lanes", "yes|designated")]), marks(&[("psv:lanes", "yes|designated")]));
+    assert!(taxi.len() > bus.len());
+    assert_eq!(marks(&[("psv:lanes", "yes|designated"), ("taxi", "no")]), bus);
+    let new: Vec<[f32; 2]> = taxi.iter().filter(|v| !bus.contains(v)).map(|v| v.0).collect();
+    let word: Vec<[f32; 2]> = {
+        let plain = marks(&[]);
+        bus.iter().filter(|v| !plain.contains(v)).map(|v| v.0).collect()
+    };
+    let span = |v: &[[f32; 2]], i: usize| v.iter().fold((f32::MAX, f32::MIN), |a, p| (a.0.min(p[i]), a.1.max(p[i])));
+    assert!(span(&new, 0).1 < span(&word, 0).0, "{:?} {:?}", span(&new, 0), span(&word, 0));
+    let middle = |v: &[[f32; 2]]| (span(v, 1).0 + span(v, 1).1) / 2.0;
+    assert!((middle(&new) - middle(&word)).abs() < 0.1);
+    let (mut both, mut alone) = (0, 0);
+    for long in [6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0] {
+        let marks = |more: &[(&str, &str)]| drawn_in(&one_way_road_of(long, more, Look::default()).0, MARK..MARK + 1);
+        let (plain, bus, taxi) = (marks(&[]), marks(&[("bus:lanes", "yes|designated")]), marks(&[("psv:lanes", "yes|designated")]));
+        if taxi == bus {
+            alone += 1;
+            assert_eq!(both, 0, "a longer road has room: {long} m");
+            continue;
+        }
+        both += 1;
+        let words: Vec<[f32; 2]> = taxi.iter().filter(|v| !plain.contains(v)).map(|v| v.0).collect();
+        let (from, to) = span(&words, 0);
+        assert!(from >= -0.1 && to - from <= long as f32, "{long} m: {from} to {to}");
+    }
+    assert!(both > 0 && alone > 0, "{both} {alone}");
+}
+
+#[test]
+fn a_road_only_for_buses_is_red() {
+    let red = rgba(on_asphalt(lanes_ui::BUS_RED, 0.75), 1.0);
+    let reds = |mesh: &LaneMesh| drawn_in(mesh, COLOUR..COLOUR + 1).iter().filter(|v| v.1 == red).count();
+    let only_buses = [("access", "no"), ("psv", "designated")];
+    let ((road, _), (lanes, _), (plain, _)) = (one_way_road(&only_buses, Look::default()), one_way_road(&[("psv:lanes", "designated|designated")], Look::default()), one_way_road(&[], Look::default()));
+    assert!(reds(&road) > 0 && reds(&road) == reds(&lanes) && reds(&plain) == 0);
+    assert_eq!(drawn_in(&road, 0..COLOUR), drawn_in(&plain, 0..COLOUR));
+    let (shared, _) = one_way_road(&[only_buses[0], only_buses[1], ("oneway", "no"), ("lanes", "1")], Look::default());
+    assert!(reds(&shared) > 0);
 }
 
 fn path_across_a_road(path: &[(&str, &str)], which: &[i64]) -> LaneMesh {
@@ -907,6 +955,26 @@ fn a_lane_connection_is_drawn_once_wherever_tiles_meet() {
     }
 }
 
+#[test]
+fn lane_connections_are_hidden_while_a_junctions_are_shown() {
+    let oneway: &[(&str, &str)] = &[("highway", "secondary"), ("oneway", "yes"), ("lanes", "2")];
+    let mut ds = network(&[[0.0, 0.0], [90.0, 0.0], [180.0, 0.0], [90.0, 90.0]], &[(&[0, 1], oneway), (&[1, 2], oneway), (&[3, 1], oneway)]);
+    let via = ds.node_indices().find(|&n| ds.parent_ways(n).len() == 3).unwrap();
+    let t = ds.make_tags([("type", "connectivity"), ("connectivity", "1:1|2:2")]);
+    let members = [(Prim::Way(ds.find_way(100_000).unwrap()), "from"), (Prim::Node(via), "via"), (Prim::Way(ds.find_way(100_001).unwrap()), "to")].map(|(prim, role)| mapache_core::Member { prim, role: ds.intern(role) }).to_vec();
+    ds.load_relation(mapache_core::Meta { id: 1, version: 1, ..Default::default() }, t, members);
+    ds.finish_load();
+    let drawn = |connections: bool| {
+        let laned = |w: WayIdx| (mapache_mod_lanes::tags::read(&ds, w), 3.5, 1.0);
+        let roads = ds.way_indices().map(|w| RoadIn { way: w, lanes: Some(laned(w)) }).collect();
+        let memo = std::cell::RefCell::new(Memo::default());
+        let look = Look { connections, ..Look::default() };
+        let mesh = build(&Input { ds: &ds, origin: EastNorth::new(0.0, 0.0), roads, picked: None, zebras: false, look, own: None, memo: &memo }).mesh;
+        mesh.verts.iter().any(|v| v.color[..3] == [0x4a, 0x90, 0xd9])
+    };
+    assert!(drawn(true) && !drawn(false));
+}
+
 #[derive(PartialEq)]
 struct Drawn {
     content: u64,
@@ -1274,4 +1342,52 @@ fn only_carriageways_alongside_each_other_keep_both_edges() {
         assert!(facing.iter().all(|sides| sides == &[0.0, 0.0]), "{name}: {facing:?}");
         assert!(!drawn, "{name}");
     }
+}
+
+fn unclear_joins<'a>(first: &[(&'a str, &'a str)], then: &[(&'a str, &'a str)], crossed: bool) -> Vec<UnclearJoin> {
+    let road = |tags: &[(&'a str, &'a str)]| -> Vec<(&'a str, &'a str)> { [("highway", "tertiary"), ("oneway", "yes")].iter().chain(tags).copied().collect() };
+    let (a, b, c) = (road(first), road(then), road(&[("lanes", "1")]));
+    let mut ways: Vec<(&[usize], &[(&str, &str)])> = vec![(&[0, 1], &a), (&[1, 2], &b)];
+    if crossed {
+        ways.push((&[1, 3], &c));
+    }
+    let ds = network(&[[-60.0, 0.0], [0.0, 0.0], [60.0, 0.0], [0.0, 60.0]], &ways);
+    let ids: Vec<WayIdx> = (0..ways.len()).map(|i| ds.find_way(100_000 + i as i64).unwrap()).collect();
+    let roads = ids
+        .iter()
+        .map(|&w| {
+            let l = mapache_mod_lanes::tags::read(&ds, w);
+            let m = mapache_mod_lanes::lane_width_for(&ds, w, &l);
+            RoadIn { way: w, lanes: Some((l, m, 1.0)) }
+        })
+        .collect();
+    let memo = std::cell::RefCell::new(Memo::default());
+    build(&Input { ds: &ds, origin: EastNorth::new(0.0, 0.0), roads, picked: None, zebras: false, look: Look::default(), own: None, memo: &memo }).unclear
+}
+
+#[test]
+fn lanes_that_meet_no_one_knows_how_are_marked() {
+    let marks = unclear_joins(&[("lanes", "1")], &[("lanes", "2")], false);
+    let [mark] = &marks[..] else { panic!("one mark: {marks:?}") };
+    assert_eq!(mark.lanes, [1, 2]);
+    assert!(norm(add(mark.ends[0], mark.ends[1])) < 0.01, "either side of the node: {mark:?}");
+    let wide = norm(sub(mark.ends[0], mark.ends[1]));
+    assert!((6.0..7.5).contains(&wide), "across the wider road: {wide}");
+    assert_eq!(unclear_joins(&[("lanes", "2")], &[("lanes", "1")], false).len(), 1);
+    assert_eq!(unclear_joins(&[("lanes", "3")], &[("lanes", "3"), ("placement", "left_of:1")], false).len(), 1);
+}
+
+#[test]
+fn lanes_whose_tags_say_how_they_meet_are_not_marked() {
+    let none = |first: &[(&str, &str)], then: &[(&str, &str)], crossed: bool| {
+        let marks = unclear_joins(first, then, crossed);
+        assert!(marks.is_empty(), "{first:?} into {then:?}: {marks:?}");
+    };
+    none(&[("lanes", "2")], &[("lanes", "2")], false);
+    none(&[("lanes", "1"), ("placement", "left_of:1")], &[("lanes", "2")], false);
+    none(&[("lanes", "1")], &[("lanes", "2"), ("placement", "middle_of:2")], false);
+    none(&[("lanes", "1")], &[("lanes", "3")], false);
+    none(&[("lanes", "1"), ("placement", "transition")], &[("lanes", "2")], false);
+    none(&[], &[("lanes", "2")], false);
+    none(&[("lanes", "1")], &[("lanes", "2")], true);
 }

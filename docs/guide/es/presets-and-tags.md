@@ -54,6 +54,11 @@ Los campos del formulario agilizan los casos de etiquetado más comunes:
 - **Campos de Wikidata** que buscan en vivo y muestran cada elemento por
   su nombre legible.
 - **Campos de fecha** con un botón **Hoy**.
+- **Aceras, carriles bici y aparcamiento** con una lista para cada lado de
+  la calle, izquierdo y derecho según el sentido en que está dibujada la
+  vía. Entienden las distintas formas de etiquetarlo (`sidewalk:left`,
+  `sidewalk:both`, `sidewalk=left`) y escriben `:both` cuando los dos
+  lados son iguales.
 - **Direcciones** con las partes y el orden que se usan en el país del
   objeto: prefectura, distrito urbano y manzana en Japón; calle, número y
   unidad en España; los dos números de la casa en Chequia y Eslovaquia.
@@ -89,6 +94,14 @@ Los campos del formulario agilizan los casos de etiquetado más comunes:
   que en osm.org y JOSM: proceden del pack por defecto **Enlaces de
   etiquetas (tag2link)** en **Ajustes → Packs**, que puedes desactivar
   cuando quieras. Solo se abren URL web, correos y teléfonos.
+
+Mientras escribes en un campo, `Tab` lo guarda y pasa a la siguiente
+casilla de texto, y `⇧Tab` a la anterior, saltándose botones y listas. Si
+has elegido una sugerencia con las flechas, `Tab` la acepta.
+
+**Mostrar … campos más** abre los menos habituales. Un campo que rellenas
+ahí se queda en su sitio mientras trabajas con el objeto; al ocultar la
+lista, o al volver a seleccionar el objeto, aparece con los principales.
 
 Haz clic en el título de cualquier sección del panel derecho (**Campos**,
 **Etiquetas**, **Miembro de**, **Miembros** y los paneles de los

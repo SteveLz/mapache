@@ -62,6 +62,10 @@ settings view.
 | OSM history of selected object | `H` | `H` |
 | New OSM note (when notes layer is visible) | `N` | `N` |
 
+In the right panel, `Tab` goes from one field's text box to the next and
+`⇧Tab` to the one before; in the Tags table, `Tab` goes from a key to its
+value and on to the next key.
+
 ## Drawing, geometry, and topology
 
 | Command | Shortcut |

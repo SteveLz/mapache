@@ -1,6 +1,7 @@
 use super::*;
 
 const LANE_SLACK_M: f64 = 0.35;
+const STEP_M: f64 = 0.4;
 const MEDIAN_MAX_M: f64 = 15.0;
 const ALONG_COS: f64 = 0.7;
 const FACING_STEP_M: f64 = 1.0;
@@ -215,6 +216,29 @@ impl<'a> Network<'a> {
         !mine_b.is_empty() && mine_b.iter().all(|&x| other_b.iter().any(|&y| (x - y).abs() <= LANE_SLACK_M))
     }
 
+    pub(super) fn lane_count(&self, r: usize) -> usize {
+        self.layouts[r].as_ref().map_or(0, |(strips, _)| strips.iter().filter(|s| matches!(s, Strip::Lane(..))).count())
+    }
+
+    pub(super) fn unclear_join(&self, r: usize, i: usize) -> Option<(ArmRef, ArmRef, [f64; 2])> {
+        let k = if i == 0 { 0 } else { self.roads[r].nodes.len() - 1 };
+        let n = self.roads[r].nodes[k];
+        if self.junctions.contains(&n) {
+            return None;
+        }
+        let mine = *self.at.get(&n)?.iter().find(|a| a.r == r && a.k == k)?;
+        let other = self.goes_on(n, mine)?;
+        let (l, o) = (&self.roads[r].lanes?.0, &self.roads[other.r].lanes?.0);
+        let said = |l: &Lanes| l.tagged && !l.placement_transition;
+        let differ = self.lane_count(r) != self.lane_count(other.r) || l.placement.is_some() || o.placement.is_some();
+        if other.r == r || !said(l) || !said(o) || !differ {
+            return None;
+        }
+        let (dl, dr) = self.edges_at_join(mine, other);
+        let step = dl.abs() > STEP_M || dr.abs() > STEP_M;
+        (step && !self.lanes_line_up(mine, other) && !self.lanes_line_up(other, mine)).then_some((mine, other, [dl, dr]))
+    }
+
     pub(super) fn kinds(&self, r: usize) -> Vec<(f64, f64, u8, i8)> {
         let (Some((strips, edges)), Some((l, ..))) = (&self.layouts[r], self.roads[r].lanes) else { return Vec::new() };
         let x_left = edges[0];
@@ -227,7 +251,7 @@ impl<'a> Network<'a> {
                     let kerb = if track { BIKE_KERB_M } else { 0.0 };
                     v.push((x0 + kerb, x1 - kerb, 1, if side == 1 { 1 } else { -1 }))
                 }
-                Strip::Lane(d, j) if d != "both_ways" && l.dir(d).get(j).is_some_and(|x| x.is_bus() || x.cycle) => {
+                Strip::Lane(d, j) if d != "both_ways" && l.dir(d).get(j).is_some_and(|x| l.is_bus_lane(x) || x.cycle) => {
                     let kind = u8::from(l.dir(d)[j].cycle);
                     v.push((x0, x1, kind, if d == "backward" { -1 } else { 1 }))
                 }
@@ -868,11 +892,10 @@ impl<'a> Network<'a> {
                 continue;
             }
             let (dl, dr) = self.edges_at_join(mine, other);
-            let min_step = 0.4;
-            if dl > min_step && (dr.abs() <= LANE_SLACK_M || dr > min_step) {
+            if dl > STEP_M && (dr.abs() <= LANE_SLACK_M || dr > STEP_M) {
                 end_flares.push(EndFlare { at_end: i == 1, side: 0, delta: dl });
             }
-            if dr > min_step && (dl.abs() <= LANE_SLACK_M || dl > min_step) {
+            if dr > STEP_M && (dl.abs() <= LANE_SLACK_M || dl > STEP_M) {
                 end_flares.push(EndFlare { at_end: i == 1, side: 1, delta: dr });
             }
         }

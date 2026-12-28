@@ -351,6 +351,9 @@ pub fn problems(pack: &Pack, open: bool) -> Vec<String> {
         if !open && f.key.is_empty() && f.keys.is_empty() {
             errs.push(format!("field {}: no key", f.id));
         }
+        if !open && f.kind == Some(mp::FieldKind::Sides) && f.in_lang("en").side_keys().is_none() {
+            errs.push(format!("field {}: a sides field needs two keys, the left side's (with \":left\") and the right side's (with \":right\")", f.id));
+        }
         if let Some(p) = &f.pattern
             && regex::Regex::new(p).is_err()
         {

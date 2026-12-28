@@ -1526,6 +1526,7 @@ fn module_page(ui: &mut egui::Ui, id: &str, st: &State, out: &mut Vec<Out>) {
             road_widths(ui, st, out);
         }
         "lanes" => {
+            lanes_caution(ui);
             driving_side(ui, st, out);
             centre_colour(ui, st, out);
             lanes_drawing(ui, st, out);
@@ -1820,6 +1821,15 @@ fn packs(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, confirm: &mut Option
             }
         });
     }
+}
+
+fn lanes_caution(ui: &mut egui::Ui) {
+    crate::ui::alert_card(ui, crate::ui::Status::Warning, |ui| {
+        ui.label(crate::theme::strong(icons::with("triangle-alert", tr("The drawing is not reality")), crate::theme::size::SECTION));
+        ui.label(tr("Lanes are drawn from the tags, approximately, and the drawing can have mistakes. It helps you see whether the tagging may be right or wrong, but it isn't the truth."));
+        ui.label(tr("Don't change tags to make the drawing look better: tag what is really on the road."));
+    });
+    ui.add_space(crate::theme::space::M);
 }
 
 fn driving_side(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {

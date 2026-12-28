@@ -171,6 +171,7 @@ mod tests {
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("turn:lanes", "left|up")]), ["ln_turn_value"]);
         assert!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "4"), ("turn:lanes", "reverse;left|slide_left|slide_right;through|merge_to_left;none")]).is_empty());
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes:forward", "2")]), ["ln_oneway_directional"]);
+        assert!(codes(&[("highway", "secondary"), ("oneway", "yes"), ("lanes", "4"), ("lanes:forward", "3"), ("lanes:psv:backward", "1"), ("turn:lanes:forward", "left|left;through|through")]).is_empty());
         assert_eq!(codes(&[("highway", "primary"), ("lanes", "2"), ("turn:lanes", "left|right")]), ["ln_twoway_turns"]);
         assert_eq!(codes(&[("highway", "residential"), ("parking:lane:both", "parallel")]), ["ln_parking_old"]);
         assert_eq!(codes(&[("highway", "residential"), ("parking:both", "no"), ("parking:both:orientation", "parallel")]), ["ln_parking_orientation"]);

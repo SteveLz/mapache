@@ -9,6 +9,13 @@ calle o una vía ciclista aparecerá el panel **Carriles** en la barra lateral d
 
 ![Una calle seleccionada: el panel Carriles con sus carriles por sentido y el mapa dibujándolos uno a uno, con carriles bus y flechas de giro](../images/lanes.jpg)
 
+> [!WARNING]
+> **El dibujo no es la realidad.** Los carriles se dibujan a partir de las
+> etiquetas, de forma aproximada, y el dibujo puede tener errores. Te ayuda
+> a ver si el etiquetado puede estar bien o mal, pero no es la verdad. No
+> cambies etiquetas para que el dibujo se vea mejor: etiqueta lo que de
+> verdad hay en la calle.
+
 ## En el panel Carriles
 
 El esquema muestra la calle mirando en el sentido en que está dibujada
@@ -23,9 +30,19 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   su número. Una calle dibujada en contra de su tráfico (`oneway=-1`)
   aparece como **Sí**: Invertir vía la deja en `oneway=yes`, con el
   tráfico como estaba.
+- **Carriles en contra en una calle de sentido único**, como un carril
+  bus: se dibujan en su lado, con su propio número, si la calle tiene
+  `lanes:backward`, o carriles bus en ese sentido
+  (`lanes:psv:backward=1`, `psv:lanes:backward=designated`; también con
+  `bus`) y quedan carriles para el resto del tráfico. Al cambiar sus
+  carriles también se escribe `lanes:backward` si faltaba. En una calle
+  dibujada en contra de su tráfico (`oneway=-1`) son los `forward`. Por
+  dónde va la vía también se indica aquí por sentido
+  (`placement:forward`, `placement:backward`).
 - **Número de carriles**: haz clic en las flechas laterales, arrastra el
   número horizontalmente o haz doble clic para escribirlo. En una calle
-  de doble sentido los dos números van a los lados del panel, en el orden
+  de doble sentido, y en una de sentido único con un carril en contra
+  de su tráfico (ver arriba), los dos números van a los lados del panel, en el orden
   del diagrama: la flecha hacia arriba es a favor de la vía y la flecha hacia
   abajo en contra (a la izquierda donde se circula por la derecha). Una
   calle de doble sentido con un solo carril (`lanes=1`) lo comparte
@@ -48,6 +65,21 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   pueden usarlo, fijar su anchura o permitir cambios de carril **A la
   izquierda** o **A la derecha**. Haz clic en **Toda la vía** (o de
   nuevo en el carril) para volver a los campos de la calle completa.
+- **Calles solo para autobuses**: si las etiquetas de la calle la cierran
+  al tráfico general y dejan pasar a los autobuses (`access=no` o
+  `motor_vehicle=no` con `bus` o `psv`), o es una `highway=busway`, todos
+  sus carriles se muestran como carriles bus. **Carril bus** aparece
+  marcado y no se puede cambiar carril a carril: edita el acceso de la
+  calle. Si la calle también indica qué carriles son para autobuses
+  (`psv:lanes`, `lanes:bus`…), solo lo son esos. Una calle cerrada solo a
+  ciertas horas (`access:conditional`) no se muestra así.
+- **Carriles bus también para taxis**: en el mapa dicen «BUS TAXI», y en
+  el esquema «Bus» y «Taxi», si las etiquetas usan `psv` (vehículos de
+  servicio público, entre ellos los taxis) o dejan entrar taxis en un
+  carril `bus` (`taxi:lanes`, o tantos `lanes:taxi` como `lanes:bus`).
+  Etiquetados solo con `bus`, o con `taxi=no`, dicen «BUS». En un tramo
+  demasiado corto para las dos palabras, incluso más pequeñas, el mapa
+  muestra «BUS».
 - **Carriles bici entre los demás**: `lanes` no cuenta los carriles
   bici, pero las etiquetas que van carril por carril sí (`lanes=3` con
   `turn:lanes=left|through|through|right` y
@@ -117,6 +149,19 @@ con cambio de carril y sin conexión. Esto escribe una relación
 `type=connectivity`. Las calles deben terminar en la intersección: pulsa
 **Dividir las calles aquí** para dividir cualquier vía que la atraviese.
 
+Cada calle lleva una letra, y su `ref` si la tiene, para distinguir las
+que se llaman igual; al pasar el cursor por una calle, o por su fila de
+abajo, se resalta en el mapa. Las calles que salen de la intersección tan
+juntas que sus carriles se taparían se dibujan una al lado de otra, en su
+orden, y luego se curvan hacia donde va cada una. Las que solo entran
+aparecen atenuadas hasta que las eliges; un clic en uno de sus carriles
+elige la calle y el carril a la vez.
+
+Mientras la intersección está seleccionada, el mapa muestra solo las
+conexiones de la calle elegida: con línea continua si el carril sigue
+directamente en el otro, discontinua si hace falta cambiar de carril. Si
+has elegido un carril, muestra solo las de ese carril.
+
 ## En el mapa
 
 - **Dibujo de carriles (`V`)**: **Vista → Calles con sus carriles**
@@ -136,6 +181,12 @@ con cambio de carril y sin conexión. Esto escribe una relación
   `traffic_signals:direction`; si no existen, usa el sentido único de la
   vía o el sentido hacia una única intersección cercana. Si el sentido
   es ambiguo, no dibuja la línea.
+- **Carriles que no coinciden**: donde una calle sigue con más carriles o
+  con menos y las etiquetas no dicen cómo, se dibuja con un escalón,
+  marcado en ámbar con un **?**. Pasa el puntero por encima para ver qué
+  revisar: el número de carriles de las dos calles y su ubicación
+  (`placement`, por dónde va cada vía). Cuando las etiquetas dicen de qué
+  lado está el carril, la calle se abre poco a poco y la marca desaparece.
 - **Opacidad y atajo rápido**: ajusta **Opacidad** (del 20 al 100 %)
   para ver debajo las marcas de la ortofoto o seleccionar elementos bajo
   los carriles. Pulsa `V` (o ejecuta **Calles con sus carriles:
@@ -154,8 +205,8 @@ El módulo de carriles comprueba:
 - Sumas de carriles por sentido que no coinciden con `lanes`.
 - Más de 50 carriles: un número así no se lee.
 - Valores desconocidos en flechas de giro.
-- Claves direccionales usadas en vías de sentido único, o `turn:lanes`
-  sin dirección en vías de doble sentido.
+- Claves direccionales usadas en vías de sentido único (salvo si tienen
+  carriles en contra de su tráfico), o `turn:lanes` sin dirección en vías de doble sentido.
 - Nodos de bordillo desalineados en pasos peatonales (con corrección de
   un clic para ajustarlos a los bordes de la calle).
 - Etiquetas antiguas `parking:lane` (con migración de un clic a

@@ -290,7 +290,7 @@ msgstr "Cada anillo conserva al menos tres"
 msgid "A ring of shape {0} needs 3 points at least"
 msgstr "Un anillo de la forma {0} necesita al menos 3 puntos"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "A road goes through the junction. Split it here to connect its lanes."
 msgstr "Una calle atraviesa el cruce. Divídela aquí para conectar sus carriles."
 
@@ -1110,7 +1110,7 @@ msgstr "Como se abrió"
 msgid "As seen along the way (its arrows on the map). Click a side, or the road for both."
 msgstr "Vista en el sentido de la vía (sus flechas en el mapa). Haz clic en un lado, o en la calzada para ambos."
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "As usual (no relation)"
 msgstr "Como de costumbre (sin relación)"
 
@@ -1602,7 +1602,7 @@ msgstr "Cambiar carriles desde aquí"
 msgid "Change tags"
 msgstr "Cambiar etiquetas"
 
-#: crates/editor/src/actions.rs
+#: crates/app/src/props.rs crates/editor/src/actions.rs
 msgid "Change tags of {n} object"
 msgid_plural "Change tags of {n} objects"
 msgstr[0] "Cambiar etiquetas de {n} objeto"
@@ -1699,6 +1699,10 @@ msgstr "Comprobarlo con {server}"
 #: crates/app/src/review.rs
 msgid "Check the changeset again"
 msgstr "Volver a comprobar el conjunto de cambios"
+
+#: crates/app/src/map.rs
+msgid "Check the number of lanes of both roads, and their placement."
+msgstr "Revisa el número de carriles de las dos calles y su ubicación (placement)."
 
 #: crates/app/src/review.rs
 msgid "Check the server for newer versions of what you edited, and merge them"
@@ -1822,7 +1826,7 @@ msgstr "Haz clic dentro del edificio donde cortarlo en dos, a lo ancho de su lad
 msgid "Click on the plane to add its corners, then Esc"
 msgstr "Haz clic en el plano para añadir sus esquinas y luego pulsa Esc"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "Click one of its lanes to connect it."
 msgstr "Haz clic en uno de sus carriles para conectarlo."
 
@@ -1854,7 +1858,7 @@ msgstr "Haz clic en la vía ciclista donde cambian sus carriles. Se corta ahí y
 msgid "Click the road where its lanes change. It is cut there and the piece after is selected"
 msgstr "Haz clic en la calle donde cambian sus carriles. Se corta ahí y se selecciona el trozo siguiente"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "Click the road you come in on, one of its lanes, then the lanes it goes on to."
 msgstr "Haz clic en la calle por la que entras, en uno de sus carriles y luego en los carriles por los que sigue."
 
@@ -2030,7 +2034,7 @@ msgstr "¿Vienes de JOSM? En Ajustes → Teclado y ratón → Atajos al estilo d
 msgid "Coming from {road}"
 msgstr "Llegando por {road}"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "Coming in on {road}"
 msgstr "Entrando por {road}"
 
@@ -2643,6 +2647,10 @@ msgstr "Cúpula"
 #: crates/app/src/main.rs
 msgid "Don't ask again for {client} (with this access)"
 msgstr "No volver a preguntar por {client} (con este acceso)"
+
+#: crates/app/src/settings_ui.rs
+msgid "Don't change tags to make the drawing look better: tag what is really on the road."
+msgstr "No cambies etiquetas para que el dibujo se vea mejor: etiqueta lo que de verdad hay en la calle."
 
 #: crates/mod-geofiction/src/lib.rs
 msgid "Don't copy anything from OpenStreetMap or the real world."
@@ -4492,7 +4500,7 @@ msgstr "Sus archivos cambiaron desde que se instaló"
 msgid "Its folder now has another plugin ({id})"
 msgstr "En su carpeta hay ahora otro complemento ({id})"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "Its lanes connect as usual."
 msgstr "Sus carriles se conectan como de costumbre."
 
@@ -4768,13 +4776,17 @@ msgstr "Carril {n} en el sentido de la vía"
 msgid "Lane {n} along the way (from the left as driven)"
 msgstr "Carril {n} en el sentido de la vía (desde la izquierda según se conduce)"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "Lane {n} picked. Click the lanes it goes on to."
 msgstr "Carril {n} elegido. Haz clic en los carriles por los que sigue."
 
 #: crates/app/src/lanes_ui.rs crates/mod-lanes/src/lib.rs
 msgid "Lanes"
 msgstr "Carriles"
+
+#: crates/app/src/settings_ui.rs
+msgid "Lanes are drawn from the tags, approximately, and the drawing can have mistakes. It helps you see whether the tagging may be right or wrong, but it isn't the truth."
+msgstr "Los carriles se dibujan a partir de las etiquetas, de forma aproximada, y el dibujo puede tener errores. Te ayuda a ver si el etiquetado puede estar bien o mal, pero no es la verdad."
 
 #: crates/mod-lanes/src/lib.rs
 msgid "Lanes connect as usual"
@@ -5954,7 +5966,7 @@ msgstr "Ninguna clave que encaje tiene ese valor"
 msgid "No keys other than these"
 msgstr "Sin más claves que esas"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "No lanes come into this junction."
 msgstr "Ningún carril entra en este cruce."
 
@@ -6427,6 +6439,10 @@ msgstr "Número"
 #: crates/mod-transit/src/tools.rs
 msgid "Number (ref)"
 msgstr "Número (ref)"
+
+#: crates/app/src/map.rs
+msgid "Number of lanes: {a} on one road, {b} on the other."
+msgstr "Número de carriles: {a} en una calle, {b} en la otra."
 
 #: crates/app/src/props.rs
 msgid "Number on the street"
@@ -8473,6 +8489,10 @@ msgstr "Ruta sin vías"
 msgid "Route {rf}"
 msgstr "Ruta {rf}"
 
+#: crates/validator/src/lib.rs
+msgid "Route's end moved by your edits"
+msgstr "Extremo de una ruta movido por tus ediciones"
+
 #: crates/mod-transit/src/others.rs
 msgid "Routes"
 msgstr "Rutas"
@@ -9854,7 +9874,7 @@ msgstr "Dividir en {n} casas"
 msgid "Split the roads going through a junction there, so their lanes can be connected (params: node)"
 msgstr "Divide las calles que atraviesan un cruce en ese punto, para poder conectar sus carriles (parámetros: node)"
 
-#: crates/app/src/lanes_ui.rs crates/mod-lanes/src/connectivity.rs
+#: crates/app/src/connections_ui.rs crates/mod-lanes/src/connectivity.rs
 msgid "Split the roads here"
 msgstr "Dividir las calles aquí"
 
@@ -10404,7 +10424,7 @@ msgstr "El índice de marcas aún no está cargado"
 msgid "The browser signed in as {got}, not {user}. Sign out of the site, then sign in again."
 msgstr "El navegador inició sesión como {got}, no como {user}. Cierra la sesión en el sitio y vuelve a iniciarla."
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "The center lane is picked. Click the lanes it goes on to."
 msgstr "Has seleccionado el carril central. Haz clic en los carriles por los que continúa."
 
@@ -10455,6 +10475,10 @@ msgstr "El dibujo gira un cuarto de vuelta a la izquierda. En el mapa no se muev
 #: crates/app/src/shapes_ui.rs
 msgid "The drawing a quarter turn to the right. Nothing moves on the map"
 msgstr "El dibujo gira un cuarto de vuelta a la derecha. En el mapa no se mueve nada"
+
+#: crates/app/src/settings_ui.rs
+msgid "The drawing is not reality"
+msgstr "El dibujo no es la realidad"
 
 #: crates/app/src/settings_ui.rs
 msgid "The feature types offered when tagging, from the packs turned on in Settings → Packs. A JOSM presets file (.xml, like those on the JOSM wiki) is added there, as a pack."
@@ -10724,6 +10748,10 @@ msgstr "La ventana de inicio"
 msgid "The style {file} can't be read: {why}"
 msgstr "No se puede leer el estilo {file}: {why}"
 
+#: crates/app/src/map.rs
+msgid "The tags don't say how these lanes meet"
+msgstr "Las etiquetas no dicen cómo se unen estos carriles"
+
 #: crates/tools/src/topology/areas.rs
 msgid "The two nodes are next to each other, so there's nothing to cut"
 msgstr "Los dos nodos están uno junto al otro, así que no hay nada que cortar"
@@ -10783,6 +10811,18 @@ msgstr "Las vías no forman una cadena continua"
 #: crates/tools/src/geometry/align.rs
 msgid "The ways share more than one node, so the second can't turn"
 msgstr "Las vías comparten más de un nodo, así que la segunda no puede girar"
+
+#: crates/app/src/lanes_ui.rs
+msgid "The whole road is for buses and taxis only. To change it, edit the road's access."
+msgstr "Toda la calle es solo para autobuses y taxis. Para cambiarlo, edita el acceso de la calle."
+
+#: crates/app/src/lanes_ui.rs
+msgid "The whole road is for buses only. To change it, edit the road's access."
+msgstr "Toda la calle es solo para autobuses. Para cambiarlo, edita el acceso de la calle."
+
+#: crates/mod-lanes/src/tools.rs
+msgid "The whole road is only for buses: change the road's access instead"
+msgstr "Toda la calle es solo para autobuses: cambia el acceso de la calle"
 
 #: crates/app/src/wiki_ui.rs
 msgid "The wiki has no description for it."
@@ -11044,7 +11084,7 @@ msgstr "A la derecha"
 msgid "To the top"
 msgstr "Al principio"
 
-#: crates/app/src/lanes_ui.rs
+#: crates/app/src/connections_ui.rs
 msgid "To {road}"
 msgstr "Hacia {road}"
 
@@ -12115,6 +12155,12 @@ msgid "Your changesets"
 msgstr "Tus conjuntos de cambios"
 
 #: crates/app/src/review.rs
+msgid "Your edits affect {n} route: {names}"
+msgid_plural "Your edits affect {n} routes: {names}"
+msgstr[0] "Tus ediciones afectan a {n} ruta: {names}"
+msgstr[1] "Tus ediciones afectan a {n} rutas: {names}"
+
+#: crates/app/src/review.rs
 msgid "Your own edits come after the agent's, so undo yours first ({undo})"
 msgstr "Tus propias ediciones son posteriores a las del agente, así que deshaz las tuyas primero ({undo})"
 
@@ -12370,7 +12416,7 @@ msgstr "una restricción only_* con otras desde la misma calle"
 msgid "and"
 msgstr "y"
 
-#: crates/app/src/props.rs
+#: crates/app/src/props.rs crates/app/src/review.rs
 msgid "and {n} more"
 msgid_plural "and {n} more"
 msgstr[0] "y {n} más"
@@ -12853,6 +12899,10 @@ msgstr "regular"
 msgid "it doesn't touch any other road"
 msgstr "no toca ninguna otra calle"
 
+#: crates/validator/src/lib.rs
+msgid "it ends {meters} m from where it did, on {way}"
+msgstr "termina a {meters} m de donde terminaba, en {way}"
+
 #: crates/validator/src/node_network.rs
 msgid "it goes by {list}"
 msgstr "pasa por {list}"
@@ -12872,6 +12922,10 @@ msgstr "está en una relación"
 #: crates/io/src/upload.rs
 msgid "it isn't known whether changeset {changeset} took this part, so uploading is stopped until it is checked, or new objects may be created twice ({lost})"
 msgstr "no se sabe si el conjunto de cambios {changeset} recibió esta parte, así que no se puede subir nada hasta comprobarlo, o podrían crearse objetos duplicados ({lost})"
+
+#: crates/validator/src/lib.rs
+msgid "it starts {meters} m from where it did, on {way}"
+msgstr "empieza a {meters} m de donde empezaba, en {way}"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "its building"

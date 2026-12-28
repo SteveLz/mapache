@@ -24,7 +24,13 @@ gap in meters between the two ways, a way that now starts or ends in the
 middle of another, ways that now lead nowhere. Gaps the route already
 had are not reported, nor its members that aren't downloaded: routes are
 often mapped or downloaded incomplete. Undoing the edit takes the
-warning away. The relation's members list shows every break, old or
+warning away. Shortening, extending or deleting a route's first or last
+way leaves no gap, but the route no longer reaches where it did: the tab
+warns *Route's end moved by your edits*, with how far. It doesn't when
+you change the route's members yourself (adding a way at its end, or
+taking the last one out), nor when that end isn't downloaded. If the
+path does go on past the route, split it there and leave the new piece
+out of the route. The relation's members list shows every break, old or
 new, in its continuity column. A superroute (a long route made of
 routes) is checked the same way, between its routes: one that no longer
 starts where the one before it ends is a gap. A route tagged
@@ -90,7 +96,8 @@ error, grey for a note. A warning or an error also hides its link. This shows fo
 
 **Review & Upload** (cloud button, `Ctrl+⇧+U` / `⇧⌘U`) lists every
 created, modified, and deleted object, highlights them on the map, shows
-the validator's verdict (errors block uploading), and suggests a
+the validator's verdict (errors block uploading), names the routes your
+edits broke or whose end they moved, and suggests a
 changeset comment. Under **Source**, it suggests imagery layers that
 were visible while you edited (excluding maps rendered from OSM data) —
 click any to add it. **Recent**, under the comment, the source, and the

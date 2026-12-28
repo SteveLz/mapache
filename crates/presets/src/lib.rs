@@ -49,6 +49,7 @@ pub enum FieldKind {
     Colour,
     Identifier,
     Access,
+    Sides,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -297,10 +298,12 @@ impl Field {
     pub fn in_use<'a>(&self, mut present: impl Iterator<Item = &'a str>) -> bool {
         let prefix = self.kind == FieldKind::Checks && self.keys.is_empty() && !self.key.is_empty();
         let localized = self.kind == FieldKind::Localized && !self.key.is_empty();
+        let sides = self.side_keys();
         present.any(|k| {
             (!self.key.is_empty() && k == self.key)
                 || (self.numbered && self.has_key(k))
                 || self.keys.iter().any(|x| x == k)
+                || sides.as_ref().is_some_and(|s| s.iter().any(|x| x == k))
                 || self.address_part(k).is_some()
                 || (prefix && k.len() > self.key.len() && k.starts_with(self.key.as_str()))
                 || (localized && k.strip_prefix(self.key.as_str()).and_then(|r| r.strip_prefix(':')).is_some_and(languages::is_language_code))
@@ -502,6 +505,7 @@ pub mod area;
 pub mod idschema;
 pub mod languages;
 pub mod josm;
+pub mod sides;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PresetRef {

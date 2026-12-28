@@ -239,6 +239,9 @@ fn lane_lines(net: &Network, meshes: &mut Meshes, j: &Junction, a: ArmRef, b: Ar
 }
 
 pub(super) fn draw_connections(net: &Network, meshes: &mut Meshes) {
+    if !net.input.look.connections {
+        return;
+    }
     for (n, c) in &net.connections {
         let lane_arm = |at_node: NodeIdx, way: WayIdx, incoming: bool| {
             net.at[&at_node].iter().copied().find(|a| net.roads[a.r].way == way && net.cuts.contains_key(a) && net.layouts[a.r].as_ref().is_some_and(|l| !lanes_at(l, *a, incoming).is_empty() || both_ways_middle(l).is_some()))

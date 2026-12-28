@@ -43,7 +43,11 @@ struct LaneTile {
     content: u64,
     generation: u64,
     icons: Vec<crate::lanes_mesh::Icon>,
+    unclear: Vec<crate::lanes_mesh::UnclearJoin>,
 }
+
+const UNCLEAR_PT: f32 = 9.0;
+const UNCLEAR_FROM_PT: f32 = 24.0;
 
 const LANE_BUDGET_MS: f64 = 6.0;
 const LANE_TILES_KEPT: usize = 300;
@@ -1082,6 +1086,9 @@ impl MapView {
             painter.extend(pois);
             if editor.modules().any(|(m, on)| on && m.id == "turns") {
                 self.draw_turn_signs(&painter, &l.ds);
+            }
+            if self.lanes_drawn(editor) {
+                self.draw_unclear_joins(&painter, &response);
             }
             self.draw_lod_hint(&painter, l.uid);
             self.draw_overlays(&painter, &l.ds, l.selection(), preview);
@@ -2673,6 +2680,8 @@ impl MapView {
         if self.scale > self.lanes_scale {
             return;
         }
+        let connections = !self.marks.iter().any(|m| matches!(m, mapache_editor::module::Mark::LaneConnections { .. }));
+        let look = crate::lanes_mesh::Look { connections, ..self.lanes_look };
         let picked = match selection {
             [Prim::Way(w)] => crate::lanes_ui::picked(painter.ctx(), &ds.osm_id(Prim::Way(*w)).to_string()).map(|(d, i)| (*w, d, i)),
             _ => None,
@@ -2725,7 +2734,7 @@ impl MapView {
             }
         }
         let picked_in = picked.as_ref().map(|(w, ..)| *cache.owners.entry(*w).or_insert_with(|| owner_tile(way_box(ds, *w))));
-        let shown = |t: &(i64, i64)| crate::cache::hash_of(&(uid, picked.as_ref().filter(|_| picked_in == Some(*t)), self.show_zebras, self.lanes_look, filters));
+        let shown = |t: &(i64, i64)| crate::cache::hash_of(&(uid, picked.as_ref().filter(|_| picked_in == Some(*t)), self.show_zebras, look, filters));
         let stale = |c: &LanesCache, t: &(i64, i64)| c.tiles.get(t).is_none_or(|x| x.generation != ds.generation() || x.shown != shown(t));
         let todo: Vec<(i64, i64)> = needed.iter().chain(ring(1).iter().filter(|t| !needed.contains(t))).filter(|t| stale(&cache, t)).copied().collect();
         let t0 = std::time::Instant::now();
@@ -2744,9 +2753,9 @@ impl MapView {
                 continue;
             }
             let roads = ways.into_iter().map(|w| crate::lanes_mesh::RoadIn { way: w, lanes: cache.lanes.entry(w).or_insert_with(|| self.lanes_of(ds, w).map(|(l, dm, _, fade)| (l, dm, fade))).clone() }).collect();
-            let built = crate::lanes_mesh::build(&crate::lanes_mesh::Input { ds, origin: cache.origin, roads, picked: picked.clone(), zebras: self.show_zebras, look: self.lanes_look, own: Some((own, tile_area(*t))), memo: &cache.memo });
+            let built = crate::lanes_mesh::build(&crate::lanes_mesh::Input { ds, origin: cache.origin, roads, picked: picked.clone(), zebras: self.show_zebras, look, own: Some((own, tile_area(*t))), memo: &cache.memo });
             self.lanes_queue.lock().unwrap().push(mapache_render::LanesChange::Put(tile_id(*t), std::sync::Arc::new(built.mesh)));
-            cache.tiles.insert(*t, LaneTile { shown, content, generation: ds.generation(), icons: built.icons });
+            cache.tiles.insert(*t, LaneTile { shown, content, generation: ds.generation(), icons: built.icons, unclear: built.unclear });
             built_n += 1;
         }
         if left > 0 {
@@ -2789,6 +2798,40 @@ impl MapView {
             let up = Vec2::new(i.up[0] as f32, -i.up[1] as f32);
             painter.add(crate::lanes_ui::turned(painter, crate::icons::icon(i.what), at, up, size.min(i.max_pt), i.color.gamma_multiply(self.lanes_opacity)));
         }
+    }
+
+    fn draw_unclear_joins(&self, painter: &egui::Painter, response: &egui::Response) {
+        use crate::i18n::{tr, trf};
+        let Some(cache) = &self.lanes_cache else { return };
+        let idle = matches!(self.gesture, Gesture::Idle) && self.drawing.is_none();
+        let pointer = response.hover_pos().or_else(|| pointer_hook().map(|ll| self.to_screen(ll.project()))).filter(|_| idle);
+        let mut pointed: Option<(Pos2, [usize; 2])> = None;
+        for u in cache.tiles.values().flat_map(|t| &t.unclear) {
+            let [mut a, mut b] = u.ends.map(|p| self.to_screen(EastNorth::new(cache.origin.x + p[0], cache.origin.y + p[1])));
+            if a.y > b.y {
+                (a, b) = (b, a);
+            }
+            let at = a + (a - b).normalized() * (UNCLEAR_PT + 3.0);
+            if a.distance(b) < UNCLEAR_FROM_PT || !self.rect.expand(UNCLEAR_PT).contains(at) {
+                continue;
+            }
+            let fade = u.fade;
+            painter.circle(at, UNCLEAR_PT, crate::lanes_mesh::UNCLEAR.gamma_multiply(fade), Stroke::new(1.5, Color32::from_gray(30).gamma_multiply(fade)));
+            painter.text(at, egui::Align2::CENTER_CENTER, "?", egui::FontId::new(crate::theme::size::BODY, egui::FontFamily::Name(crate::theme::SEMIBOLD.into())), Color32::from_gray(30).gamma_multiply(fade));
+            let reach = UNCLEAR_PT.max((u.deep / self.scale) as f32);
+            if let Some(p) = pointer.filter(|&p| p.distance(at) <= UNCLEAR_PT || seg_dist(p, a, b).0 <= reach) {
+                pointed = Some((p, u.lanes));
+            }
+        }
+        let Some((p, [a, b])) = pointed else { return };
+        egui::Tooltip::always_open(painter.ctx().clone(), painter.layer_id(), egui::Id::unique("unclear_join"), egui::PopupAnchor::Position(p)).gap(crate::theme::space::L).show(|ui| {
+            ui.set_max_width(crate::theme::ROW * 12.0);
+            ui.label(crate::theme::strong(tr("The tags don't say how these lanes meet"), crate::theme::size::BODY));
+            if a != b {
+                ui.label(trf("Number of lanes: {a} on one road, {b} on the other.", &[("a", &a), ("b", &b)]));
+            }
+            ui.label(tr("Check the number of lanes of both roads, and their placement."));
+        });
     }
 
     fn lanes_drawn(&self, editor: &Editor) -> bool {
@@ -2841,7 +2884,6 @@ impl MapView {
         if self.scale > 1.5 {
             return;
         }
-        let font = egui::FontId::proportional(11.0);
         let mut drawn = 0;
         for n in ds.nodes_in(&self.view_bbox()) {
             if drawn > 600 {
@@ -2894,7 +2936,7 @@ impl MapView {
                     (Color32::WHITE, if partial { Color32::from_rgb(0xe8, 0xa0, 0x30) } else { Color32::from_rgb(0xd0, 0x30, 0x30) }, Color32::from_rgb(0x20, 0x20, 0x20))
                 };
                 painter.circle(at, 8.5, fill.gamma_multiply(fade), egui::Stroke::new(2.0, ring.gamma_multiply(fade)));
-                painter.text(at, egui::Align2::CENTER_CENTER, crate::icons::icon(glyph), font.clone(), ink.gamma_multiply(fade));
+                painter.add(crate::lanes_ui::turned(painter, crate::icons::icon(glyph).to_string(), at, -d, 11.0, ink.gamma_multiply(fade)));
                 drawn += 1;
             }
         }
@@ -3484,6 +3526,10 @@ impl MapView {
                         }
                         since = (since + len) % 90.0;
                     }
+                }
+                Mark::LaneConnections { node } => {
+                    let pick = crate::connections_ui::picked(painter.ctx(), &ds.osm_id(Prim::Node(*node)).to_string());
+                    shapes.extend(crate::connections_ui::map_shapes(ds, *node, pick.as_ref(), at));
                 }
                 Mark::Gap { from, to } => {
                     let (a, b) = (at(*from), at(*to));
@@ -4259,7 +4305,7 @@ fn halo_text(painter: &egui::Painter, shapes: &mut Vec<Shape>, label: &mapache_r
     }
 }
 
-fn chevron(tip: Pos2, dir: Vec2, length: f32, half: f32, stroke: Stroke) -> Shape {
+pub(crate) fn chevron(tip: Pos2, dir: Vec2, length: f32, half: f32, stroke: Stroke) -> Shape {
     let (back, n) = (tip - dir * length, Vec2::new(-dir.y, dir.x));
     Shape::line(vec![back + n * half, tip, back - n * half], stroke)
 }

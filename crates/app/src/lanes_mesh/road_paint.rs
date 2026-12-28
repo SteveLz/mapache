@@ -392,7 +392,7 @@ impl<'a> RoadPaint<'a> {
                             draw_hatch(meshes.at(level, MARK), p, x0 + 0.1, x1 - 0.1, sh, 2.5, 0.16, rgba(Color32::from_gray(235), fade * 0.8));
                         } else if ln.cycle {
                             strip(meshes.at(level, COLOUR), p, x0, x1, sh, rgba(on_asphalt(input.look.bike, 0.85), fade), [0.0; 2], false);
-                        } else if ln.is_bus() {
+                        } else if l.is_bus_lane(ln) {
                             strip(meshes.at(level, COLOUR), p, x0, x1, sh, rgba(on_asphalt(input.look.bus, 0.75), fade), [0.0; 2], false);
                         } else if ln.bus_conditional {
                             strip(meshes.at(level, COLOUR), p, x0, x1, sh, rgba(on_asphalt(input.look.bus, 0.25), fade), [0.0; 2], false);
@@ -409,6 +409,8 @@ impl<'a> RoadPaint<'a> {
                         } else if ln.hgv_designated {
                             strip(meshes.at(level, COLOUR), p, x0, x1, sh, rgba(on_asphalt(Color32::from_rgb(108, 112, 86), 0.60), fade), [0.0; 2], false);
                         }
+                    } else if l.bus_road {
+                        strip(meshes.at(level, COLOUR), p, x0, x1, sh, rgba(on_asphalt(input.look.bus, 0.75), fade), [0.0; 2], false);
                     }
                     if guessed_strip == Some(i) {
                         draw_hatch(meshes.at(level, COLOUR), p, x0 + 0.15, x1 - 0.15, sh, 3.2, 0.12, rgba(Color32::from_rgb(0xe8, 0xc2, 0x52), fade * 0.30));
@@ -903,8 +905,21 @@ impl<'a> RoadPaint<'a> {
                 if sb > p.s[0] && sb < *p.s.last().unwrap() {
                     let (bat, bd) = p.at_dir(sb);
                     let f = lanes_marks::Frame { at: add(bat, mul(right_of(bd), p.warp(sb, centre) + sh)), up: travel_of(bd) };
-                    if ln.is_bus() || ln.bus_conditional {
-                        lanes_marks::word(marks, &f, "BUS", w * 0.6, tall, paint);
+                    if l.is_bus_lane(ln) || ln.bus_conditional {
+                        let (front, back) = if backward { (sb - tall / 2.0, *p.s.last().unwrap()) } else { (sb + tall / 2.0, p.s[0]) };
+                        let high = tall.min(((front - back).abs() - 0.3) / 2.3);
+                        let end = if backward { front + 2.3 * high } else { front - 2.3 * high };
+                        let clear = || self.zebra_gaps(p).iter().all(|&(a, b)| front.max(end) < a || front.min(end) > b);
+                        if l.is_bus_taxi_lane(ln) && high >= tall / 2.0 && clear() {
+                            for (text, across, k) in [("BUS", 0.6, 0.5), ("TAXI", 0.75, 1.8)] {
+                                let s = if backward { front + k * high } else { front - k * high };
+                                let (at, d) = p.at_dir(s);
+                                let f = lanes_marks::Frame { at: add(at, mul(right_of(d), p.warp(s, centre) + sh)), up: travel_of(d) };
+                                lanes_marks::word(marks, &f, text, w * across, high, paint);
+                            }
+                        } else {
+                            lanes_marks::word(marks, &f, "BUS", w * 0.6, tall, paint);
+                        }
                     } else if l.cycle_path && ln.cycle {
                         lanes_marks::bike(marks, &f, (w * 0.95).min(PATH_MARK_M), paint);
                     } else if ln.hov {
@@ -1044,6 +1059,52 @@ pub(super) fn stop_line(mesh: &mut LaneMesh, p: &Piece, s: f64, x0: f64, x1: f64
     }
     let dash = if gives_way { [0.5f32, 0.4] } else { [0.0, 0.0] };
     mesh.strip(&[lft0, lft1], &[rgt0, rgt1], &[0.0, across], white, dash, true);
+}
+
+const UNCLEAR_STRIPES: u8 = 4;
+
+pub(super) fn draw_unclear_joins(net: &Network, meshes: &mut Meshes, unclear: &mut Vec<UnclearJoin>, r: usize) {
+    let road = &net.roads[r];
+    for i in [0, 1] {
+        let Some((mine, other, out)) = net.unclear_join(r, i) else { continue };
+        let o = &net.roads[other.r];
+        let (Some(to_mine), Some(to_other)) = (heading(&road.pts, mine.k, mine.dir), heading(&o.pts, other.k, other.dir)) else { continue };
+        if o.way < road.way {
+            continue;
+        }
+        let at = road.pts[mine.k];
+        let along = mul(unit(sub(to_mine, to_other)), f64::from(mine.dir));
+        let across = |x: f64| add(at, mul(right_of(along), x));
+        let fade = [road, o].iter().filter_map(|r| r.lanes.map(|l| l.2)).fold(0.0f32, f32::max);
+        let top = meshes.at(road.level.max(o.level), TOP);
+        let edges = [road.x_left + road.shift, road.x_right + road.shift];
+        let mut ends = [0.0; 2];
+        for (side, sign) in [(0, -1.0), (1, 1.0)] {
+            let theirs = edges[side] + sign * out[side];
+            let (inner, outer) = if out[side] > 0.0 { (edges[side], theirs) } else { (theirs, edges[side]) };
+            ends[side] = outer;
+            let (beside, to) = if out[side] > 0.0 { (road, to_mine) } else { (o, to_other) };
+            let deep = UNCLEAR_DEEP_M.min(beside.s.last().unwrap() / 2.0);
+            let from = across((inner + outer) / 2.0);
+            let half = (outer - inner).abs() / 2.0;
+            if half < 0.2 {
+                continue;
+            }
+            let hatched = Piece::plain(vec![from, add(from, mul(to, deep))], vec![0.0, deep]);
+            strip(top, &hatched, -half, half, 0.0, rgba(UNCLEAR, fade * 0.22), [0.0; 2], true);
+            let slant = half.min(deep / 2.0);
+            for stripe in 0..=UNCLEAR_STRIPES {
+                let s = (deep - slant) * f64::from(stripe) / f64::from(UNCLEAR_STRIPES);
+                let point = |s: f64, x: f64| add(add(from, mul(to, s)), mul(right_of(to), x));
+                let (p, q) = (point(s, -half), point(s + slant, half));
+                strip(top, &Piece::plain(vec![p, q], vec![0.0, norm(sub(q, p))]), -0.06, 0.06, 0.0, rgba(UNCLEAR, fade * 0.8), [0.0; 2], true);
+            }
+        }
+        let ends = ends.map(across);
+        let line = Piece::plain(ends.to_vec(), vec![0.0, norm(sub(ends[1], ends[0]))]);
+        strip(top, &line, -0.07, 0.07, 0.0, rgba(UNCLEAR, fade), [0.45, 0.25], true);
+        unclear.push(UnclearJoin { ends, deep: UNCLEAR_DEEP_M, lanes: [net.lane_count(r), net.lane_count(other.r)], fade });
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

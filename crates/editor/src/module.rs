@@ -81,6 +81,10 @@ pub enum Mark {
     Gap { from: [f64; 2], to: [f64; 2] },
     Cut { at: [f64; 2], along: [f64; 2], to: Option<[f64; 2]> },
     Join { at: [f64; 2] },
+    LaneConnections {
+        #[serde(skip)]
+        node: mapache_core::NodeIdx,
+    },
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -226,6 +230,8 @@ pub struct LanesPanel {
     pub forward: Vec<PanelLane>,
     pub backward: Vec<PanelLane>,
     pub both_ways: u32,
+    pub bus_road: bool,
+    pub bus_road_taxis: bool,
     pub tagged: bool,
     pub split_guessed: bool,
     pub cycle: [Option<String>; 2],
@@ -262,11 +268,15 @@ pub struct ConnectivityPanel {
 pub struct ConnArm {
     pub way: String,
     pub label: String,
+    pub road_ref: Option<String>,
+    #[serde(skip)]
+    pub prims: Vec<Prim>,
     pub lanes_in: usize,
     pub lanes_out: usize,
     pub bw: bool,
     pub turns_in: Vec<Vec<String>>,
     pub dir: [f32; 2],
+    pub away: [f32; 2],
     pub width: f32,
     pub x_in: Vec<f32>,
     pub x_out: Vec<f32>,
@@ -289,6 +299,7 @@ pub struct PanelLane {
     pub turns: Vec<String>,
     pub bus: bool,
     pub bus_conditional: bool,
+    pub bus_taxi: bool,
     pub conditional: bool,
     pub hov: bool,
     pub taxi: bool,

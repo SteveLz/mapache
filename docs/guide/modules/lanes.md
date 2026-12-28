@@ -9,6 +9,13 @@ the module in **Settings → Modules**; selecting a road or a cycle path adds th
 
 ![A road selected: its lanes each way in the Lanes panel, drawn lane by lane on the map with bus lanes and turn arrows](../images/lanes.jpg)
 
+> [!WARNING]
+> **The drawing is not reality.** Lanes are drawn from the tags,
+> approximately, and the drawing can have mistakes. It helps you see
+> whether the tagging may be right or wrong, but it isn't the truth. Don't
+> change tags to make the drawing look better: tag what is really on the
+> road.
+
 ## In the Lanes panel
 
 The diagram shows the road looking along its drawn direction (matching
@@ -21,8 +28,17 @@ its direction arrows on the map):
   every lane keeps its direction and markings; add the other direction's
   with its count. A road drawn against its traffic (`oneway=-1`) shows
   **Yes**: Reverse way turns it into `oneway=yes`, its traffic as it was.
+- **Lanes against a one-way road's traffic**, such as a bus lane: drawn
+  on their side, with their own count, where the road has
+  `lanes:backward`, or bus lanes that way (`lanes:psv:backward=1`,
+  `psv:lanes:backward=designated`; also with `bus`) and lanes left for
+  the rest of the traffic. Changing its lanes also writes
+  `lanes:backward` if it was missing. On a road drawn against its traffic
+  (`oneway=-1`) they are the `forward` ones. Where the way runs is also
+  said by direction here (`placement:forward`, `placement:backward`).
 - **Lane counts**: click the side arrows, drag the number sideways, or
-  double-click it to type a count. On a two-way road the two counts are
+  double-click it to type a count. On a two-way road, and on a one-way
+  road with a lane against its traffic (see above), the two counts are
   at the panel's sides, in the order of the diagram: the arrow up is along the way, the
   arrow down against it (on the left where traffic keeps right). A
   two-way road with one lane (`lanes=1`) has it shared by both
@@ -43,6 +59,19 @@ its direction arrows on the map):
   or allow lane changes **To the left** or **To the right**. Click
   **Whole road** (or click the lane again) to return to road-level
   fields.
+- **Roads only for buses**: where the road's own tags close it to general
+  traffic and let buses in (`access=no` or `motor_vehicle=no` with
+  `bus` or `psv`), or it is a `highway=busway`, all its lanes are shown
+  as bus lanes. **Bus lane** is then ticked and can't be changed lane by
+  lane: edit the road's access instead. If the road also says which lanes
+  are for buses (`psv:lanes`, `lanes:bus`…), only those are. A road
+  closed only at certain times (`access:conditional`) isn't shown so.
+- **Bus lanes for taxis too**: they say "BUS TAXI" on the map, and "Bus"
+  and "Taxi" in the diagram, where the tags use `psv` (public service
+  vehicles, taxis among them) or let taxis into a `bus` lane
+  (`taxi:lanes`, or as many `lanes:taxi` as `lanes:bus`). Tagged only
+  with `bus`, or with `taxi=no`, they say "BUS". On a stretch too short
+  for both words, even smaller, the map shows "BUS".
 - **Bike lanes among the lanes**: `lanes` doesn't count bike lanes, but
   the tags that go lane by lane do (`lanes=3` with
   `turn:lanes=left|through|through|right` and
@@ -106,6 +135,19 @@ connected, connected via lane change, and disconnected. This writes a
 click **Split the roads here** to split any way passing straight
 through.
 
+Each road has a letter, and its `ref` if it has one, to tell apart roads
+of the same name; pointing at a road, or at its row below, highlights it
+on the map. Roads that leave the junction so close together that their
+lanes would overlap are drawn side by side, in their order, and then bend
+toward where each one goes. Roads that only come in are dimmed until you
+pick them; clicking one of their lanes picks the road and the lane at
+once.
+
+While the junction is selected, the map shows only the connections of the
+road you picked: solid where the lane goes straight on to the other,
+dashed where it takes a lane change. With a lane picked, it shows only
+that lane's.
+
 ## On the map
 
 - **Lane rendering (`V`)**: **View → Roads with their lanes** (on by
@@ -124,6 +166,12 @@ through.
   absent, it uses the road's one-way direction, or the direction toward
   a single nearby junction. If the direction is ambiguous, no stop line
   is drawn.
+- **Lanes that don't meet**: where a road goes on with more lanes or
+  fewer and the tags don't say how, it is drawn with a step, marked in
+  amber with a **?**. Point at it to see what to check: the number of lanes
+  of both roads, and their placement (`placement`, where each way runs).
+  When the tags say which side the lane is on, the road opens gradually
+  and the mark goes.
 - **Opacity and quick toggle**: use the **Opacity** slider (20 to 100%)
   below the option to see underlying aerial imagery markings or click
   features beneath the lanes. Press `V` (or run **Roads with their
@@ -142,8 +190,8 @@ The Lanes module checks for:
 - Forward and backward lane counts that don't add up to `lanes`.
 - More than 50 lanes: such a number isn't read.
 - Unknown turn arrow values.
-- Directional lane keys used on a one-way road, or bare `turn:lanes` on
-  a two-way road.
+- Directional lane keys used on a one-way road (unless it has lanes
+  against its traffic), or bare `turn:lanes` on a two-way road.
 - Crossing curb nodes that are out of line with the crossing (with a
   one-click fix to snap curbs to the road's edges).
 - Legacy `parking:lane` tags (with a one-click migration to

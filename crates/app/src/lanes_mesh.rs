@@ -45,6 +45,9 @@ const MARK: u8 = PASSES + 7;
 const RIM: u8 = PASSES + 8;
 const TOP: u8 = PASSES + 9;
 
+pub const UNCLEAR: Color32 = Color32::from_rgb(0xff, 0xb5, 0x2e);
+const UNCLEAR_DEEP_M: f64 = 2.0;
+
 pub struct RoadIn {
     pub way: WayIdx,
     pub lanes: Option<(Lanes, f32, f32)>,
@@ -68,11 +71,12 @@ pub struct Look {
     pub repeat_arrows: bool,
     pub arrow_every: u16,
     pub sign_lines: bool,
+    pub connections: bool,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Look { bus: lanes_ui::BUS_RED, bike: lanes_ui::BIKE_GREEN, repeat_arrows: true, arrow_every: ARROW_EVERY_M, sign_lines: true }
+        Look { bus: lanes_ui::BUS_RED, bike: lanes_ui::BIKE_GREEN, repeat_arrows: true, arrow_every: ARROW_EVERY_M, sign_lines: true, connections: true }
     }
 }
 
@@ -90,9 +94,18 @@ pub struct Icon {
     pub color: Color32,
 }
 
+#[derive(Clone, Debug)]
+pub struct UnclearJoin {
+    pub ends: [P; 2],
+    pub deep: f64,
+    pub lanes: [usize; 2],
+    pub fade: f32,
+}
+
 pub struct Built {
     pub mesh: LaneMesh,
     pub icons: Vec<Icon>,
+    pub unclear: Vec<UnclearJoin>,
 }
 
 #[derive(Clone, Copy)]
@@ -124,6 +137,12 @@ impl Frame {
         for i in &mut built.icons {
             i.at = [i.at[0] * self.k + dx, i.at[1] * self.k + dy];
             i.size *= self.k;
+        }
+        for u in &mut built.unclear {
+            u.deep *= self.k;
+            for p in &mut u.ends {
+                *p = [p[0] * self.k + dx, p[1] * self.k + dy];
+            }
         }
     }
 }
@@ -185,7 +204,7 @@ impl Meshes {
     }
 }
 
-fn build_ways(input: &Input, frame: Frame, ways: &[&RoadIn], meshes: &mut Meshes, icons: &mut Vec<Icon>) {
+fn build_ways(input: &Input, frame: Frame, ways: &[&RoadIn], meshes: &mut Meshes, icons: &mut Vec<Icon>, unclear: &mut Vec<UnclearJoin>) {
     let net = Network::new(input, frame, ways);
     for at in 0..net.shapes.len() {
         draw_junction(&net, meshes, at);
@@ -201,22 +220,26 @@ fn build_ways(input: &Input, frame: Frame, ways: &[&RoadIn], meshes: &mut Meshes
         }
         draw_tapers(&net, meshes, r, *fade);
         draw_road(&net, meshes, icons, r);
+        if !meshes.paths {
+            draw_unclear_joins(&net, meshes, unclear, r);
+        }
     }
 }
 
 pub fn build(input: &Input) -> Built {
     let first = || input.roads.iter().find_map(|r| input.ds.way(r.way).nodes.first()).map(|&n| Frame::at(input.ds.coord(n).project()));
     let Some(frame) = input.own.as_ref().map(|(_, area)| Frame::of_area(*area)).or_else(first) else {
-        return Built { mesh: LaneMesh::default(), icons: Vec::new() };
+        return Built { mesh: LaneMesh::default(), icons: Vec::new(), unclear: Vec::new() };
     };
     let mut meshes = Meshes::default();
     let mut icons = Vec::new();
+    let mut unclear = Vec::new();
     let (paths, roads): (Vec<&RoadIn>, Vec<&RoadIn>) = input.roads.iter().partition(|r| mapache_mod_lanes::is_cycle_path(input.ds, r.way));
     meshes.paths = true;
-    build_ways(input, frame, &paths, &mut meshes, &mut icons);
+    build_ways(input, frame, &paths, &mut meshes, &mut icons, &mut unclear);
     meshes.paths = false;
-    build_ways(input, frame, &roads, &mut meshes, &mut icons);
-    let mut built = Built { mesh: meshes.join(), icons };
+    build_ways(input, frame, &roads, &mut meshes, &mut icons, &mut unclear);
+    let mut built = Built { mesh: meshes.join(), icons, unclear };
     frame.project(&mut built, input.origin);
     built
 }

@@ -167,6 +167,42 @@ struct Corner {
     b: (P, f64),
 }
 
+fn edge_back(line: &[P], edge: &[P], end: (P, P), to: f64) -> (Vec<P>, P) {
+    let mut bends = Vec::new();
+    let mut back = mul(end.1, -1.0);
+    let cum = mapache_core::plane::cumulative(edge);
+    let from = project(edge, end.0);
+    let before = cum.partition_point(|&c| c < from - 1e-6);
+    for k in (0..before.min(edge.len().saturating_sub(1))).rev() {
+        let way = sub(line[k], line[k + 1]);
+        if len(way) < 1e-9 {
+            continue;
+        }
+        if dot(way, sub(edge[k], edge[k + 1])) <= 0.0 {
+            break;
+        }
+        back = unit_or_x(way);
+        if k == 0 || cum[k] <= to + 1e-6 {
+            break;
+        }
+        bends.push(edge[k]);
+    }
+    (bends, back)
+}
+
+fn run_back(end: P, (bends, back): (Vec<P>, P), reach: f64) -> Vec<P> {
+    let last = bends.last().copied().unwrap_or(end);
+    std::iter::once(end).chain(bends).chain([add(last, mul(back, reach))]).collect()
+}
+
+fn piece_at(path: &mut Vec<P>, at: Option<f64>) -> (P, P) {
+    let last = path.len() - 2;
+    let k = at.map_or(last, |s| mapache_core::plane::cumulative(path).partition_point(|&c| c < s).clamp(1, last + 1) - 1);
+    let (start, next) = (path[k], path[k + 1]);
+    path.truncate(k);
+    (start, unit_or_x(sub(next, start)))
+}
+
 fn cubic_bezier(p0: P, p1: P, p2: P, p3: P, t: f64) -> P {
     let u = 1.0 - t;
     let uu = u * u;
@@ -216,12 +252,24 @@ fn parallel_flare(a: &Arm, b: &Arm, max_cut: f64, la: f64, lb: f64) -> Option<(f
     None
 }
 
+fn up_to_its_middle(a: &Arm) -> Arm {
+    let long = length(&a.line);
+    if long < 1.0 || len(sub(a.line[0], a.line[a.line.len() - 1])) > 0.5 {
+        return a.clone();
+    }
+    let cum = mapache_core::plane::cumulative(&a.line);
+    let mut line = a.line[..cum.partition_point(|&c| c < long / 2.0 - 1e-6)].to_vec();
+    line.push(along(&a.line, long / 2.0).0);
+    Arm { line, ..*a }
+}
+
 pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
     let n = arms.len();
     let mut out = Shape { order: (0..n).collect(), cuts: vec![0.0; n], ..Default::default() };
     if n < 3 {
         return out;
     }
+    let arms: &[Arm] = &arms.iter().map(up_to_its_middle).collect::<Vec<_>>();
     let lens: Vec<f64> = arms.iter().map(|a| length(&a.line)).collect();
     let reach = lens.iter().copied().fold(f64::MAX, f64::min).clamp(0.5, 15.0);
     let mid = mul(arms.iter().fold([0.0, 0.0], |s, a| add(s, a.line[0])), 1.0 / n as f64);
@@ -297,6 +345,8 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
         (add(p, mul(left_of(d), -arms[i].right)), add(p, mul(left_of(d), arms[i].left)))
     };
     let dir_at_cut = |i: usize| along(&arms[i].line, out.cuts[i]).1;
+    let left_back = |i: usize, to: f64| edge_back(&arms[i].line, &edges[i].0, (ends(i).1, dir_at_cut(i)), to);
+    let right_back = |i: usize, to: f64| edge_back(&arms[i].line, &edges[i].1, (ends(i).0, dir_at_cut(i)), to);
     let mut merged_flare = vec![false; m];
     for (k, c) in corners.iter().enumerate() {
         let (a, b) = (arm_at(k), arm_at((k + 1) % m));
@@ -313,10 +363,13 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
             }
             None if on_a_road(arms, &out.cuts, mul(add(la, rb), 0.5)) => vec![],
             None => {
+                let reach = 1.5 * len(sub(rb, la));
+                let (mut rim, mut rest) = (run_back(la, left_back(a, 0.0), reach), run_back(rb, right_back(b, 0.0), reach));
+                let met = first_cross(&rim, &rest);
+                let (la, ta) = piece_at(&mut rim, met.map(|x| x.0));
+                let (rb, tb) = piece_at(&mut rest, met.map(|x| x.1));
                 let chord = sub(rb, la);
                 let dist = len(chord);
-                let ta = mul(dir_at_cut(a), -1.0);
-                let tb = mul(dir_at_cut(b), -1.0);
                 let den = cross(ta, tb);
                 let ray_corner = if den.abs() > 0.05 && dist > 0.2 {
                     let t_a = cross(chord, tb) / den;
@@ -331,7 +384,7 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
                     let tf = (kerb_radius / (phi / 2.0).tan().max(1e-6)).min(2.0 * kerb_radius).min(t_a).min(t_b);
                     let pa = sub(at, mul(ta, tf));
                     let pb = sub(at, mul(tb, tf));
-                    let mut rim = vec![la];
+                    rim.push(la);
                     if t_a > tf + 0.01 {
                         rim.push(pa);
                     }
@@ -343,7 +396,6 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
                         rim.push(pb);
                     }
                     rim.push(rb);
-                    rim
                 } else {
                     let u = if dist > 1e-6 { mul(chord, 1.0 / dist) } else { [1.0, 0.0] };
                     let collinear = cross(ta, u).abs() < 1e-2 && cross(tb, mul(u, -1.0)).abs() < 1e-2;
@@ -351,15 +403,18 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
                         let h = (dist * 0.35).min(8.0);
                         let c1 = add(la, mul(ta, h));
                         let c2 = add(rb, mul(tb, h));
-                        (0..=8).map(|i| cubic_bezier(la, c1, c2, rb, i as f64 / 8.0)).collect()
+                        rim.extend((0..=8).map(|i| cubic_bezier(la, c1, c2, rb, i as f64 / 8.0)));
                     } else {
-                        vec![la, rb]
+                        rim.extend([la, rb]);
                     }
                 }
+                rim.extend(rest.into_iter().rev());
+                rim
             }
             Some(c) => {
                 let mut rim = vec![la];
                 if out.cuts[a] > project(&arms[a].line, c.a.0) + 0.01 {
+                    rim.extend(left_back(a, c.a.1).0);
                     rim.push(c.a.0);
                 }
                 for i in 1..8 {
@@ -369,6 +424,7 @@ pub fn shape_with_radius(arms: &[Arm], kerb_radius: f64) -> Shape {
                 }
                 if out.cuts[b] > project(&arms[b].line, c.b.0) + 0.01 {
                     rim.push(c.b.0);
+                    rim.extend(right_back(b, c.b.1).0.into_iter().rev());
                 }
                 rim.push(rb);
                 rim
@@ -648,6 +704,73 @@ mod tests {
         assert!((o[1][0] - 9.0).abs() < 1e-9 && (o[1][1] - 1.0).abs() < 1e-9);
         assert!((project(&l, [10.5, 4.0]) - 14.0).abs() < 1e-9);
         assert!((along(&l, 15.0).0[1] - 5.0).abs() < 1e-9);
+    }
+
+    fn bent_turn_off() -> (Vec<Arm>, Vec<Arm>) {
+        let turn = vec![[33.36, 44.69], [21.61, 45.32], [17.20, 45.51], [15.89, 45.30], [11.71, 43.64]];
+        let back: Vec<P> = turn.iter().rev().copied().collect();
+        let road = |line: Vec<P>, half: f64| Arm { line, left: half, right: half };
+        let from = vec![road(turn, 1.6), road(vec![[33.36, 44.69], [85.93, 20.64]], 3.2), road(vec![[33.36, 44.69], [-0.72, 60.16]], 3.2)];
+        let to = vec![road(vec![[11.71, 43.64], [8.92, 40.54], [5.90, 34.28], [-38.98, -53.21]], 1.6), road(back, 1.6), road(vec![[11.71, 43.64], [-22.68, 59.37]], 1.6), road(vec![[11.71, 43.64], [79.15, 13.34]], 1.6)];
+        (from, to)
+    }
+
+    fn assert_whole(s: &Shape, a: &Arm, from: f64, to: f64) {
+        for i in 0..=20 {
+            let (p, d) = along(&a.line, from + (to - from) * f64::from(i) / 20.0);
+            for x in [a.left - 0.05, 0.05 - a.right] {
+                let q = add(p, mul(left_of(d), x));
+                assert!(mapache_core::plane::ring_contains(&s.outline, q), "{q:?} is on the road and off the junction {:?}", s.outline);
+            }
+        }
+    }
+
+    #[test]
+    fn a_bent_road_keeps_its_width_up_to_the_corner() {
+        let (from, to) = bent_turn_off();
+        let (s, t) = (shape_with_radius(&from, 1.8), shape_with_radius(&to, 1.2));
+        check(&from, &s);
+        check(&to, &t);
+        let long = length(&from[0].line);
+        assert!(s.cuts[0] + t.cuts[1] > long + 1.0, "they overlap: {} and {} of {long}", s.cuts[0], t.cuts[1]);
+        assert_whole(&s, &from[0], long - t.cuts[1], s.cuts[0] - 0.5);
+        assert_whole(&t, &to[1], long - s.cuts[0], t.cuts[1] - 0.5);
+    }
+
+    #[test]
+    fn a_small_turning_loop_keeps_its_island() {
+        for size in [1.0, 2.0] {
+            let ring: Vec<P> = [[0.0, 0.0], [-5.0, -2.1], [-16.8, -9.3], [-24.6, -17.2], [-25.0, -19.1], [-22.5, -22.9], [-17.0, -25.0], [-11.6, -24.1], [-5.4, -13.2], [0.0, 0.0]].iter().map(|&p| mul(p, size)).collect();
+            let back: Vec<P> = ring.iter().rev().copied().collect();
+            let road = |line: Vec<P>| Arm { line, left: 3.6, right: 3.6 };
+            let arms = [road(ring), road(back), road(vec![[0.0, 0.0], [7.6, 10.9]])];
+            let s = shape_with_radius(&arms, 1.2);
+            check(&arms, &s);
+            assert!(s.cuts[0] + s.cuts[1] < length(&arms[0].line), "cut away whole: {:?}", s.cuts);
+            assert!(!mapache_core::plane::ring_contains(&s.outline, mul([-16.0, -17.5], size)), "the island is paved: {:?}", s.outline);
+        }
+    }
+
+    #[test]
+    fn a_kerb_turns_where_the_other_edge_meets_it_before_the_last_bend() {
+        let bent = Arm { line: vec![[0.0, 0.0], [-4.0, -0.6], [-8.0, -1.8], [-20.0, -7.0]], left: 1.6, right: 1.6 };
+        let arms = vec![arm(0.0, 50.0, 4.0), arm(180.0, 50.0, 4.0), bent];
+        let s = shape(&arms);
+        check(&arms, &s);
+        assert!(mapache_core::plane::ring_contains(&s.outline, [-1.0, -3.9]), "the wide road's edge goes on: {:?}", s.outline);
+    }
+
+    #[test]
+    fn a_node_along_a_straight_road_changes_nothing() {
+        let mut arms = vec![arm(0.0, 60.0, 3.5), arm(180.0, 60.0, 3.5), arm(40.0, 60.0, 3.0)];
+        let before = shape(&arms);
+        for a in &mut arms {
+            let halfway = mul(a.line[1], 0.05);
+            a.line.insert(1, halfway);
+        }
+        let after = shape(&arms);
+        let off = |a: &[P], b: &[P]| a.iter().map(|&p| (0..b.len()).map(|i| mapache_core::plane::segment_distance(p, b[i], b[(i + 1) % b.len()])).fold(f64::MAX, f64::min)).fold(0.0, f64::max);
+        assert!(off(&before.outline, &after.outline) < 1e-6 && off(&after.outline, &before.outline) < 1e-6, "{before:?} {after:?}");
     }
 
     fn nose(wide: f64, near: f64, deg: f64) -> f64 {
