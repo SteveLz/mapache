@@ -92,6 +92,18 @@ pub fn is_modifier(key: Key) -> bool {
     matches!(key, Key::ShiftLeft | Key::ShiftRight | Key::ControlLeft | Key::ControlRight | Key::AltLeft | Key::AltRight | Key::SuperLeft | Key::SuperRight)
 }
 
+pub fn works_while_drawing(k: &KeyboardShortcut, id: &str) -> bool {
+    use Key::*;
+    let plain = !(k.modifiers.command || k.modifiers.ctrl || k.modifiers.alt);
+    let taken = match k.logical_key {
+        Enter | Escape | Backspace => true,
+        Num0 | Num1 | Num2 | Num3 | Num4 | Num5 | Num6 | Num7 | Num8 | Num9 | Period | Comma => plain,
+        F => plain && !k.modifiers.shift,
+        _ => false,
+    };
+    id.starts_with("ui.toggle_") && !taken
+}
+
 pub fn parse(s: &str) -> Option<KeyboardShortcut> {
     let mut mods = Modifiers::NONE;
     let mut key = None;
@@ -207,7 +219,10 @@ impl Keymap {
         match self.overrides.get(id) {
             Some(s) if s.is_empty() => None,
             Some(s) => Some(s.clone()),
-            None => self.default_of(id),
+            None => self.default_of(id).filter(|d| {
+                let key = parse(d);
+                !self.overrides.iter().any(|(other, s)| other != id && !s.is_empty() && parse(s) == key)
+            }),
         }
     }
 
@@ -319,6 +334,33 @@ mod tests {
         assert_eq!(k.menu_accelerator("view.zoom_selection").as_deref(), Some("Cmd+E"));
         assert_eq!(format(Modifiers::COMMAND | Modifiers::SHIFT, Key::K), "Cmd+Shift+K");
         assert_eq!(parse("Cmd+,").map(|s| s.logical_key), Some(Key::Comma));
+    }
+
+    #[test]
+    fn a_new_default_leaves_the_users_keys() {
+        let ed = Editor::new();
+        let k = Keymap::new(&ed, BTreeMap::new(), "mapache");
+        assert_eq!(k.get("ui.toggle_wireframe").as_deref(), Some("W"));
+        let saved = BTreeMap::from([("tool.orthogonalize".to_string(), "W".to_string())]);
+        let k = Keymap::new(&ed, saved, "mapache");
+        assert_eq!((k.get("tool.orthogonalize").as_deref(), k.get("ui.toggle_wireframe")), (Some("W"), None));
+        assert_eq!(k.key_bindings(&[]).iter().filter(|(s, _)| s.logical_key == Key::W && s.modifiers.is_none()).count(), 1);
+    }
+
+    #[test]
+    fn only_what_shows_or_hides_works_while_drawing() {
+        let works = |s: &str, id: &str| works_while_drawing(&parse(s).unwrap(), id);
+        for preset in PRESETS {
+            let k = all(preset);
+            for (s, id) in k.key_bindings(&[]) {
+                assert_eq!(works_while_drawing(&s, &id), id.starts_with("ui.toggle_"), "{preset}: {id}");
+            }
+        }
+        assert!(works("V", "ui.toggle_lanes") && works("W", "ui.toggle_wireframe") && works("Cmd+1", "ui.toggle_lanes"));
+        for key in ["1", "Shift+1", ".", ",", "F", "Enter", "Backspace"] {
+            assert!(!works(key, "ui.toggle_lanes"), "{key}");
+        }
+        assert!(works("Shift+F", "ui.toggle_lanes"));
     }
 
     #[test]

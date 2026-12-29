@@ -612,6 +612,14 @@ mod tests {
             "Descargados 261 nodos y 14 vías desde el servidor de desarrollo de OSM en una capa nueva"
         );
         assert_eq!(tr_msg("Downloaded 5 nodes and 1 ways (5 new, 0 updated, 2 changed on the server since you edited them (kept yours))"), "Descargados 5 nodos y 1 vías (5 nuevos, 0 actualizados, 2 cambiaron en el servidor desde que los editaste (se conservan los tuyos))");
+        assert_eq!(
+            tr_msg("Downloaded 5 nodes and 1 ways (5 new, 0 updated). The file's data is also from the OSM development server, so the layer can be uploaded there"),
+            "Descargados 5 nodos y 1 vías (5 nuevos, 0 actualizados). Los datos del archivo coinciden con el servidor de desarrollo de OSM, así que la capa se puede subir allí"
+        );
+        assert_eq!(
+            tr_msg("Downloaded 5 nodes, 1 ways from the OSM development server into a new layer (the active one has objects that aren't on the OSM development server as in its file, which may be from another server)"),
+            "Descargados 5 nodos y 1 vías desde el servidor de desarrollo de OSM en una capa nueva (la activa tiene objetos que no están en el servidor de desarrollo de OSM como en su archivo, que puede ser de otro servidor)"
+        );
         assert_eq!(tr_msg("Select one way"), "Selecciona una vía");
         assert_eq!(tr_msg("Copied: 3 relations · 1 way · 20 nodes"), "Copiado: 3 relaciones · 1 vía · 20 nodos");
         assert_eq!(tr_msg("Copied: 1 way · 20 nodes"), "Copiado: 1 vía · 20 nodos");

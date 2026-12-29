@@ -12,7 +12,7 @@ pub mod style;
 pub mod tokens;
 
 #[allow(unused_imports)]
-pub use buttons::{chip_button, choice_group, select_width, destructive_button, destructive_button_if, icon_button, icon_button_if, menu_with, primary_button, primary_button_if, submit_button, row_icon, row_icon_if, row_icon_button_if, segmented, select, segmented_pick, segments, segments_width, square_icon, square_icon_button, either, stepper, toolbar_button, toolbar_toggle, value_chip, wide_button};
+pub use buttons::{button_grid_width, chip_button, choice_group, select_width, destructive_button, destructive_button_if, icon_button, icon_button_if, menu_with, primary_button, primary_button_if, submit_button, row_icon, row_icon_if, row_icon_button_if, segmented, select, segmented_pick, segments, segments_width, square_icon, square_icon_button, either, stepper, toolbar_button, toolbar_toggle, value_chip, wide_button};
 #[allow(unused_imports)]
 pub use chrome::{Window, bar_frame, bar_line, block, block_frame, block_in, card_frame, confirm, dialog_buttons, dialog_title, escape_on_top, header_card, inline_confirm, link_chip, link_icon, maximizable_window, modal, panel_frame, pill, plain_window, status_pill, strip_line, web_link, web_link_small, toggle_card, user_link, warning_pill, window, window_bar, window_frame};
 #[allow(unused_imports)]
@@ -24,7 +24,7 @@ pub use headers::{section_rule, collapsible, collapsible_with, fold, group_gap, 
 #[allow(unused_imports)]
 pub use inputs::{Number, TextEdit, commit_field, copy_block, copy_button, ellipsize, flagged, focus_once, search_field, unflagged, text_viewer};
 #[allow(unused_imports)]
-pub use layout::{Col, Scroll, ScrollOutputExt, col_width, contained, left_panel, right_panel, scroll, table, virtual_rows, virtual_rows_to};
+pub use layout::{Col, Scroll, ScrollOutputExt, col_width, contained, left_panel, menu_scroll, right_panel, scroll, table, virtual_rows, virtual_rows_to};
 #[allow(unused_imports)]
 pub use lists::{RowOpts, comment_row, drop_line, list_row, list_row_actions, list_row_note, row, row_sized, row_with};
 #[allow(unused_imports)]

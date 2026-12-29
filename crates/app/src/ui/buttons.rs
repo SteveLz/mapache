@@ -136,6 +136,11 @@ pub fn select_width<'a>(ui: &egui::Ui, labels: impl IntoIterator<Item = &'a str>
     widest + 2.0 * ui.spacing().button_padding.x + ui.spacing().icon_width + ui.spacing().icon_spacing
 }
 
+pub fn button_grid_width<const N: usize>(ui: &egui::Ui, rows: &[[Option<String>; N]], gap: f32) -> f32 {
+    let column = |c: usize| rows.iter().filter_map(|r| r[c].as_deref()).map(|l| text_width(ui, l)).fold(0.0, f32::max);
+    (0..N).map(|c| column(c) + 2.0 * ui.spacing().button_padding.x).sum::<f32>() + gap * N.saturating_sub(1) as f32
+}
+
 fn text_width(ui: &egui::Ui, text: &str) -> f32 {
     let font = egui::TextStyle::Button.resolve(ui.style());
     ui.fonts_mut(|f| f.layout_no_wrap(text.to_string(), font, egui::Color32::WHITE).size().x)

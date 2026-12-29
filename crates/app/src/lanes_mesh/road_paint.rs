@@ -222,6 +222,19 @@ impl<'a> RoadPaint<'a> {
             .collect()
     }
 
+    fn sign_line(&self, p: &Piece, at: f64, way: i8) -> f64 {
+        let mut s = at;
+        for z in &self.zebras {
+            let d = (z.at - at) * way as f64;
+            if (-2.0..lanes_ui::ZEBRA_NEAR_M as f64).contains(&d) {
+                let (_, t) = p.at_dir(z.at);
+                let before = z.at - (self.reach(z, t) + STOP_BACK_M) * way as f64;
+                s = if way > 0 { s.min(before) } else { s.max(before) };
+            }
+        }
+        s
+    }
+
     fn shadow(&self, meshes: &mut Meshes, p: &Piece) {
         let &Self { fade, x_left, x_right, sh, level, .. } = self;
         if level > 0 {
@@ -540,7 +553,7 @@ impl<'a> RoadPaint<'a> {
 
     fn stop_lines(&self, meshes: &mut Meshes, p: &Piece) {
         let &Self { ds, road, l, strips, edges, sh, level, known, white, through_at, .. } = self;
-        let (zebras, signs) = (&self.zebras, &self.signs);
+        let signs = &self.signs;
         if known {
             let span = |dir: &str| {
                 let way = if dir == "forward" { 1 } else { -1 };
@@ -610,15 +623,7 @@ impl<'a> RoadPaint<'a> {
                     continue;
                 }
                 let Some((x0, x1)) = span(if way > 0 { "forward" } else { "backward" }) else { continue };
-                let mut s = at;
-                for z in zebras {
-                    let d = (z.at - at) * way as f64;
-                    if (-2.0..lanes_ui::ZEBRA_NEAR_M as f64).contains(&d) {
-                        let (_, t) = p.at_dir(z.at);
-                        let before = z.at - (self.reach(z, t) + STOP_BACK_M) * way as f64;
-                        s = if way > 0 { s.min(before) } else { s.max(before) };
-                    }
-                }
+                let s = self.sign_line(p, at, way);
                 stop_line(meshes.at(level, TOP), p, s, x0, x1, sh, white, gives_way);
             }
         }
@@ -864,6 +869,41 @@ impl<'a> RoadPaint<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn own_arrows(&self, marks: &mut LaneMesh, p: &Piece, ln: &mapache_mod_lanes::tags::Lane, backward: bool, edge: f64, centre: f64, w: f64, len: f64, paint: [u8; 4]) -> Option<(f64, f64)> {
+        const GAP_M: f64 = 1.2;
+        const TO_NAME_M: f64 = 0.4;
+        const LINE_CLEAR_M: f64 = 0.8;
+        let behind = |s: f64, by: f64| if backward { s + by } else { s - by };
+        let frame = |s: f64| {
+            let (at, d) = p.at_dir(s);
+            lanes_marks::Frame { at: add(at, mul(right_of(d), p.warp(s, centre) + self.sh)), up: if backward { mul(d, -1.0) } else { d } }
+        };
+        let (arrow, name) = (len * 0.6, w * 0.36);
+        let long = arrow + TO_NAME_M + name;
+        let way: i8 = if backward { -1 } else { 1 };
+        let mut taken = self.zebra_gaps(p);
+        taken.extend(self.signs.iter().filter(|&&(_, to, _)| to == way).map(|&(s, _, _)| self.sign_line(p, s, way)).map(|s| (s - LINE_CLEAR_M, s + LINE_CLEAR_M)));
+        let mut at = edge;
+        for own in ln.mode_turns() {
+            let from = clear_behind(behind(at, GAP_M), long, backward, &taken);
+            let to = behind(from, long);
+            if from.min(to) < p.s[0] + 0.5 || from.max(to) > p.s.last().unwrap() - 0.5 {
+                break;
+            }
+            let turns: Vec<&str> = own.turns.iter().map(String::as_str).collect();
+            lanes_marks::turn_arrow_handed(marks, &frame(behind(from, arrow / 2.0)), &turns, arrow, w * 0.7, paint, self.l.left_hand);
+            let f = frame(behind(to, -name / 2.0));
+            match own.mode {
+                "bicycle" => lanes_marks::bike(marks, &f, w * 0.4, paint),
+                "taxi" => lanes_marks::word(marks, &f, "TAXI", w * 0.45, name, paint),
+                _ => lanes_marks::word(marks, &f, "BUS", w * 0.36, name, paint),
+            }
+            at = to;
+        }
+        (at != edge).then(|| (at.min(edge), at.max(edge)))
+    }
+
     fn arrows(&self, meshes: &mut Meshes, pieces: &[Piece], s: Strip, centre: f64, w: f64, paint: [u8; 4]) {
         let &Self { input, l, lane_m, sh, level, .. } = self;
         let signs = &self.signs;
@@ -896,21 +936,26 @@ impl<'a> RoadPaint<'a> {
         let last = if backward { spots.iter().position(Option::is_some) } else { spots.iter().rposition(Option::is_some) };
         for (pi, p) in pieces.iter().enumerate() {
             let Some((len, sa)) = spots[pi].filter(|_| turning || last == Some(pi)) else { continue };
+            let mut own = None;
             if last == Some(pi)
                 && let Some(ln) = ln_opt
             {
                 let tall = w * 0.62;
                 let gap = len / 2.0 + 2.0 + tall / 2.0;
                 let sb = if backward { sa + gap } else { sa - gap };
+                let behind = |s: f64, by: f64| if backward { s + by } else { s - by };
+                let mut edge = behind(sa, len / 2.0);
                 if sb > p.s[0] && sb < *p.s.last().unwrap() {
                     let (bat, bd) = p.at_dir(sb);
                     let f = lanes_marks::Frame { at: add(bat, mul(right_of(bd), p.warp(sb, centre) + sh)), up: travel_of(bd) };
+                    let before = std::mem::replace(&mut edge, behind(sb, tall / 2.0));
                     if l.is_bus_lane(ln) || ln.bus_conditional {
                         let (front, back) = if backward { (sb - tall / 2.0, *p.s.last().unwrap()) } else { (sb + tall / 2.0, p.s[0]) };
                         let high = tall.min(((front - back).abs() - 0.3) / 2.3);
                         let end = if backward { front + 2.3 * high } else { front - 2.3 * high };
                         let clear = || self.zebra_gaps(p).iter().all(|&(a, b)| front.max(end) < a || front.min(end) > b);
                         if l.is_bus_taxi_lane(ln) && high >= tall / 2.0 && clear() {
+                            edge = end;
                             for (text, across, k) in [("BUS", 0.6, 0.5), ("TAXI", 0.75, 1.8)] {
                                 let s = if backward { front + k * high } else { front - k * high };
                                 let (at, d) = p.at_dir(s);
@@ -930,8 +975,11 @@ impl<'a> RoadPaint<'a> {
                         lanes_marks::word(marks, &f, "MOTO", w * 0.62, w * 0.52, paint);
                     } else if ln.hgv_designated {
                         lanes_marks::word(marks, &f, "HGV", w * 0.60, w * 0.52, paint);
+                    } else {
+                        edge = before;
                     }
                 }
+                own = self.own_arrows(marks, p, ln, backward, edge, centre, w, len, paint);
             }
             let places = if turning {
                 let cut_from = if backward { p.cut_end } else { p.cut_start };
@@ -939,6 +987,7 @@ impl<'a> RoadPaint<'a> {
                 let from = if backward { p.s.last().unwrap() - from_off } else { p.s[0] + from_off };
                 let mut gaps: Vec<(f64, f64)> = self.zebra_gaps(p).into_iter().map(|(a, b)| (a - len / 2.0 - 1.5, b + len / 2.0 + 1.5)).collect();
                 gaps.extend(signs.iter().map(|&(at, _, _)| (at - len / 2.0 - 2.0, at + len / 2.0 + 2.0)));
+                gaps.extend(own.map(|(a, b)| (a - len / 2.0 - 1.5, b + len / 2.0 + 1.5)));
                 if (from - sa) * (if backward { 1.0 } else { -1.0 }) > 0.0 {
                     arrow_places(sa, from, f64::from(input.look.arrow_every.max(1)), &gaps)
                 } else {
@@ -1171,6 +1220,14 @@ pub(super) fn stop_ways(said: Option<&str>, bearing: Option<f64>, oneway: i8, to
         }
     }
     out
+}
+
+pub(super) fn clear_behind(mut from: f64, long: f64, backward: bool, taken: &[(f64, f64)]) -> f64 {
+    loop {
+        let (a, b) = if backward { (from, from + long) } else { (from - long, from) };
+        let Some(&(start, end)) = taken.iter().find(|&&(start, end)| a < end && b > start) else { return from };
+        from = if backward { end } else { start };
+    }
 }
 
 pub(super) fn arrow_places(end: f64, from: f64, every: f64, gaps: &[(f64, f64)]) -> Vec<f64> {

@@ -42,6 +42,7 @@ settings view.
 | Zoom in / out | `+` (or `=`) / `−` | `+` (or `=`) / `−` |
 | Pan the map | Right or middle drag, `Space` + drag, arrow keys | Right or middle drag, `Space` + drag, arrow keys |
 | Show or hide roads with lanes (Lanes module) | `V` | `V` |
+| Wireframe on or off | `W` | `W` |
 | Turn view filters off and on | `⇧F` | `⇧F` |
 
 ## Editing and selection
@@ -88,7 +89,8 @@ value and on to the next key.
 
 While drawing a way: hold `⇧` for 15° angle snapping, type a number for
 an exact length in meters, or press `F` to follow an existing way one
-node at a time. With a way selected, `Alt` / `⌥` + click removes a node
+node at a time. The keys that show or hide things (`V` for lanes, `W`
+for wireframe, the panels) work too. With a way selected, `Alt` / `⌥` + click removes a node
 and `Ctrl` / `⌘` + click inserts a node on a segment.
 
 ## Shortcuts like JOSM

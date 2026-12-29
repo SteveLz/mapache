@@ -194,7 +194,7 @@ fn resume(ui: &mut egui::Ui, last: &LastWork, out: &mut Vec<StartOut>) {
     });
 }
 
-fn file_icon(path: &std::path::Path) -> &'static str {
+pub fn file_icon(path: &std::path::Path) -> &'static str {
     let name = path.to_string_lossy().to_lowercase();
     if name.ends_with(".mapache") {
         "archive"

@@ -72,6 +72,17 @@ its direction arrows on the map):
   (`taxi:lanes`, or as many `lanes:taxi` as `lanes:bus`). Tagged only
   with `bus`, or with `taxi=no`, they say "BUS". On a stretch too short
   for both words, even smaller, the map shows "BUS".
+- **Turn arrows for some vehicles only**: where buses, taxis or bikes may
+  go where the rest of the lane can't (`turn:bus:lanes`,
+  `turn:psv:lanes`, `turn:taxi:lanes`, `turn:bicycle:lanes`), a smaller
+  arrow behind the lane's, near the junction, says where they may go
+  besides, with "BUS", "TAXI" or a bike. If they can't take all of the
+  lane's turns, it has all of theirs. The diagram has it too, and says it
+  in words when you hover over the lane. To change them, click the lane
+  and pick the vehicle in **Arrows for**: the buttons then set that
+  vehicle's arrows, which start as the lane's. **No arrows of their own**
+  gives it those of the rest again. They follow their lane when you add or
+  remove lanes.
 - **Bike lanes among the lanes**: `lanes` doesn't count bike lanes, but
   the tags that go lane by lane do (`lanes=3` with
   `turn:lanes=left|through|through|right` and
@@ -189,7 +200,8 @@ The Lanes module checks for:
   (bike or motorcycle lanes).
 - Forward and backward lane counts that don't add up to `lanes`.
 - More than 50 lanes: such a number isn't read.
-- Unknown turn arrow values.
+- Unknown turn arrow values, those for some vehicles only too
+  (`turn:bus:lanes`).
 - Directional lane keys used on a one-way road (unless it has lanes
   against its traffic), or bare `turn:lanes` on a two-way road.
 - Crossing curb nodes that are out of line with the crossing (with a

@@ -207,7 +207,8 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
 - **Download Area (`D`; `⇧⌘D` in the macOS menu)**: drag a rectangle
   and press `Enter`. The bar lets you pick the server (development
   server by default, or OpenStreetMap) and toggle **Whole relations**.
-  Downloads merge into the active layer without overwriting your edits;
+  Downloads merge into the active layer without overwriting your edits
+  (into a new one if the active layer's data is from another server);
   areas outside what you've downloaded appear hatched. Use **File →
   Download Visible Area (`Alt+D`)** to download the current viewport
   directly.
@@ -262,13 +263,15 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
 - **Sessions and layers**: **File → Save Session…** saves all open
   layers, edits, imagery, and your current view into a single `.mapache`
   file. Each data layer can only upload to the server its data came
-  from; right-click a layer → **Merge into the active layer** to combine
-  two layers. A layer from a file that doesn't say its server (an
+  from. To combine two layers, right-click the active one → **Merge
+  into**, or another one → **Merge into the active layer**. A layer from a file that doesn't say its server (an
   extract, a file from another editor) shows a question mark:
   right-click it → **Check it against** to see whether its objects are
   that server's, even if they've changed there since, so it can be
-  uploaded there and downloads go into it. A file without versions (from
-  Overpass without metadata) can't be checked.
+  uploaded there and downloads go into it. Downloading into it makes the
+  same check, against the server you download from; if it isn't that
+  server's, the download goes into a new layer. A file without versions
+  (from Overpass without metadata) can't be checked.
 
 ### Copy, paste, and bulk tag editing
 
@@ -346,7 +349,7 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
   without its tags, preserving its OSM history.
 
 Tools are available in the tool column, the radial menu, the **Tools**
-menu, and the command bar (`Ctrl+K` / `⌘K`). Tools with adjustable
+menu (a submenu for each section), and the command bar (`Ctrl+K` / `⌘K`). Tools with adjustable
 parameters run immediately using your last values; a small options card
 appears beside the tool column (named after the tool) so you can tweak
 parameters and watch the result update live.

@@ -6,7 +6,7 @@ pub mod tags;
 pub mod tools;
 
 use mapache_core::{DataSet, NodeIdx, Prim, WayIdx};
-use mapache_editor::module::{ConnArm, ConnectivityPanel, Inspector, LanesPanel, MapMode, Module, ModuleInfo, PanelLane};
+use mapache_editor::module::{ConnArm, ConnectivityPanel, Inspector, LanesPanel, MapMode, Module, ModuleInfo, PanelLane, PanelModeTurns, PanelVehicleTurns};
 
 pub struct Lanes;
 
@@ -64,6 +64,14 @@ fn panel(road: &tags::Lanes, dir: &str) -> Vec<PanelLane> {
         .iter()
         .map(|l| PanelLane {
             turns: l.turns.clone(),
+            mode_turns: l.mode_turns().into_iter().map(|m| PanelModeTurns { mode: m.mode.into(), turns: m.turns, also: m.also }).collect(),
+            vehicle_turns: tags::TURN_MODES
+                .iter()
+                .map(|mode| {
+                    let said = l.said_turns(mode);
+                    PanelVehicleTurns { mode, own: said.is_some(), turns: said.unwrap_or_else(|| l.usual_turns(mode)) }
+                })
+                .collect(),
             bus: road.is_bus_lane(l),
             bus_conditional: l.bus_conditional,
             bus_taxi: road.is_bus_taxi_lane(l),

@@ -42,6 +42,7 @@ estilo de JOSM**.
 | Acercar / alejar | `+` (o `=`) / `−` | `+` (o `=`) / `−` |
 | Mover el mapa | Arrastrar con botón derecho o central, `Espacio` + arrastrar, flechas | Arrastrar con botón derecho o central, `Espacio` + arrastrar, flechas |
 | Mostrar u ocultar calles con carriles (módulo Carriles) | `V` | `V` |
+| Activar o quitar el modo alambre (wireframe) | `W` | `W` |
 | Desactivar y activar los filtros de vista | `⇧F` | `⇧F` |
 
 ## Edición y selección
@@ -88,7 +89,9 @@ una clave a su valor y de ahí a la siguiente clave.
 
 Mientras dibujas una vía: mantén `⇧` para ajustar ángulos cada 15°,
 escribe un número para fijar una distancia exacta en metros o pulsa `F`
-para seguir una vía existente nodo a nodo. Con una vía seleccionada,
+para seguir una vía existente nodo a nodo. También funcionan las teclas
+que muestran u ocultan cosas (`V` los carriles, `W` el modo alambre, los
+paneles). Con una vía seleccionada,
 `Alt` / `⌥` + clic quita un nodo y `Ctrl` / `⌘` + clic inserta uno en un
 tramo.
 

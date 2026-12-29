@@ -139,7 +139,7 @@ hasta que eliges uno.
   Mapache anterior) no lo indica: usa **Comprobarlo con** (aquí, o en el
   menú de la capa en Capas) para verificar sus objetos y versiones en el
   servidor destino antes de subir.
-  Hasta entonces, las descargas van a una capa nueva en lugar de a esa.
+  Al descargar en esa capa también se comprueba.
 - **Ediciones automatizadas**: si 10 objetos o más se cambiaron de forma
   automática (con **Buscar y reemplazar en etiquetas**, una macro, las
   aceras generadas para muchas calles o un agente de IA), la ventana de

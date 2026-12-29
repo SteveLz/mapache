@@ -137,41 +137,25 @@ pub fn review(ds: &DataSet, presets: &PresetIndex, changes: &Changes) -> Review 
             ChangeItem { prim: p, id: ds.osm_id(p).to_string(), kind, label: label(ds, presets, p), name: ds.tag(p, "name").map(str::to_string), geometry_only, nodes_added, nodes_moved }
         })
         .collect();
-    let comment = suggest_comment_in(&items, &presets.lang);
+    let comment = suggest_comment(&items, &presets.lang);
     Review { items, counts: (changes.created.len(), changes.modified.len(), changes.deleted.len()), comment }
 }
 
-fn plural(n: usize, label: &str) -> String {
-    let l = label.to_lowercase();
-    if n == 1 {
-        return format!("1 {l}");
-    }
-    let p = if l.ends_with('s') || l.ends_with("sh") || l.ends_with("ch") || l.ends_with('x') {
-        format!("{l}es")
-    } else if l.ends_with('y') && !l.ends_with("ay") && !l.ends_with("ey") && !l.ends_with("oy") {
-        format!("{}ies", &l[..l.len() - 1])
-    } else {
-        format!("{l}s")
-    };
-    format!("{n} {p}")
-}
-
-pub fn suggest_comment_in(items: &[ChangeItem], lang: &str) -> String {
-    if lang != "es" {
-        return suggest_comment(items);
-    }
+pub fn suggest_comment(items: &[ChangeItem], lang: &str) -> String {
+    let spanish = lang == "es";
     let mut parts = Vec::new();
     for (kind, v) in grouped(items) {
         let shown: Vec<String> = v.iter().take(3).map(|(l, n)| if *n == 1 { l.to_lowercase() } else { format!("{} ({n})", l.to_lowercase()) }).collect();
         let rest: usize = v.iter().skip(3).map(|(_, n)| n).sum();
         let verb = match kind {
-            ChangeKind::Created => "añadidos",
-            ChangeKind::Modified => "editados",
-            ChangeKind::Deleted => "eliminados",
+            ChangeKind::Created if spanish => "añadidos:",
+            ChangeKind::Modified if spanish => "editados:",
+            ChangeKind::Deleted if spanish => "eliminados:",
+            _ => kind.verb(),
         };
-        let mut s = format!("{verb}: {}", shown.join(", "));
+        let mut s = format!("{verb} {}", shown.join(", "));
         if rest > 0 {
-            s.push_str(&format!(" y {rest} más"));
+            s.push_str(&if spanish { format!(" y {rest} más") } else { format!(" and {rest} more") });
         }
         parts.push(s);
     }
@@ -191,20 +175,6 @@ fn grouped(items: &[ChangeItem]) -> Vec<(ChangeKind, Vec<(String, usize)>)> {
             (kind, v)
         })
         .collect()
-}
-
-pub fn suggest_comment(items: &[ChangeItem]) -> String {
-    let mut parts = Vec::new();
-    for (kind, v) in grouped(items) {
-        let shown: Vec<String> = v.iter().take(3).map(|(l, n)| plural(*n, l)).collect();
-        let rest: usize = v.iter().skip(3).map(|(_, n)| n).sum();
-        let mut s = format!("{} {}", kind.verb(), shown.join(", "));
-        if rest > 0 {
-            s.push_str(&format!(" and {rest} more"));
-        }
-        parts.push(s);
-    }
-    mapache_core::text::capitalize(&parts.join("; "))
 }
 
 #[cfg(test)]
@@ -232,9 +202,8 @@ mod tests {
         assert_eq!(listed_among(&ds, &ds.changes(), &[Prim::Node(n[2]), Prim::Node(a), Prim::Node(b)]), 1);
     }
 
-    #[test]
-    fn spanish_comment_lists_names_with_counts() {
-        let item = |kind, label: &str| ChangeItem {
+    fn items(kind: ChangeKind, label: &str, n: usize) -> Vec<ChangeItem> {
+        let item = ChangeItem {
             prim: mapache_core::Prim::Node(mapache_core::NodeIdx(0)),
             id: "n1".into(),
             kind,
@@ -244,16 +213,33 @@ mod tests {
             nodes_added: 0,
             nodes_moved: 0,
         };
-        let items = vec![item(ChangeKind::Created, "Edificio"), item(ChangeKind::Created, "Edificio"), item(ChangeKind::Created, "Banco"), item(ChangeKind::Modified, "Calle urbana")];
-        assert_eq!(suggest_comment_in(&items, "es"), "Añadidos: edificio (2), banco; editados: calle urbana");
+        vec![item; n]
     }
 
     #[test]
-    fn plurals() {
-        assert_eq!(plural(1, "Building"), "1 building");
-        assert_eq!(plural(3, "Bench"), "3 benches");
-        assert_eq!(plural(2, "Residential Road"), "2 residential roads");
-        assert_eq!(plural(2, "Pharmacy"), "2 pharmacies");
-        assert_eq!(plural(2, "Driveway"), "2 driveways");
+    fn the_comment_names_presets_with_counts() {
+        let all = [
+            items(ChangeKind::Created, "Cycle Path", 2),
+            items(ChangeKind::Modified, "Crossing with Traffic Signals", 9),
+            items(ChangeKind::Modified, "Crossing with Pedestrian Signals", 8),
+            items(ChangeKind::Modified, "Cycle Path", 6),
+            items(ChangeKind::Modified, "Steps", 2),
+            items(ChangeKind::Modified, "Place of Worship", 1),
+            items(ChangeKind::Deleted, "Bench", 1),
+        ]
+        .concat();
+        assert_eq!(
+            suggest_comment(&all, "en"),
+            "Added cycle path (2); edited crossing with traffic signals (9), crossing with pedestrian signals (8), cycle path (6) and 3 more; deleted bench"
+        );
+        assert_eq!(suggest_comment(&items(ChangeKind::Created, "Passage piéton", 2), "fr"), "Added passage piéton (2)");
+    }
+
+    #[test]
+    fn spanish_comment_lists_names_with_counts() {
+        let all = [items(ChangeKind::Created, "Edificio", 2), items(ChangeKind::Created, "Banco", 1), items(ChangeKind::Modified, "Calle urbana", 1)].concat();
+        assert_eq!(suggest_comment(&all, "es"), "Añadidos: edificio (2), banco; editados: calle urbana");
+        let many = [items(ChangeKind::Created, "Edificio", 4), items(ChangeKind::Created, "Banco", 3), items(ChangeKind::Created, "Árbol", 2), items(ChangeKind::Created, "Fuente", 2)].concat();
+        assert_eq!(suggest_comment(&many, "es"), "Añadidos: edificio (4), banco (3), fuente (2) y 2 más");
     }
 }

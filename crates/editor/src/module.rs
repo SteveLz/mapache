@@ -300,6 +300,8 @@ pub struct PanelParking {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct PanelLane {
     pub turns: Vec<String>,
+    pub mode_turns: Vec<PanelModeTurns>,
+    pub vehicle_turns: Vec<PanelVehicleTurns>,
     pub bus: bool,
     pub bus_conditional: bool,
     pub bus_taxi: bool,
@@ -316,6 +318,20 @@ pub struct PanelLane {
     pub cycle: bool,
     pub uncounted: bool,
     pub no_cars: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PanelModeTurns {
+    pub mode: String,
+    pub turns: Vec<String>,
+    pub also: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PanelVehicleTurns {
+    pub mode: &'static str,
+    pub turns: Vec<String>,
+    pub own: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

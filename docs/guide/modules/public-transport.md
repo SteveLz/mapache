@@ -10,7 +10,7 @@ Build, inspect, and validate public transit routes in the PTv2 scheme
 (`public_transport:version=2`) — supporting bus, trolleybus, minibus,
 share taxi, tram, train, subway, light rail, monorail, and ferry routes.
 Enable the module in **Settings → Modules**; its tools appear under
-**Tools → Public transport**, and its panels appear when you select a
+**Tools → Public Transport**, and its panels appear when you select a
 route, a line (`route_master`), or a stop area.
 
 In PTv2, each direction or variant is its own `type=route` relation

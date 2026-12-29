@@ -27,6 +27,14 @@ msgstr ""
 msgid " (the active one has data from {0})"
 msgstr ""
 
+#: crates/editor/src/actions.rs
+msgid " (the active one has objects that aren't on {0} as in its file, which may be from another server)"
+msgstr ""
+
+#: crates/editor/src/actions.rs
+msgid " (the active one's file couldn't be checked against {0}, {e})"
+msgstr ""
+
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid " · from {file}"
 msgstr " · von {file}"
@@ -1133,6 +1141,10 @@ msgstr "Argumente"
 msgid "Arrows along a selected one-way street show where traffic goes; along other ways (not streets), the way's direction."
 msgstr ""
 
+#: crates/app/src/lanes_ui.rs
+msgid "Arrows for"
+msgstr ""
+
 #: crates/mod-lanes/src/tools.rs
 msgid "Arrows go on lanes forward or backward"
 msgstr ""
@@ -1383,6 +1395,10 @@ msgstr "Fahrradstreifen links"
 msgid "Bike track on the right"
 msgstr "Fahrradstreifen rechts"
 
+#: crates/app/src/lanes_ui.rs
+msgid "Bikes"
+msgstr ""
+
 #: crates/app/src/imagery.rs
 msgid "Bing Maps key"
 msgstr "Bing Maps-Schlüssel"
@@ -1555,6 +1571,10 @@ msgstr ""
 
 #: crates/mod-lanes/src/checks.rs
 msgid "Bus lanes said for another number of lanes"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "Buses"
 msgstr ""
 
 #: crates/app/src/review.rs
@@ -1828,6 +1848,10 @@ msgstr "Ton"
 #: crates/app/src/outliner.rs crates/app/src/start_ui.rs crates/app/src/ui/inputs.rs
 msgid "Clear"
 msgstr "Löschen"
+
+#: crates/app/src/menus.rs
+msgid "Clear Recent Files"
+msgstr ""
 
 #: crates/app/src/plugin_lists.rs
 msgid "Clear the list"
@@ -3263,7 +3287,7 @@ msgstr ""
 msgid "Empty the ignore list ({n} kept)"
 msgstr ""
 
-#: crates/app/src/start_ui.rs
+#: crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Empty the list (the files stay)"
 msgstr ""
 
@@ -4177,7 +4201,7 @@ msgid "How good the loaded data is, from the issues counted, how complete object
 msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
-msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
+msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, and for turns (psv, bus, taxi or bicycle: the arrows of those vehicles only), side: left or right (both for parking), value)"
 msgstr ""
 
 #: crates/app/src/download_object_ui.rs
@@ -5487,7 +5511,7 @@ msgstr ""
 msgid "Merge building parts"
 msgstr ""
 
-#: crates/tools/src/edit/merge.rs
+#: crates/app/src/outliner.rs crates/tools/src/edit/merge.rs
 msgid "Merge into"
 msgstr "Zusammenführen in"
 
@@ -5507,6 +5531,11 @@ msgstr "Ebenen zusammenführen"
 msgid "Merge left"
 msgstr "Links einfädeln"
 
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Merge left"
+msgstr ""
+
 #: crates/tools/src/topology/ways.rs
 msgid "Merge nodes"
 msgstr ""
@@ -5518,6 +5547,11 @@ msgstr ""
 #: crates/app/src/lanes_ui.rs
 msgid "Merge right"
 msgstr "Rechts einfädeln"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Merge right"
+msgstr ""
 
 #: crates/editor/src/lib.rs
 msgid "Merge server changes"
@@ -5997,6 +6031,10 @@ msgstr ""
 #: crates/app/src/lanes_ui.rs
 msgid "No arrows"
 msgstr "Keine Pfeile"
+
+#: crates/app/src/lanes_ui.rs
+msgid "No arrows of their own"
+msgstr ""
 
 #: crates/mod-brands/src/tools.rs
 msgid "No brand with the id {id}"
@@ -6932,6 +6970,10 @@ msgid "Open"
 msgstr ""
 
 #: crates/app/src/menus.rs
+msgid "Open Recent"
+msgstr ""
+
+#: crates/app/src/menus.rs
 msgid "Open Reference Layer from an Address…"
 msgstr ""
 
@@ -7790,7 +7832,7 @@ msgctxt "GPS trace"
 msgid "Public"
 msgstr "Öffentlich"
 
-#: crates/mod-transit/src/lib.rs
+#: crates/app/src/lanes_ui.rs crates/mod-transit/src/lib.rs
 msgid "Public transport"
 msgstr "Öffentlicher Verkehr"
 
@@ -9535,14 +9577,34 @@ msgid "Sharp left"
 msgstr "Scharf links"
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Sharp left"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
 msgid "Sharp right"
 msgstr "Scharf rechts"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Sharp right"
+msgstr ""
 
 #: crates/app/src/lanes_ui.rs
 msgid "Shift left"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Shift left"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "Shift right"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
 msgid "Shift right"
 msgstr ""
 
@@ -9935,8 +9997,18 @@ msgid "Slight left"
 msgstr "Leicht links"
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Slight left"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
 msgid "Slight right"
 msgstr "Leicht rechts"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Slight right"
+msgstr ""
 
 #: crates/app/src/shapes_ui.rs
 msgid "Snap"
@@ -11258,6 +11330,10 @@ msgid_plural "These layers are not saved or uploaded ({names})."
 msgstr[0] "Diese Ebene wurde weder gespeichert noch hochgeladen ({names})."
 msgstr[1] "Diese Ebenen wurden weder gespeichert noch hochgeladen ({names})."
 
+#: crates/app/src/outliner.rs
+msgid "This layer's data and edits join that one, and this one goes"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "This layer's data came from a file, not from a server"
 msgstr ""
@@ -11642,6 +11718,11 @@ msgstr ""
 #: crates/app/src/junction_ui.rs
 msgid "U-turn"
 msgstr "Wenden"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "U-turn"
+msgstr ""
 
 #: crates/validator/src/lib.rs
 msgid "Unclosed area"
@@ -13445,6 +13526,10 @@ msgstr ""
 msgid "mixed roles"
 msgstr ""
 
+#: crates/mod-lanes/src/tools.rs
+msgid "mode must be psv, bus, taxi or bicycle, not {mode}"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "modified"
 msgstr "bearbeitet"
@@ -14121,6 +14206,10 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "the layers hold data from {0} and from a file that doesn't say its server"
+msgstr ""
+
+#: crates/editor/src/actions.rs
+msgid "the layers hold data from {0} and from a file that doesn't say its server, so check the file's layer first, from its menu in Layers"
 msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
@@ -15009,6 +15098,10 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "{msg} · from {source} in {secs} s"
 msgstr "{msg} · von {source} in {secs} s"
+
+#: crates/editor/src/actions.rs
+msgid "{msg}. The file's data is also from {0}, so the layer can be uploaded there"
+msgstr ""
 
 #: crates/app/src/lanes_ui.rs
 msgid "{m} m"
@@ -15960,7 +16053,7 @@ msgstr "{pack}: {said}"
 msgid "{palette} opens the command palette, with every command, preset and tag by name. Type a place to go there."
 msgstr ""
 
-#: crates/app/src/main.rs crates/app/src/start_ui.rs
+#: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "{path} isn't there any more"
 msgstr ""
 
@@ -16131,6 +16224,14 @@ msgstr ""
 #: crates/mod-hours/src/tools.rs
 msgid "{what}: {e}"
 msgstr "{what}: {e}"
+
+#: crates/app/src/lanes_ui.rs
+msgid "{who} also: {turns}"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "{who}: {turns}"
+msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
 msgid "{wrong}={v} should use the key {right}"

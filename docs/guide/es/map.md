@@ -104,7 +104,7 @@ controlas qué se muestra en el mapa:
   saltos de 45°) o pulsa el botón de mira y haz clic en el mapa hacia
   donde mira el punto.
 
-**Vista → Wireframe** alterna entre la vista solo de geometría y el
+**Vista → Wireframe** (`W`) alterna entre la vista solo de geometría y el
 estilo normal. Al alejar el mapa sobre muchos datos, los elementos
 pequeños dejan de dibujarse para mantener la claridad, y un aviso abajo
 a la izquierda indica qué se ha ocultado: en una ciudad grande, primero

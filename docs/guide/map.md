@@ -92,7 +92,7 @@ the map:
   `⇧` for 45° steps) or click the crosshair button and then click on the
   map where the point faces.
 
-**View → Wireframe** toggles bare geometry view on and off. When zoomed
+**View → Wireframe** (`W`) toggles bare geometry view on and off. When zoomed
 out over a lot of data, small features are hidden for clarity, with a
 note at the bottom left listing what is omitted: in a big city,
 buildings first, then footpaths, then minor streets. A town, a long

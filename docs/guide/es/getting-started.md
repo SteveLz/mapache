@@ -58,7 +58,8 @@ Al abrir Mapache, la **ventana de inicio** te ayuda a retomar el trabajo:
   ediciones, imágenes y vista en un solo archivo) o vuelve a descargar
   una zona reciente con un clic. Cada servidor guarda su propio
   historial. Mientras las listas siguen vacías, **Abrir…** y **Descargar
-  área…** te ayudan a empezar.
+  área…** te ayudan a empezar. Los archivos y sesiones recientes están
+  también en **Archivo → Abrir recientes**.
 - **Novedades y consejos**: la primera vez que abres una versión nueva te
   muestra los cambios, incluye un consejo breve y te avisa si tus subidas
   apuntan al servidor de desarrollo (o a otro mapa).

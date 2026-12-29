@@ -39,6 +39,8 @@ mod scripts_ui;
 mod traces_ui;
 #[cfg(test)]
 mod reference_doc;
+#[cfg(any(target_os = "windows", test))]
+mod key_layout;
 mod keymap;
 mod licenses_ui;
 mod query_help;
@@ -150,6 +152,7 @@ fn main() -> eframe::Result {
             if std::env::var_os("MAPACHE_SCREENSHOT").is_some() {
                 cc.egui_ctx.all_styles_mut(|s| s.animation_time = 0.0);
             }
+            file_dialog::set_owner(cc);
             let app = App::new(files, cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -292,6 +295,8 @@ struct App {
     menus: Vec<menus::Menu>,
     #[cfg(target_os = "macos")]
     native_menu: menus::native::NativeMenu,
+    recent_menu: Vec<menus::RecentFile>,
+    recent_menu_stale: bool,
     show_about: bool,
     licenses: licenses_ui::Licenses,
     query_help: query_help::QueryHelp,
@@ -366,7 +371,7 @@ struct App {
 }
 
 fn menu_ids(menus: &[menus::Menu]) -> Vec<String> {
-    menus.iter().flat_map(|m| &m.entries).filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.clone()) } else { None }).chain(["app.settings".to_string()]).collect()
+    menus.iter().flat_map(|m| m.ids()).map(str::to_string).chain(["app.settings".to_string()]).collect()
 }
 
 type ToolEntry = (String, String, Option<String>, &'static str);
@@ -512,6 +517,8 @@ impl App {
             menus,
             #[cfg(target_os = "macos")]
             native_menu,
+            recent_menu: Vec::new(),
+            recent_menu_stale: true,
             show_about: false,
             licenses: Default::default(),
             query_help: Default::default(),
@@ -2740,6 +2747,7 @@ impl App {
                     .add_filter(tr("Reference layers (GeoJSON, KML, KMZ, Shapefile, GPX)"), REFERENCE_EXTS)
                     .pick_file()
                 {
+                    self.remember_file(&p);
                     self.queue_job(Job::Reference(p, Default::default()));
                 }
             }
@@ -3031,7 +3039,13 @@ impl App {
                 }
             }
             "app.export_journal" => self.script_save.show(),
-            _ => {}
+            menus::CLEAR_RECENT => self.clear_recent_files(),
+            _ => {
+                let recent = id.strip_prefix(menus::OPEN_RECENT).and_then(|i| self.recent_menu.get(i.parse::<usize>().ok()?));
+                if let Some(path) = recent.map(|f| f.path.clone()) {
+                    self.open_file(path);
+                }
+            }
         }
     }
 
@@ -3261,11 +3275,11 @@ impl App {
             return;
         }
         if self.map.is_drawing() {
-            if !cfg!(target_os = "macos") {
-                let undo = ctx.input_mut(|i| self.keymap.iter().filter(|(_, id)| id == "edit.undo" || id == "edit.redo").find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
-                if let Some(id) = undo {
-                    self.dispatch(&id);
-                }
+            let undo = |id: &str| !cfg!(target_os = "macos") && (id == "edit.undo" || id == "edit.redo");
+            let works = |k: &egui::KeyboardShortcut, id: &str| undo(id) || (keymap::works_while_drawing(k, id) && !self.view3d.takes_key(k));
+            let pressed = ctx.input_mut(|i| self.keymap.iter().filter(|(k, id)| works(k, id)).find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
+            if let Some(id) = pressed {
+                self.dispatch(&id);
             }
             return;
         }
@@ -3696,7 +3710,23 @@ impl App {
     fn remember_file(&mut self, path: &std::path::Path) {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         mapache_editor::config::remember_file(&mut self.settings.recent_files, &path, cache::now(), &self.editor.server.key());
+        self.recent_menu_stale = true;
         self.save_settings();
+    }
+
+    fn clear_recent_files(&mut self) {
+        let key = self.editor.server.key();
+        self.settings.recent_files.retain(|r| !mapache_editor::config::of_server(&r.server, &key));
+        self.save_settings();
+    }
+
+    fn refresh_recent_menu(&mut self) {
+        let key = self.editor.server.key();
+        let paths: Vec<&std::path::Path> = self.settings.recent_files.iter().filter(|r| mapache_editor::config::of_server(&r.server, &key)).map(|r| r.path.as_path()).collect();
+        if self.recent_menu_stale || !paths.iter().copied().eq(self.recent_menu.iter().map(|f| f.path.as_path())) {
+            self.recent_menu = menus::recent_files(&paths);
+            self.recent_menu_stale = false;
+        }
     }
 
     fn remember_download(&mut self, action: &str, params: &Value) {
@@ -3816,10 +3846,7 @@ impl App {
                     self.settings.recent_files.retain(|r| !(r.path == p && mapache_editor::config::of_server(&r.server, &key)));
                     self.save_settings();
                 }
-                StartOut::ClearRecent => {
-                    self.settings.recent_files.retain(|r| !mapache_editor::config::of_server(&r.server, &key));
-                    self.save_settings();
-                }
+                StartOut::ClearRecent => self.clear_recent_files(),
                 StartOut::Download(d) => {
                     let area = mapache_tools::bbox_param(&d.params, "bbox").ok().flatten();
                     self.run(ActionCall::new(&d.action, d.params));
@@ -4384,6 +4411,8 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_os = "windows")]
+        key_layout::correct(&mut raw.events);
         self.tabs.extend(raw.events.extract_if(.., |e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. })));
     }
 
@@ -4429,6 +4458,7 @@ impl eframe::App for App {
         if (focused || !self.tag_clipboard_read) && !debug::unattended() {
             self.read_tag_clipboard();
         }
+        self.recent_menu_stale |= focused;
         if self.settings_unsaved && !ctx.input(|i| i.pointer.any_down()) {
             self.settings_unsaved = false;
             self.save_settings();
@@ -4618,13 +4648,15 @@ impl eframe::App for App {
             let states: rustc_hash::FxHashMap<&str, bool> = self
                 .menus
                 .iter()
-                .flat_map(|m| &m.entries)
-                .filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.as_str()) } else { None })
+                .flat_map(|m| m.ids())
                 .map(|id| (id, self.can_run(id)))
                 .collect();
             self.native_menu.sync_enabled(|id| states.get(id).is_none_or(|on| *on));
             self.native_menu.sync_checked(|id| self.toggle_state(id));
         }
+        self.refresh_recent_menu();
+        #[cfg(target_os = "macos")]
+        self.native_menu.sync_recent(&self.recent_menu);
         ui::escape_on_top(&ctx, !self.palette.open && !self.settings_win.capturing());
         self.handle_keys(&ctx);
         self.update_preview();
@@ -4633,7 +4665,7 @@ impl eframe::App for App {
         let mut menu_click: Option<String> = None;
         let top_panel = egui::Panel::top("top").frame(theme::panel_frame(ui.style()).inner_margin(egui::Margin::symmetric(theme::MARGIN as i8, theme::space::S as i8))).show(ui, |ui| {
             if !cfg!(target_os = "macos") {
-                menu_click = menus::egui_bar(ui, &self.menus, |id| self.can_run(id), |id| self.toggle_state(id));
+                menu_click = menus::egui_bar(ui, &self.menus, &self.recent_menu, |id| self.can_run(id), |id| self.toggle_state(id));
             }
             ui.horizontal(|ui| {
                 let key_tip = keymap::with_key;

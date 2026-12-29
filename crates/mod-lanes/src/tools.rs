@@ -2,7 +2,7 @@ use mapache_core::{Command, DataSet, Edit, Prim};
 use mapache_tools::{Category, Output, Tool, ToolInfo};
 use serde_json::Value;
 
-use crate::tags::{self, ACCESS_VALUES, CHANGES, CYCLEWAYS, MODES, ORIENTATIONS, PARKINGS, PARKING_ACCESS, RESTRICTIONS, TURNS};
+use crate::tags::{self, ACCESS_VALUES, CHANGES, CYCLEWAYS, MODES, ORIENTATIONS, PARKINGS, PARKING_ACCESS, RESTRICTIONS, TURNS, TURN_MODES};
 
 pub struct SetLanes;
 
@@ -16,7 +16,7 @@ impl Tool for SetLanes {
             id: "lanes_set",
             icon: "arrow-up-down",
             name: "Set a road's lanes",
-            description: "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)",
+            description: "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, and for turns (psv, bus, taxi or bicycle: the arrows of those vehicles only), side: left or right (both for parking), value)",
             category: Category::Panel,
             shortcut: None,
             params: vec![],
@@ -114,6 +114,13 @@ impl Tool for SetLanes {
                 if dir == "both_ways" {
                     return Err("Arrows go on lanes forward or backward".into());
                 }
+                let mode = params.get("mode").and_then(Value::as_str);
+                if let Some(mode) = mode.filter(|m| !TURN_MODES.contains(m)) {
+                    return Err(format!("mode must be psv, bus, taxi or bicycle, not {mode}"));
+                }
+                if mode.is_some() && l.cycle_path {
+                    return Err("Only roads have this, not cycle paths".into());
+                }
                 let i = mapache_tools::u64_param(params, "lane")? as usize;
                 let lanes = l.dir_mut(dir);
                 let lane = lanes.get_mut(i).ok_or_else(|| format!("no lane {i}"))?;
@@ -124,7 +131,10 @@ impl Tool for SetLanes {
                 let mut turns = turns;
                 turns.sort_by_key(|t| TURNS.iter().position(|x| x == t));
                 turns.dedup();
-                lane.turns = turns;
+                match mode {
+                    Some(mode) => lane.set_vehicle_turns(mode, &turns),
+                    None => lane.turns = turns,
+                }
             }
             "bus" => {
                 if dir == "both_ways" {
@@ -809,6 +819,23 @@ mod tests {
         set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": null })).unwrap();
         assert!(!lane_tags(&ds, w).iter().any(|t| t.starts_with("turn:lanes:forward")));
         assert!(lane_tags(&ds, w).contains(&"turn:lanes:both_ways=left".to_string()));
+    }
+
+    #[test]
+    fn arrows_for_some_vehicles_only() {
+        let (mut ds, w) = road(&[("highway", "primary"), ("lanes", "4"), ("turn:lanes:forward", "left|right")]);
+        let turns = |ds: &mut DataSet, mode: &str, value: Option<&str>| {
+            set(ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "mode": mode, "lane": 1, "value": value })).unwrap();
+            lane_tags(ds, w).into_iter().filter(|t| t.starts_with("turn:")).collect::<Vec<_>>().join(" ")
+        };
+        let general = "turn:lanes:forward=left|right";
+        assert_eq!(turns(&mut ds, "psv", Some("right;through")), format!("{general} turn:psv:lanes:forward=|through;right"));
+        assert_eq!(turns(&mut ds, "bus", Some("through;right")), format!("{general} turn:psv:lanes:forward=|through;right"));
+        assert_eq!(turns(&mut ds, "bus", Some("right")), format!("turn:bus:lanes:forward=|right {general} turn:psv:lanes:forward=|through;right"));
+        assert_eq!(turns(&mut ds, "bus", None), format!("{general} turn:psv:lanes:forward=|through;right"));
+        assert_eq!(turns(&mut ds, "psv", Some("right")), general);
+        assert_eq!(turns(&mut ds, "bicycle", Some("right")), general);
+        assert!(set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "mode": "hgv", "lane": 1, "value": "left" })).is_err());
     }
 
     #[test]

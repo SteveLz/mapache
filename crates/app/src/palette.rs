@@ -49,7 +49,7 @@ pub const APP_COMMANDS: &[AppCommand] = &[
     AppCommand { id: "ui.toggle_new_highlight", name: "Highlight new objects: on/off", shortcut: None, icon: "sparkles" },
     AppCommand { id: "ui.toggle_shortcut_tips", name: "Shortcut tips: on/off", shortcut: None, icon: "lightbulb" },
     AppCommand { id: "ui.toggle_lanes", name: "Roads with their lanes: show/hide", shortcut: Some("V"), icon: "road" },
-    AppCommand { id: "ui.toggle_wireframe", name: "Wireframe: on/off", shortcut: None, icon: "scan" },
+    AppCommand { id: "ui.toggle_wireframe", name: "Wireframe: on/off", shortcut: Some("W"), icon: "scan" },
     AppCommand { id: "app.copy", name: "Copy objects (⌘C on the map)", shortcut: None, icon: "copy" },
     AppCommand { id: "app.paste", name: "Paste objects at the pointer (⌘V on the map)", shortcut: None, icon: "clipboard-paste" },
     AppCommand { id: "app.paste_in_place", name: "Paste objects at their original position (⌥⌘V)", shortcut: None, icon: "clipboard-paste" },

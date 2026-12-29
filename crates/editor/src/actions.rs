@@ -334,7 +334,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("session.reset", "New session", "File", "Start again from nothing: closes every data and reference layer and clears filters, issues and the clipboard. Refuses while a layer has unsaved edits unless \"force\" is true", None, &[("force", "true: discard unsaved edits", false)], true),
         spec("file.new", "New layer", "File", "Create an empty layer to draw on", Some("Cmd+N"), &[("name", "layer name", false)], true),
         spec("file.save", "Save", "File", "Save the active layer as .osm (JOSM compatible)", Some("Cmd+S"), &[("path", "path; defaults to the layer's own", false)], true),
-        spec("osm.download", "Download area from OSM", "File", "Downloads an area from the configured server and merges it into the active layer (its API for small areas; on openstreetmap.org, Overpass for large ones)", None, &[("bbox", "[min_lat, min_lon, max_lat, max_lon]", true), ("new_layer", "download into a new layer instead", false), ("server", "\"live\" (openstreetmap.org) or \"dev\"; default: the configured one", false), ("whole_relations", "true: also fetch the missing members of its relations (not boundaries)", false), ("relations_via", "\"api\" (default; batches of 200) or \"overpass\" (one query, openstreetmap.org only; the API if it fails)", false)], true),
+        spec("osm.download", "Download area from OSM", "File", "Downloads an area from the configured server and merges it into the active layer (its API for small areas; on openstreetmap.org, Overpass for large ones). A layer from a file that doesn't say its server is checked against it, as osm.match_server does, and takes the data if it is that server's; else the data goes into a new layer", None, &[("bbox", "[min_lat, min_lon, max_lat, max_lon]", true), ("new_layer", "download into a new layer instead", false), ("server", "\"live\" (openstreetmap.org) or \"dev\"; default: the configured one", false), ("whole_relations", "true: also fetch the missing members of its relations (not boundaries)", false), ("relations_via", "\"api\" (default; batches of 200) or \"overpass\" (one query, openstreetmap.org only; the API if it fails)", false)], true),
         spec("osm.download_query", "Download with a query", "File", "Download the objects matching a query (search syntax like building -addr:housenumber, or Overpass QL with {{bbox}}) in an area, through the Overpass of the active layer's server (else the configured one; openstreetmap.org's for the development server), and select them", None, &[("query", "search syntax or Overpass QL", true), ("bbox", "[min_lat, min_lon, max_lat, max_lon]", true), ("new_layer", "download into a new layer instead", false), ("server", "a server's key (\"live\"…); default: as said", false)], true),
         spec("osm.download_polygon", "Download OSM data inside a polygon", "File", "Downloads everything inside a polygon (via Overpass on openstreetmap.org; the polygon's bounding box from the API on the development server) and merges it into the active layer", None, &[("polygon", "[[lat, lon], ...] ring; default: the selected reference feature", false), ("new_layer", "download into a new layer instead", false), ("name", "the new layer's name", false), ("server", "\"live\" or \"dev\"; default: the configured one", false)], true),
         spec("osm.download_along", "Download OSM data along a line", "File", "Downloads everything within a distance of a line (default: the selected reference feature, e.g. a GPS trace): via Overpass on openstreetmap.org, in small boxes from the API on the development server", None, &[("line", "[[lat, lon], ...]; default: the selected reference feature", false), ("width", "meters on each side; default 100", false), ("new_layer", "download into a new layer instead", false), ("server", "\"live\" or \"dev\"; default: the configured one", false)], true),
@@ -532,6 +532,11 @@ impl Editor {
     }
 
     pub fn add_downloaded(&mut self, ds: DataSet, name: &str, new_layer: bool, server: &mapache_io::osm_auth::Server) -> Value {
+        self.add_checked(ds, name, new_layer, server, None)
+    }
+
+    pub(crate) fn add_checked(&mut self, ds: DataSet, name: &str, new_layer: bool, server: &mapache_io::osm_auth::Server, check: Option<crate::download::FileCheck>) -> Value {
+        use crate::download::FileCheck;
         let counts = ds.live_counts();
         let web = server.web.clone();
         let other = self.layer().filter(|l| !new_layer && l.server() != Some(web.as_str()) && (l.server().is_some() || l.ds.has_server_objects())).map(|l| l.ds.server.clone());
@@ -542,7 +547,11 @@ impl Editor {
                 self.emit(Event::DataChanged);
                 self.emit(Event::LayersChanged);
                 let kept = if st.conflicts > 0 { format!(", {} changed on the server since you edited them (kept yours)", st.conflicts) } else { String::new() };
-                self.emit(Event::Message(format!("Downloaded {0} nodes and {1} ways ({2} new, {3} updated{kept})", counts.0, counts.1, st.added, st.updated)));
+                let msg = format!("Downloaded {0} nodes and {1} ways ({2} new, {3} updated{kept})", counts.0, counts.1, st.added, st.updated);
+                self.emit(Event::Message(match check {
+                    Some(FileCheck::Matched) => format!("{msg}. The file's data is also from {}, so the layer can be uploaded there", crate::server_label(&server.web)),
+                    _ => msg,
+                }));
                 json!({ "merged": true, "added": st.added, "updated": st.updated, "conflicts": st.conflicts })
             }
             _ => {
@@ -550,10 +559,13 @@ impl Editor {
                 ds.server = Some(web);
                 let mut layer = Layer::new(name, ds, None);
                 layer.saved_at = Some(0);
-                let checkable = self.layer().is_some_and(|l| !l.ds.upload_never && crate::download::can_check(&l.ds));
+                let checkable = self.layer().is_some_and(crate::download::checkable);
                 let idx = self.add_layer(layer);
                 let why = match other {
                     Some(Some(from)) => format!(" (the active one has data from {})", crate::server_label(&from)),
+                    Some(None) if matches!(check, Some(FileCheck::Differs)) => format!(" (the active one has objects that aren't on {} as in its file, which may be from another server)", crate::server_label(&server.web)),
+                    Some(None) if let Some(FileCheck::Failed(e)) = &check => format!(" (the active one's file couldn't be checked against {}, {e})", crate::server_label(&server.web)),
+                    Some(None) if matches!(check, Some(FileCheck::Hidden)) => " (the active one has data from a file that doesn't say its server)".to_string(),
                     Some(None) if checkable => format!(" (the active one has data from a file that doesn't say its server, so check it against {} first, from its menu in Layers)", crate::server_label(&server.web)),
                     Some(None) => " (the active one has data from a file that doesn't say its server)".to_string(),
                     None => String::new(),
@@ -1066,6 +1078,7 @@ impl Editor {
                 if let [x, y] = origins[..] {
                     match (x, y) {
                         (Some(x), Some(y)) if x != y => return Err(format!("the layers hold data from two servers ({} and {})", crate::server_label(x), crate::server_label(y))),
+                        (Some(s), None) | (None, Some(s)) if [a, b].into_iter().any(crate::download::checkable) => return Err(format!("the layers hold data from {} and from a file that doesn't say its server, so check the file's layer first, from its menu in Layers", crate::server_label(s))),
                         (Some(s), None) | (None, Some(s)) => return Err(format!("the layers hold data from {} and from a file that doesn't say its server", crate::server_label(s))),
                         _ => {}
                     }
@@ -3406,7 +3419,7 @@ mod tests {
         }
         e.run_id("draw.way", json!({"nodes": [[0.01, 0.0], [0.01, 0.001]], "tags": {"highway": "residential"}})).unwrap();
         let r = e.run_id("data.review", Value::Null).unwrap();
-        assert_eq!(r["comment"], "Added 3 buildings, 1 residential road", "{r}");
+        assert_eq!(r["comment"], "Added building (3), residential road", "{r}");
         assert_eq!(r["items"].as_array().unwrap().len(), 4);
         assert_eq!(r["counts"][0], 3 * 4 + 2 + 4);
     }
@@ -4122,7 +4135,7 @@ mod tests {
         e.open_loaded(PathBuf::from("a.osm"), layer(1, None), Default::default(), 0).unwrap();
         e.open_loaded(PathBuf::from("b.osm"), layer(2, Some(&dev)), Default::default(), 0).unwrap();
         let err = e.run_id("layer.merge", json!({"from": 1, "into": 0})).unwrap_err();
-        assert!(err.contains("doesn't say its server"), "{err}");
+        assert!(err.contains("doesn't say its server, so check the file's layer first"), "{err}");
         assert!(e.run_id("layer.merge", json!({"from": 0, "into": 1})).is_err(), "nor the other way");
         let mut e = Editor::new();
         let mut drawn = DataSet::new();

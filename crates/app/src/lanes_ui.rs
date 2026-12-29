@@ -1,6 +1,6 @@
 use crate::props::PanelCx;
 use eframe::egui::{self, Color32, Pos2, RichText, Sense, Shape, Stroke, Vec2};
-use mapache_editor::module::{LanesPanel, PanelLane};
+use mapache_editor::module::{LanesPanel, PanelLane, PanelModeTurns};
 use mapache_editor::ActionCall;
 use serde_json::json;
 
@@ -30,6 +30,8 @@ const TURN_GRID: [[Option<&str>; 3]; 5] = [
     [Some("slide_left"), None, Some("slide_right")],
 ];
 
+const TURN_NAMES_ROOM: f32 = 320.0;
+
 const PARKING: &[(&str, &str)] = &[("no", "None"), ("lane", "Lane"), ("street_side", "Bay"), ("half_on_kerb", "Half on curb"), ("on_kerb", "On curb")];
 
 const RESTRICTION: &[(&str, &str)] = &[("no_parking", "No parking"), ("no_stopping", "No stopping"), ("no_standing", "No standing"), ("loading_only", "Loading only"), ("charging_only", "Charging only")];
@@ -42,6 +44,37 @@ const CYCLE: &[(&str, &str)] = &[("no", "None"), ("lane", "Lane"), ("track", "Tr
 
 pub fn turn_icon(t: &str) -> &'static str {
     TURNS.iter().find(|x| x.0 == t).map_or("circle-help", |x| x.1)
+}
+
+fn button_name(turn: &str, name: &'static str) -> &'static str {
+    let short = match turn {
+        "reverse" => trc("turn button", "U-turn"),
+        "sharp_left" => trc("turn button", "Sharp left"),
+        "sharp_right" => trc("turn button", "Sharp right"),
+        "slight_left" => trc("turn button", "Slight left"),
+        "slight_right" => trc("turn button", "Slight right"),
+        "merge_to_left" => trc("turn button", "Merge left"),
+        "merge_to_right" => trc("turn button", "Merge right"),
+        "slide_left" => trc("turn button", "Shift left"),
+        "slide_right" => trc("turn button", "Shift right"),
+        _ => name,
+    };
+    if short == name { tr(name) } else { short }
+}
+
+fn vehicle_name(mode: &str) -> &'static str {
+    match mode {
+        "bicycle" => tr("Bikes"),
+        "taxi" => tr("Taxis"),
+        "bus" => tr("Buses"),
+        _ => tr("Public transport"),
+    }
+}
+
+fn own_turns_text(m: &PanelModeTurns) -> String {
+    let who = vehicle_name(&m.mode);
+    let turns = m.turns.iter().map(|t| TURNS.iter().find(|x| x.0 == t).map_or(t.as_str(), |x| tr(x.2))).collect::<Vec<_>>().join(", ");
+    if m.also { trf("{who} also: {turns}", &[("who", &who), ("turns", &turns)]) } else { trf("{who}: {turns}", &[("who", &who), ("turns", &turns)]) }
 }
 
 pub const ASPHALT: Color32 = Color32::from_rgb(51, 53, 57);
@@ -546,7 +579,8 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
             }
         }
     }
-    let h = 96.0;
+    let own = p.forward.iter().chain(&p.backward).map(|l| l.mode_turns.len()).max().unwrap_or(0);
+    let h = if own == 0 { 96.0 } else { 80.0 + 48.0 * own as f32 };
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, crate::ui::diagram::asphalt(ui));
@@ -698,6 +732,30 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
         } else if names.is_empty() {
             painter.circle_filled(r.center(), 2.0, Color32::from_white_alpha(90));
         }
+        let own = lane.map(|l| l.mode_turns.as_slice()).unwrap_or_default();
+        let toward_back = if down { -1.0 } else { 1.0 };
+        for (j, m) in own.iter().enumerate() {
+            let y = r.center().y + toward_back * (22.0 + 24.0 * j as f32);
+            let mut names: Vec<&str> = m.turns.iter().map(|t| turn_icon(t)).collect();
+            if down {
+                names.reverse();
+            }
+            for (i, name) in names.iter().enumerate() {
+                let g = painter.layout_no_wrap(icons::icon(name), egui::FontId::proportional(12.0), white);
+                let c = egui::pos2(r.center().x + 12.0 * (i as f32 + 0.5 - names.len() as f32 / 2.0), y);
+                if down {
+                    painter.add(crate::theme::turned(g, c, std::f32::consts::PI, white));
+                } else {
+                    painter.galley(c - g.size() / 2.0, g, white);
+                }
+            }
+            let whose = match m.mode.as_str() {
+                "bicycle" => icons::icon("bike"),
+                "taxi" => "Taxi".into(),
+                _ => "Bus".into(),
+            };
+            painter.text(egui::pos2(r.center().x, y + toward_back * 11.0), egui::Align2::CENTER_CENTER, whose, egui::FontId::proportional(9.0), white);
+        }
         if lane.is_some_and(|l| l.conditional) {
             painter.text(egui::pos2(r.center().x, r.bottom() - 10.0), egui::Align2::CENTER_CENTER, icons::icon("clock"), egui::FontId::proportional(12.0), white);
         } else if lane.is_some_and(|l| l.access.iter().any(|v| !v.is_empty())) {
@@ -708,6 +766,7 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
             "backward" => trf("Lane {n} against the way", &[("n", &(index + 1))]),
             _ => trf("Lane {n} along the way", &[("n", &(index + 1))]),
         };
+        let tip = std::iter::once(tip).chain(own.iter().map(own_turns_text)).collect::<Vec<_>>().join("\n");
         if resp.on_hover_text(tip).clicked() && dir != "both_ways" {
             pick = if picked { None } else { Some((dir.to_string(), index)) };
         }
@@ -946,6 +1005,7 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
             ui.add_space(crate::theme::space::S);
             let mut back = false;
             crate::theme::block(ui, |ui| {
+                let room = ui.available_width();
                 let (whole, tip) = if p.cycle_path { (tr("Whole path"), tr("Back to what belongs to the whole path")) } else { (tr("Whole road"), tr("Back to what belongs to the whole road")) };
                 if ui.button(icons::with("arrow-left", whole)).on_hover_text(tip).clicked() {
                     back = true;
@@ -991,7 +1051,24 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
                         out.push(call(&dir, "change", Some(i), Some(v.into())));
                     }
                 });
-                let turns = &lane.turns;
+                let whose_key = egui::Id::unique(("lane_turns_whose", p.way.as_str(), dir.as_str(), i));
+                let mut whose: Option<&'static str> = ui.data(|d| d.get_temp(whose_key)).flatten();
+                if !p.cycle_path {
+                    let mut options = vec![(None, tr("Everyone"))];
+                    options.extend(lane.vehicle_turns.iter().map(|v| (Some(v.mode), vehicle_name(v.mode))));
+                    ui.horizontal(|ui| {
+                        ui.label(crate::ui::field_label(tr("Arrows for"))).on_hover_text(whose.map_or("turn:lanes".to_string(), |m| format!("turn:{m}:lanes")));
+                        if let Some(next) = crate::ui::segmented_pick(ui, whose, &options) {
+                            whose = next;
+                            ui.data_mut(|d| d.insert_temp(whose_key, whose));
+                        }
+                    });
+                }
+                let vehicle = lane.vehicle_turns.iter().find(|v| Some(v.mode) == whose);
+                let turns = vehicle.map_or(&lane.turns, |v| &v.turns);
+                let set_turns = |v: Option<String>| ActionCall::new(&p.action, json!({ "way": p.way, "direction": dir, "key": "turns", "mode": whose, "lane": i, "value": v }));
+                let labels = TURN_GRID.map(|row| row.map(|cell| cell.and_then(|v| TURNS.iter().find(|x| x.0 == v)).map(|(t, icon, name)| icons::with(icon, button_name(t, name)))));
+                let named = crate::ui::button_grid_width(ui, &labels, crate::theme::space::S) <= room.max(TURN_NAMES_ROOM);
                 egui::Grid::new(("lane_turns", p.way.as_str(), dir.as_str(), i)).num_columns(3).spacing([crate::theme::space::S, crate::theme::space::XS]).show(ui, |ui| {
                     for row in TURN_GRID {
                         for cell in row {
@@ -1000,19 +1077,26 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
                                 continue;
                             };
                             let on = turns.iter().any(|x| x == t);
-                            if ui.add(egui::Button::selectable(on, icons::with(icon, tr(name)))).clicked() {
+                            let (short, full) = (button_name(t, name), tr(name));
+                            let text = if named { icons::with(icon, short) } else { icons::icon(icon) };
+                            let mut button = ui.add(egui::Button::selectable(on, text));
+                            if !named || short != full {
+                                button = button.on_hover_text(full);
+                            }
+                            if button.clicked() {
                                 let mut next: Vec<String> = turns.iter().filter(|x| x != t).cloned().collect();
                                 if !on {
                                     next.push(t.to_string());
                                 }
-                                out.push(call(&dir, "turns", Some(i), (!next.is_empty()).then(|| next.join(";"))));
+                                out.push(set_turns((!next.is_empty()).then(|| next.join(";"))));
                             }
                         }
                         ui.end_row();
                     }
                 });
-                if ui.add_enabled(!turns.is_empty(), egui::Button::new(icons::with("x", tr("No arrows")))).clicked() {
-                    out.push(call(&dir, "turns", Some(i), None));
+                let (clear, can_clear) = vehicle.map_or((tr("No arrows"), !turns.is_empty()), |v| (tr("No arrows of their own"), v.own));
+                if ui.add_enabled(can_clear, egui::Button::new(icons::with("x", clear))).clicked() {
+                    out.push(set_turns(None));
                 }
                 let said = lane.access.iter().filter(|v| !v.is_empty()).count();
                 if !p.cycle_path && crate::theme::collapsible_with(ui, "lanes.access", tr("Who can use it"), (said > 0).then_some(said), said > 0, |_| {}) {

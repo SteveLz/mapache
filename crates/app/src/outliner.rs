@@ -80,6 +80,7 @@ pub struct Outliner {
     levels: Option<((u64, u64), Vec<i32>)>,
     row_editable: bool,
     row_check: Option<String>,
+    row_merge_into: Vec<(usize, String)>,
     row_moves: Option<(bool, bool)>,
     pub tab: Tab,
     pub show_bounds: bool,
@@ -187,6 +188,7 @@ impl Default for Outliner {
             levels: None,
             row_editable: false,
             row_check: None,
+            row_merge_into: Vec::new(),
             row_moves: None,
             tab: Tab::Layers,
             view: mapache_core::BBox::EMPTY,
@@ -243,6 +245,7 @@ struct RowOut {
     fit: bool,
     rename: Option<String>,
     merge: bool,
+    merge_into: Option<usize>,
     check: bool,
     edit: bool,
     convert: bool,
@@ -685,8 +688,12 @@ impl Outliner {
                         (false, false, false) => tr("Data layer").to_string(),
                     };
                     self.row_check = checkable.then(|| here.clone());
+                    if active == Some(i) {
+                        self.row_merge_into = editor.layers().iter().enumerate().filter(|(j, _)| *j != i).map(|(j, o)| (j, o.name.clone())).collect();
+                    }
                     let r = self.row(ui, Kind::Data, i, icon, &l.name, l.visible, active == Some(i), &tip, None);
                     self.row_check = None;
+                    self.row_merge_into.clear();
                     if r.check {
                         if active != Some(i) {
                             calls.push(ActionCall::new("layer.activate", json!({ "index": i })));
@@ -704,6 +711,9 @@ impl Outliner {
                     }
                     if r.merge {
                         calls.push(ActionCall::new("layer.merge", json!({ "from": i })));
+                    }
+                    if let Some(into) = r.merge_into {
+                        calls.push(ActionCall::new("layer.merge", json!({ "from": i, "into": into })));
                     }
                     if r.delete {
                         calls.push(ActionCall::new("layer.close", json!({ "index": i })));
@@ -1343,6 +1353,7 @@ impl Outliner {
         };
         ui.add(egui::Label::new(RichText::new(icons::icon(icon)).color(dim)).selectable(false));
 
+        let mut name_resp = None;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let del = crate::theme::row_icon(ui, "x")
                 .on_hover_text(tr("Close"));
@@ -1395,11 +1406,16 @@ impl Outliner {
                     } else if label.clicked() {
                         out.clicked = true;
                     }
+                    name_resp = Some(label);
                 }
             });
         });
         out.clicked |= resp.clicked();
-        resp.context_menu(|ui| {
+        let menu_resp = match name_resp {
+            Some(name) => resp.union(name),
+            None => resp,
+        };
+        menu_resp.context_menu(|ui| {
             if !matches!(kind, Kind::Photos | Kind::Notes) && ui.button(icons::with("pencil", tr("Rename"))).clicked() {
                 self.renaming = Some((kind, index, name.to_string(), false));
                 ui.close();
@@ -1419,6 +1435,16 @@ impl Outliner {
             if kind == Kind::Data && !active && ui.button(icons::with("merge", tr("Merge into the active layer"))).on_hover_text(tr("Its data and edits join the active layer, and this one goes")).clicked() {
                 out.merge = true;
                 ui.close();
+            }
+            if !self.row_merge_into.is_empty() {
+                ui.menu_button(icons::with("merge", tr("Merge into")), |ui| {
+                    for (into, name) in &self.row_merge_into {
+                        if ui.button(icons::with("file", name)).on_hover_text(tr("This layer's data and edits join that one, and this one goes")).clicked() {
+                            out.merge_into = Some(*into);
+                            ui.close();
+                        }
+                    }
+                });
             }
             if let Some(server) = self.row_check.as_deref().filter(|_| kind == Kind::Data)
                 && ui.button(icons::with("search-check", &trf("Check it against {server}", &[("server", &server)]))).on_hover_text(tr("Asks the server for the objects the upload would touch or use, and for some others as they were at the file's versions. If they match, the layer is that server's, so it can be uploaded there and downloads go into it.")).clicked()

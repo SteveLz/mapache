@@ -233,6 +233,43 @@ fn only_a_lane_that_turns_repeats_its_arrow() {
     assert_eq!(arrows_in_lanes(Some("left|through"), Look { arrow_every: 100, ..usual }), [3, 1]);
 }
 
+#[test]
+fn a_vehicles_own_arrow_behind_the_lanes() {
+    let painted = |own: &[(&'static str, &'static str)]| {
+        let mut tags = vec![("turn:lanes", "through|right")];
+        tags.extend(own);
+        let (mesh, m) = one_way_road(&tags, Look { repeat_arrows: false, ..Look::default() });
+        let mut xs: Vec<f32> = mesh
+            .groups
+            .iter()
+            .filter(|g| g.1 == MARK)
+            .flat_map(|&(_, _, start, count)| mesh.idx[start as usize..(start + count) as usize].iter().map(|&i| mesh.verts[i as usize].p))
+            .filter(|p| (p[1] + m / 2.0).abs() < 0.5)
+            .map(|p| p[0])
+            .collect();
+        xs.sort_by(f32::total_cmp);
+        xs
+    };
+    let plain = painted(&[]);
+    let own = painted(&[("turn:psv:lanes", "through|through;right")]);
+    assert_eq!(plain.last(), own.last(), "the lane's arrow stays where it was");
+    let behind = plain[0] - own[0];
+    assert!((4.0..12.0).contains(&behind), "an arrow and its word behind it: {behind} m");
+    assert_eq!(painted(&[("turn:psv:lanes", "through|right")]), plain, "the same arrows: nothing more");
+    let two = painted(&[("turn:psv:lanes", "through|through;right"), ("turn:bicycle:lanes", "through|left;right")]);
+    assert!(two[0] < own[0] - 3.0, "one behind another");
+}
+
+#[test]
+fn what_is_painted_goes_behind_what_is_in_its_way() {
+    let taken = [(80.0, 84.0), (76.0, 77.5), (20.0, 24.0)];
+    assert_eq!(clear_behind(95.0, 5.0, false, &taken), 95.0);
+    assert_eq!(clear_behind(89.0, 5.0, false, &taken), 89.0, "touching isn't over it");
+    assert_eq!(clear_behind(87.0, 5.0, false, &taken), 76.0);
+    assert_eq!(clear_behind(87.0, 5.0, false, &[(80.0, 84.0), (70.0, 72.0)]), 80.0);
+    assert_eq!(clear_behind(17.0, 5.0, true, &taken), 24.0);
+}
+
 fn stop_lines_with(sign: &[(&str, &str)], junction_tags: &[(&str, &str)], look: Look) -> impl Fn(f32, f32) -> bool {
     use mapache_core::{LatLon, Meta};
     let deg = |m: f64| m / 111_319.49;

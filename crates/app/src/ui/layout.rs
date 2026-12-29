@@ -77,6 +77,15 @@ pub fn scroll<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     Scroll::vertical().show(ui, add).inner
 }
 
+pub fn menu_scroll<R>(ui: &mut egui::Ui, room: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let frame = egui::Frame::popup(ui.style()).total_margin().sum().y;
+    let scroll = &mut ui.spacing_mut().scroll;
+    scroll.dormant_handle_opacity = scroll.active_handle_opacity;
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    ui.set_max_height((room - frame - space::S).max(ROW));
+    Scroll::vertical().auto_shrink([true, true]).show(ui, add).inner
+}
+
 pub fn virtual_rows(ui: &mut egui::Ui, row_h: f32, n: usize, row: impl FnMut(&mut egui::Ui, usize)) {
     virtual_rows_to(ui, row_h, n, None, row);
 }

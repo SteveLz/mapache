@@ -127,8 +127,7 @@ filled in until you pick one.
   there. A file from another editor (or exported by an earlier Mapache)
   doesn't say it: click **Check it against** (here, or in the layer's
   menu in Layers) to verify its objects and versions on the target
-  server before uploading. Until then, downloads go into a new layer instead of that
-  one.
+  server before uploading. A download into that layer checks it too.
 - **Automated edits**: when 10 or more objects were changed
   automatically (with **Find and Replace in Tags**, a macro, sidewalks
   generated for many streets or an AI agent), the review window flags it
