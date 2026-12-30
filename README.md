@@ -77,10 +77,8 @@ make good data that follows the community's practices.
 - **Automate the boring stuff.** Every operation is an action you can run
   from a CLI (mapache-cli) or your own macros.
 - **Extend it with plugins (experimental).** Add tools, checks of the data, or
-  lists from a website, written by you or by others in JavaScript or Rust. They
-  run within limits: a plugin can't open your files or upload, and what it
-  edits can be undone. [Write one](plugins/README.md), or [see how to add
-  one](https://oxcar.github.io/mapache/guide/plugins).
+  lists from a website, written by you or by others. [What they can
+  do](#plugins).
 - **Map side by side with an AI agent.** Mapache has an MCP server. Once
   you connect your own AI agent, it sees what you see — the map, your selection, and
   its issues. Ask it why the selected bus route has gaps, what's wrong
@@ -109,6 +107,38 @@ make good data that follows the community's practices.
 >
 > Fixes you review one by one are normal mapping. When in doubt, ask
 > first. See also [Good practice](https://wiki.openstreetmap.org/wiki/Good_practice).
+
+## Plugins
+
+Is there something you'd like Mapache to do? A plugin adds it, without
+changing Mapache's code. One can bring:
+
+- **Tools**, which draw or edit from what you select: evenly spaced trees along
+  a line, a row of parking spaces, a polygon or a star around a point.
+- **Checks**, which look at your edits as you map and add warnings to the Issues
+  tab, with a fix if there is one: an address whose street name matches no
+  street nearby, with the closest name.
+- **Actions**, which ask a website about the area on your screen and list what
+  it finds, marked on the map: the problems Osmose knows there, for example.
+
+![A plugin's tool: its panel, the trees it added and its step in the History tab](docs/guide/images/plugin-tool.jpg)
+
+**You stay in control.** A plugin can't open your files or upload, and you can
+undo what it edits. It connects only to the websites it names before you add it,
+and they never get the data you have open. Nobody has reviewed it, so add
+plugins only from people you trust.
+
+**Add one** in **Settings → Plugins**, from its address or its folder: [how to
+add and use plugins](https://oxcar.github.io/mapache/guide/plugins). Mapache
+comes with none.
+
+**Write your own** in a single JavaScript file, with nothing to install, or in
+Rust. [Writing a plugin](plugins/README.md) explains how, with five examples to
+start from: all those above.
+
+Plugins are experimental: what they can do is still growing. If yours needs
+something that's missing, [open an issue](https://github.com/oxcar/mapache/issues)
+and say what you'd like to make.
 
 ## Download
 
