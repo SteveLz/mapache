@@ -413,7 +413,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "AI Agents"
-msgstr ""
+msgstr "Agents IA"
 
 #: crates/app/src/settings_ui.rs
 msgid "AI agents"
@@ -1988,7 +1988,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Close Layer"
-msgstr ""
+msgstr "Fermer le calque"
 
 #: crates/editor/src/actions.rs
 msgid "Close a changeset"
@@ -2092,7 +2092,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Command Palette…"
-msgstr ""
+msgstr "Palette de commandes…"
 
 #: crates/app/src/agents_ui.rs
 msgid "Command and arguments"
@@ -2248,11 +2248,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Copy Objects"
-msgstr ""
+msgstr "Copier les objets"
 
 #: crates/app/src/menus.rs
 msgid "Copy Tags"
-msgstr ""
+msgstr "Copier les attributs"
 
 #: crates/editor/src/actions.rs
 msgid "Copy a property from reference points to ways"
@@ -2528,7 +2528,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs
 msgid "Delete"
-msgstr ""
+msgstr "Supprimer"
 
 #: crates/app/src/props.rs
 msgid "Delete tag"
@@ -2578,7 +2578,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Deselect All"
-msgstr ""
+msgstr "Tout désélectionner"
 
 #: crates/editor/src/actions.rs
 msgid "Deselect reference feature"
@@ -2610,7 +2610,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Dim OSM Maps Under the Data"
-msgstr ""
+msgstr "Assombrir les cartes OSM sous les données"
 
 #: crates/app/src/outliner.rs
 msgid "Dim OSM maps under the data"
@@ -2630,7 +2630,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Direction of Selected Ways"
-msgstr ""
+msgstr "Sens des chemins sélectionnés"
 
 #: crates/app/src/palette.rs
 msgid "Direction of selected ways: show/hide"
@@ -2747,7 +2747,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Download Along Selected Line"
-msgstr ""
+msgstr "Télécharger le long de la ligne sélectionnée"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Download Area…"
@@ -2755,7 +2755,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Download Inside Selected Polygon"
-msgstr ""
+msgstr "Télécharger à l'intérieur du polygone sélectionné"
 
 #: crates/editor/src/actions.rs
 msgid "Download OSM data along a line"
@@ -2779,15 +2779,15 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Download Objects…"
-msgstr ""
+msgstr "Télécharger des objets…"
 
 #: crates/app/src/menus.rs
 msgid "Download Parent Ways and Relations"
-msgstr ""
+msgstr "Télécharger les chemins et relations parents"
 
 #: crates/app/src/menus.rs
 msgid "Download Visible Area"
-msgstr ""
+msgstr "Télécharger la zone visible"
 
 #: crates/app/src/main.rs
 msgid "Download along"
@@ -2887,7 +2887,7 @@ msgstr "Télécharger avec une requête (menu Fichier) accepte une recherche com
 
 #: crates/app/src/menus.rs
 msgid "Download with a Query…"
-msgstr ""
+msgstr "Télécharger avec une requête…"
 
 #: crates/app/src/query_ui.rs
 msgid "Download with a query"
@@ -3174,7 +3174,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs
 msgid "Edit"
-msgstr ""
+msgstr "Édition"
 
 #: crates/app/src/query_ui.rs
 msgid "Edit as Overpass QL"
@@ -3266,7 +3266,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Enter Full Screen"
-msgstr ""
+msgstr "Passer en plein écran"
 
 #: crates/app/src/building_ui.rs
 msgid "Equal houses along its long side, sharing their walls"
@@ -3322,7 +3322,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Export Changes (.osc)…"
-msgstr ""
+msgstr "Exporter les modifications (.osc)…"
 
 #: crates/mod-ontology/src/actions.rs
 msgid "Export a pack as OWL"
@@ -3454,7 +3454,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "File"
-msgstr ""
+msgstr "Fichier"
 
 #: crates/mod-transit/src/edit.rs
 msgid "Fill a route gap"
@@ -3528,7 +3528,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Find and Replace in Tags…"
-msgstr ""
+msgstr "Rechercher et remplacer dans les attributs…"
 
 #: crates/app/src/replace_ui.rs
 msgid "Find and replace in tags"
@@ -3560,7 +3560,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Find…"
-msgstr ""
+msgstr "Rechercher…"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Finish drawing first"
@@ -3644,7 +3644,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Focus on the Selection"
-msgstr ""
+msgstr "Se focaliser sur la sélection"
 
 #: crates/app/src/tips.rs
 msgid "Focus on the Selection (View menu) hides everything else, to work on a crowded spot."
@@ -4026,7 +4026,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Help"
-msgstr ""
+msgstr "Aide"
 
 #: crates/app/src/settings_ui.rs
 msgid "Help and updates"
@@ -4048,11 +4048,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Hide Mapache"
-msgstr ""
+msgstr "Masquer Mapache"
 
 #: crates/app/src/menus.rs
 msgid "Hide Others"
-msgstr ""
+msgstr "Masquer les autres"
 
 #: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "Hide everything except: {query}"
@@ -4086,11 +4086,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Highlight New Objects"
-msgstr ""
+msgstr "Mettre en évidence les nouveaux objets"
 
 #: crates/app/src/outliner.rs
 msgid "Highlight new objects"
-msgstr ""
+msgstr "Mettre en évidence les nouveaux objets"
 
 #: crates/app/src/palette.rs
 msgid "Highlight new objects: on/off"
@@ -5571,7 +5571,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Minimize"
-msgstr ""
+msgstr "Réduire"
 
 #: crates/app/src/settings_ui.rs
 msgid "Minor road"
@@ -5877,7 +5877,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "New Layer"
-msgstr ""
+msgstr "Nouveau calque"
 
 #: crates/app/src/palette.rs
 msgid "New OSM note (then click where it goes)"
@@ -5885,7 +5885,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "New Session"
-msgstr ""
+msgstr "Nouvelle session"
 
 #: crates/app/src/fix_preview.rs
 msgid "New area"
@@ -5961,7 +5961,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Next Selection"
-msgstr ""
+msgstr "Sélection suivante"
 
 #: crates/app/src/recent_selections.rs
 msgid "Next selection"
@@ -6752,7 +6752,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "One-Way Arrows"
-msgstr ""
+msgstr "Flèches de sens unique"
 
 #: crates/app/src/building_ui.rs
 msgid "Onion dome"
@@ -6926,15 +6926,15 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Open Reference Layer from an Address…"
-msgstr ""
+msgstr "Ouvrir un calque de référence depuis une adresse…"
 
 #: crates/app/src/menus.rs
 msgid "Open Reference Layer…"
-msgstr ""
+msgstr "Ouvrir un calque de référence…"
 
 #: crates/app/src/menus.rs
 msgid "Open Session…"
-msgstr ""
+msgstr "Ouvrir une session…"
 
 #: crates/app/src/props.rs
 msgid "Open a file"
@@ -7386,15 +7386,15 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Paste Objects"
-msgstr ""
+msgstr "Coller les objets"
 
 #: crates/app/src/menus.rs
 msgid "Paste Tags"
-msgstr ""
+msgstr "Coller les attributs"
 
 #: crates/app/src/menus.rs
 msgid "Paste at Original Position"
-msgstr ""
+msgstr "Coller à la position d'origine"
 
 #: crates/app/src/props.rs
 msgid "Paste at the pointer"
@@ -7548,7 +7548,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Pin Selection"
-msgstr ""
+msgstr "Épingler la sélection"
 
 #: crates/app/src/recent_selections.rs
 msgid "Pin it and name it"
@@ -7734,7 +7734,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Previous Selection"
-msgstr ""
+msgstr "Sélection précédente"
 
 #: crates/app/src/recent_selections.rs
 msgid "Previous selection"
@@ -7835,7 +7835,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Quit Mapache"
-msgstr ""
+msgstr "Quitter Mapache"
 
 #: crates/app/src/leave_ui.rs
 msgid "Quit with unsaved edits?"
@@ -7977,7 +7977,7 @@ msgstr ""
 
 #: crates/app/src/history_list.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/shapes_ui.rs
 msgid "Redo"
-msgstr ""
+msgstr "Rétablir"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Redo in this window ({keys} with the pointer here)"
@@ -8295,7 +8295,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Report a Problem"
-msgstr ""
+msgstr "Signaler un problème"
 
 #: crates/app/src/start_ui.rs
 msgid "Report a problem"
@@ -8451,7 +8451,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Right Angles of the Selected Way"
-msgstr ""
+msgstr "Angles droits du chemin sélectionné"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Right Panel"
@@ -8702,7 +8702,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Run Macro…"
-msgstr ""
+msgstr "Exécuter une macro…"
 
 #: crates/editor/src/actions.rs
 msgid "Run as one step"
@@ -8750,7 +8750,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Save As…"
-msgstr ""
+msgstr "Enregistrer sous…"
 
 #: crates/app/src/leave_ui.rs crates/app/src/menus.rs
 msgid "Save Session…"
@@ -8762,7 +8762,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Save Steps as Macro…"
-msgstr ""
+msgstr "Enregistrer les étapes en tant que macro…"
 
 #: crates/app/src/query_ui.rs
 msgid "Save as"
@@ -8938,7 +8938,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Select Connected Pieces"
-msgstr ""
+msgstr "Sélectionner les éléments connectés"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "Select a building"
@@ -9317,7 +9317,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs
 msgid "Services"
-msgstr ""
+msgstr "Services"
 
 #: crates/app/src/poi.rs
 msgid "Services and health"
@@ -9477,7 +9477,7 @@ msgstr "Paramètres → Services → Overpass permet de choisir un serveur. Test
 
 #: crates/app/src/menus.rs
 msgid "Settings…"
-msgstr ""
+msgstr "Paramètres…"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Several roof shapes in one"
@@ -9493,7 +9493,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Shade Areas Not Downloaded"
-msgstr ""
+msgstr "Griser les zones non téléchargées"
 
 #: crates/app/src/outliner.rs
 msgid "Shade areas not downloaded"
@@ -9549,7 +9549,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Shortcut Tips"
-msgstr ""
+msgstr "Astuces sur les raccourcis"
 
 #: crates/app/src/palette.rs
 msgid "Shortcut tips: on/off"
@@ -9597,7 +9597,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Show All"
-msgstr ""
+msgstr "Tout afficher"
 
 #: crates/app/src/notes_ui.rs crates/app/src/outliner.rs crates/app/src/settings_ui.rs
 msgid "Show again"
@@ -9719,11 +9719,11 @@ msgstr[1] ""
 
 #: crates/app/src/menus.rs
 msgid "Show/Hide Both Panels"
-msgstr ""
+msgstr "Afficher/Masquer les deux panneaux"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide both panels"
-msgstr ""
+msgstr "Afficher/Masquer les deux panneaux"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide one-way arrows"
@@ -10123,7 +10123,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Start Window"
-msgstr ""
+msgstr "Fenêtre de démarrage"
 
 #: crates/app/src/leave_ui.rs
 msgid "Start a new session with unsaved edits?"
@@ -10404,7 +10404,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Tag Query Reference"
-msgstr ""
+msgstr "Référence des requêtes d'attributs"
 
 #: crates/editor/src/actions.rs
 msgid "Tag documentation (offline)"
@@ -11389,7 +11389,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs crates/app/src/tools_ui.rs
 msgid "Tools"
-msgstr ""
+msgstr "Outils"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Tools and checks made by other people, outside Mapache. A plugin works on the data you have open and proposes edits, which you can undo. It can't open your files or upload, and only connects to the sites it names when you add it."
@@ -11650,7 +11650,7 @@ msgstr ""
 
 #: crates/app/src/history_list.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/shapes_ui.rs
 msgid "Undo"
-msgstr ""
+msgstr "Annuler"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Undo in this window ({keys} with the pointer here)"
@@ -11762,7 +11762,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Update Data"
-msgstr ""
+msgstr "Mettre à jour les données"
 
 #: crates/app/src/tips.rs
 msgid "Update Data (File menu) downloads a layer's areas and queries again, to bring in what others changed meanwhile."
@@ -11770,7 +11770,7 @@ msgstr "Mettre à jour les données (menu Fichier) télécharge à nouveau les z
 
 #: crates/app/src/menus.rs
 msgid "Update Selection"
-msgstr ""
+msgstr "Mettre à jour la sélection"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Update and turn on"
@@ -12056,7 +12056,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "View"
-msgstr ""
+msgstr "Affichage"
 
 #: crates/app/src/outliner.rs
 msgid "View filters: on/off"
@@ -12353,11 +12353,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Window"
-msgstr ""
+msgstr "Fenêtre"
 
 #: crates/app/src/menus.rs crates/app/src/view3d.rs
 msgid "Wireframe"
-msgstr ""
+msgstr "Filaire"
 
 #: crates/app/src/palette.rs
 msgid "Wireframe: on/off"
@@ -12463,7 +12463,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Your Changesets"
-msgstr ""
+msgstr "Vos groupes de modifications"
 
 #: crates/app/src/traces_ui.rs
 msgid "Your GPS traces"
@@ -12541,11 +12541,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Zoom In"
-msgstr ""
+msgstr "Zoom avant"
 
 #: crates/app/src/menus.rs
 msgid "Zoom Out"
-msgstr ""
+msgstr "Zoom arrière"
 
 #: crates/app/src/continuity.rs
 msgid "Zoom here"
@@ -12577,11 +12577,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Zoom to All Data"
-msgstr ""
+msgstr "Zoomer sur toutes les données"
 
 #: crates/app/src/menus.rs
 msgid "Zoom to Selection"
-msgstr ""
+msgstr "Zoomer sur la sélection"
 
 #: crates/app/src/palette.rs
 msgid "Zoom to all data"
@@ -12589,7 +12589,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Zoom to an Area…"
-msgstr ""
+msgstr "Zoomer sur une zone…"
 
 #: crates/app/src/palette.rs
 msgid "Zoom to an area (drag a rectangle)"
