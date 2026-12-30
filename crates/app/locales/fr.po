@@ -10,93 +10,93 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid " (the active one has data from a file that doesn't say its server)"
-msgstr ""
+msgstr " (le calque actif contient des données provenant d'un fichier qui n'indique pas son serveur)"
 
 #: crates/editor/src/actions.rs
 msgid " (the active one has data from a file that doesn't say its server, so check it against {0} first, from its menu in Layers)"
-msgstr ""
+msgstr " (le calque actif contient des données provenant d'un fichier qui n'indique pas son serveur, vérifiez-le donc d'abord par rapport à {0}, depuis son menu dans Calques)"
 
 #: crates/editor/src/actions.rs
 msgid " (the active one has data from {0})"
-msgstr ""
+msgstr " (le calque actif contient des données provenant de {0})"
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid " · from {file}"
-msgstr ""
+msgstr " · depuis {file}"
 
 #: crates/app/src/review.rs
 msgid "#{id} · {comment} ({n} change, open)"
 msgid_plural "#{id} · {comment} ({n} changes, open)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "#{id} · {comment} ({n} modification, ouvert)"
+msgstr[1] "#{id} · {comment} ({n} modifications, ouvert)"
 
 #: crates/app/src/review.rs
 msgid "#{id} · {comment} ({n} changes, open)"
-msgstr ""
+msgstr "#{id} · {comment} ({n} modifications, ouvert)"
 
 #: crates/app/src/changesets_ui.rs
 msgid "(no comment)"
-msgstr ""
+msgstr "(aucun commentaire)"
 
 #: crates/app/src/imagery.rs
 msgid "(no description)"
-msgstr ""
+msgstr "(aucune description)"
 
 #: crates/app/src/props.rs
 msgid "(no role)"
-msgstr ""
+msgstr "(aucun rôle)"
 
 #: crates/app/src/replace_ui.rs
 msgid "(removed)"
-msgstr ""
+msgstr "(supprimé)"
 
 #: crates/app/src/review.rs
 msgid "(with help from {agents})"
-msgstr ""
+msgstr "(avec l'aide de {agents})"
 
 #: crates/app/src/outliner.rs
 msgid "+ filter, e.g. landuse"
-msgstr ""
+msgstr "+ filtre, par ex. landuse"
 
 #: crates/app/src/props.rs
 msgid "+ key"
-msgstr ""
+msgstr "+ clé"
 
 #: crates/editor/src/actions.rs
 msgid ", {0} changed on the server since you edited them (kept yours)"
-msgstr ""
+msgstr ", {0} modification(s) sur le serveur depuis votre édition (les vôtres ont été conservées)"
 
 #: crates/editor/src/actions.rs
 msgid ", {0} deleted there but edited or still used here (kept)"
-msgstr ""
+msgstr ", {0} suppression(s) là-bas mais modifiée(s) ou toujours utilisée(s) ici (conservées)"
 
 #: crates/editor/src/actions.rs
 msgid ", {0} edited in both (kept the target's)"
-msgstr ""
+msgstr ", {0} modification(s) des deux côtés (celles de la cible ont été conservées)"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "1 m closer to the street"
-msgstr ""
+msgstr "1 m plus près de la rue"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "1 m further from the street"
-msgstr ""
+msgstr "1 m plus loin de la rue"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "25 cm"
-msgstr ""
+msgstr "25 cm"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "25 cm closer to the street"
-msgstr ""
+msgstr "25 cm plus près de la rue"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "25 cm further from the street"
-msgstr ""
+msgstr "25 cm plus loin de la rue"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "3D tag under the wrong key"
-msgstr ""
+msgstr "Attribut 3D sous la mauvaise clé"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "3D tag with a value it doesn't take"
@@ -345,7 +345,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "A session (File → Save Session…) keeps every layer with its edits, the imagery and the view in one file."
-msgstr ""
+msgstr "Une session (Fichier → Enregistrer la session…) conserve tous les calques avec leurs modifications, l'imagerie et la vue dans un seul fichier."
 
 #: crates/app/src/leave_ui.rs
 msgid "A session keeps every layer with its edits, and the imagery and the view, in one file."
@@ -804,7 +804,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "After a tool that takes values (Rotate, Scale, Parallel way…), change them in the card that opens beside the tools to do it again with the new ones."
-msgstr ""
+msgstr "Après avoir utilisé un outil prenant des valeurs (Pivoter, Mettre à l'échelle, Chemin parallèle…), modifiez-les dans la fenêtre qui s'ouvre à côté des outils pour répéter l'action avec les nouvelles valeurs."
 
 #: crates/app/src/continuity.rs
 msgid "Against its role (the route goes along this way the other way from what its role says)"
@@ -942,7 +942,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Also in Settings → General → At start, and Help → Start Window"
-msgstr ""
+msgstr "Également dans Paramètres → Général → Au démarrage, et Aide → Fenêtre de démarrage"
 
 #: crates/app/src/agents_ui.rs crates/app/src/main.rs
 msgid "Also open and save files"
@@ -2072,7 +2072,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Coming from JOSM? Settings → Keyboard and mouse → Shortcuts like JOSM gives its keys to the commands both editors have."
-msgstr ""
+msgstr "Vous venez de JOSM ? Paramètres → Clavier et souris → Raccourcis clavier de JOSM pour les commandes communes aux deux éditeurs."
 
 #: crates/app/src/junction_ui.rs
 msgid "Coming from {road}"
@@ -2594,7 +2594,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Development server. What you upload goes to {host}"
-msgstr ""
+msgstr "Serveur de développement. Ce que vous envoyez est publié sur {host}"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Diagonal"
@@ -2638,7 +2638,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/settings_ui.rs crates/app/src/start_ui.rs
 msgid "Discard"
-msgstr ""
+msgstr "Ignorer"
 
 #: crates/app/src/leave_ui.rs
 msgid "Discard and start over"
@@ -2739,7 +2739,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Double-click on empty map to start drawing a way. {shift} keeps its angles in 15° steps, and typing a number sets the next segment's length in meters."
-msgstr ""
+msgstr "Double-cliquez sur une zone vide de la carte pour commencer à tracer un chemin. {shift} verrouille les angles par pas de 15°, et la saisie d'un nombre définit la longueur du prochain segment en mètres."
 
 #: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/query_ui.rs
 msgid "Download"
@@ -2823,7 +2823,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Download it again"
-msgstr ""
+msgstr "Télécharger à nouveau"
 
 #: crates/mod-transit/src/lib.rs crates/mod-transit/src/others.rs
 msgid "Download members"
@@ -2883,7 +2883,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Download with a Query (File menu) takes a search like amenity=cafe or Overpass QL, and Count says how much it would bring first."
-msgstr ""
+msgstr "Télécharger avec une requête (menu Fichier) accepte une recherche comme amenity=cafe ou du code Overpass QL, et Compter indique le nombre de données à récupérer."
 
 #: crates/app/src/menus.rs
 msgid "Download with a Query…"
@@ -2993,7 +2993,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Drag a node onto another to merge them, or onto a way to join it there; {alt} places it freely and {shift} slides it along its way."
-msgstr ""
+msgstr "Faites glisser un nœud sur un autre pour les fusionner, ou sur un chemin pour le rattacher ; {alt} le place librement et {shift} le fait glisser le long de son chemin."
 
 #: crates/app/src/main.rs
 msgid "Drag a rectangle to download it · Esc cancels"
@@ -3017,7 +3017,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Drag the dot in the middle of a selected way's segment to add a node there."
-msgstr ""
+msgstr "Faites glisser le point au milieu du segment d'un chemin sélectionné pour y ajouter un nœud."
 
 #: crates/app/src/building_ui.rs
 msgid "Drag to change its height ({shift} for finer steps)"
@@ -3258,7 +3258,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Empty the list (the files stay)"
-msgstr ""
+msgstr "Vider la liste (les fichiers sont conservés)"
 
 #: crates/app/src/main.rs
 msgid "Enter"
@@ -3648,7 +3648,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Focus on the Selection (View menu) hides everything else, to work on a crowded spot."
-msgstr ""
+msgstr "Focalisation sur la sélection (menu Affichage) masque tout le reste pour travailler dans une zone dense."
 
 #: crates/app/src/palette.rs
 msgid "Focus on the selection (again to show everything)"
@@ -4331,7 +4331,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "In {map} mode, what you upload goes to {host}, a fictional world shared with other mappers, not to OpenStreetMap."
-msgstr ""
+msgstr "En mode {map}, ce que vous envoyez est publié sur {host}, un monde fictif partagé avec d'autres contributeurs, et non sur OpenStreetMap."
 
 #: crates/mod-hours/src/tools.rs
 msgid "In {what}, a comment can't be empty or hold a \""
@@ -5322,7 +5322,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Mapache {version} is out"
-msgstr ""
+msgstr "Mapache {version} est disponible"
 
 #: crates/app/src/settings_ui.rs
 msgid "Mapache's repository couldn't be reached: {e}"
@@ -5587,7 +5587,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Mirror horizontally and Mirror vertically flip the selection around its middle, each with its own button."
-msgstr ""
+msgstr "Miroir horizontal et Miroir vertical retournent la sélection autour de son centre"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Mirror left–right"
@@ -5625,7 +5625,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Modules add tools for buildings, lanes, sidewalks, turn restrictions, public transport and more. Find them in Settings → Modules."
-msgstr ""
+msgstr "Les modules ajoutent des outils pour les bâtiments, voies, trottoirs, interdictions de tourner, transports en commun et plus encore. Retrouvez-les dans Paramètres → Modules."
 
 #: crates/app/src/hours_ui.rs
 msgid "Mon"
@@ -5969,7 +5969,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Next tip"
-msgstr ""
+msgstr "Astuce suivante"
 
 #: crates/app/src/crossings_ui.rs crates/app/src/lanes_ui.rs crates/app/src/props.rs
 msgid "No"
@@ -7042,7 +7042,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Open the files again and download the same areas again (fresh data), with the imagery and the view; edits left unsaved are offered above"
-msgstr ""
+msgstr "Rouvrir les fichiers et télécharger à nouveau les mêmes zones (données récentes), avec l'imagerie et la vue ; les modifications non enregistrées sont proposées ci-dessus"
 
 #: crates/app/src/settings_ui.rs
 msgid "Open the packs folder"
@@ -7536,7 +7536,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Pick up where you left off"
-msgstr ""
+msgstr "Reprendre là où vous vous êtes arrêté"
 
 #: crates/app/src/junction_ui.rs
 msgid "Pick where traffic comes from, then click a turn to cycle it through allowed → forbidden → the only one."
@@ -7644,7 +7644,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Point at a tool in the column or the radial menu to see what it would do, on the map, before running it."
-msgstr ""
+msgstr "Survolez un outil dans la colonne ou le menu radial pour prévisualiser son effet sur la carte avant de l'exécuter."
 
 #: crates/app/src/view3d.rs
 msgid "Point at things to light and name them, click to select them; off, the pointer only moves the view"
@@ -7742,7 +7742,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Previous tip"
-msgstr ""
+msgstr "Astuce précédente"
 
 #: crates/app/src/settings_ui.rs
 msgid "Primary road"
@@ -7891,7 +7891,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Rather move the map by dragging it, as in iD? Settings → Keyboard and mouse → Mouse and trackpad."
-msgstr ""
+msgstr "Vous préférez déplacer la carte en la faisant glisser, comme dans iD ? Allez dans Paramètres → Clavier et souris → Souris et pavé tactile."
 
 #: crates/app/src/reference_doc.rs
 msgid "Reaches"
@@ -7935,7 +7935,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Recent downloads"
-msgstr ""
+msgstr "Téléchargements récents"
 
 #: crates/app/src/settings_ui.rs
 msgid "Recent files and downloads, picking up where you left off, a tip; also in Help → Start Window. Unsaved edits to recover are offered either way."
@@ -7951,7 +7951,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Recover unsaved edits"
-msgstr ""
+msgstr "Récupérer les modifications non enregistrées"
 
 #: crates/app/src/main.rs
 msgid "Recover unsaved edits?"
@@ -8299,7 +8299,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Report a problem"
-msgstr ""
+msgstr "Signaler un problème"
 
 #: crates/mod-transit/src/edit.rs
 msgid "Reroute between stops"
@@ -8423,7 +8423,7 @@ msgstr[1] ""
 
 #: crates/app/src/tips.rs
 msgid "Review & Upload Changes ({review}) shows each change before it goes, and what the validator found."
-msgstr ""
+msgstr "Vérifier et envoyer les modifications ({review}) affiche chaque changement avant l'envoi, ainsi que les alertes du validateur."
 
 #: crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Review & Upload Changes…"
@@ -8476,7 +8476,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Right-click anything on the map for the radial menu, with the tools that fit it around the pointer."
-msgstr ""
+msgstr "Un clic droit sur n'importe quel élément de la carte ouvre le menu radial avec les outils adaptés autour du pointeur."
 
 #: crates/validator/src/lib.rs
 msgid "Road crosses building"
@@ -9469,11 +9469,11 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Settings → General → Updates"
-msgstr ""
+msgstr "Paramètres → Général → Mises à jour"
 
 #: crates/app/src/tips.rs
 msgid "Settings → Services → Overpass picks the Overpass server; Test the instances shows which answers fastest."
-msgstr ""
+msgstr "Paramètres → Services → Overpass permet de choisir un serveur. Tester les instances indique lequel répond le plus rapidement."
 
 #: crates/app/src/menus.rs
 msgid "Settings…"
@@ -9701,7 +9701,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Show when Mapache opens"
-msgstr ""
+msgstr "Afficher à l'ouverture de Mapache"
 
 #: crates/app/src/changesets_ui.rs
 msgid "Show where its edits are"
@@ -10472,7 +10472,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Take it out of the list"
-msgstr ""
+msgstr "Retirer de la liste"
 
 #: crates/app/src/map.rs
 msgid "Take out of this way (the other ways keep the node)"
@@ -10512,7 +10512,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Tell me about new versions"
-msgstr ""
+msgstr "M'informer des nouvelles versions"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Temporal quality: validity"
@@ -10585,7 +10585,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "The Issues tab of the left panel lists what the validator found; click one to go to it."
-msgstr ""
+msgstr "L'onglet Problèmes du panneau gauche liste les anomalies détectées par le validateur. Cliquez sur l'une d'elles pour y accéder."
 
 #: crates/app/src/analysis_ui.rs
 msgid "The OSM objects that answer a feature, in search syntax (building, highway, amenity=bench…)"
@@ -11323,7 +11323,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Tip"
-msgstr ""
+msgstr "Astuce"
 
 #: crates/app/src/building_ui.rs
 msgid "Tires"
@@ -11766,7 +11766,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Update Data (File menu) downloads a layer's areas and queries again, to bring in what others changed meanwhile."
-msgstr ""
+msgstr "Mettre à jour les données (menu Fichier) télécharge à nouveau les zones et requêtes d'un calque afin d'intégrer les dernières modifications effectuées par d'autres entre-temps."
 
 #: crates/app/src/menus.rs
 msgid "Update Selection"
@@ -11968,11 +11968,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "User Guide"
-msgstr ""
+msgstr "Manuel d'utilisation"
 
 #: crates/app/src/start_ui.rs
 msgid "User guide"
-msgstr ""
+msgstr "Manuel d'utilisation"
 
 #: crates/app/src/settings_ui.rs
 msgid "User name"
@@ -12152,7 +12152,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "Welcome to Mapache"
-msgstr ""
+msgstr "Bienvenue dans Mapache"
 
 #: crates/app/src/settings_ui.rs
 msgid "What Mapache opens with: one source, or a set of your imagery layers. Your sets are also in Layers → Imagery, under the bookmark."
@@ -12188,7 +12188,7 @@ msgstr ""
 
 #: crates/app/src/start_ui.rs
 msgid "What's new in {version}"
-msgstr ""
+msgstr "Nouveautés de la version {version}"
 
 #: crates/app/src/settings_ui.rs
 msgid "When Mapache opens with no file, and for a new session; it gives way to the first file opened while it is still empty."
@@ -12252,7 +12252,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "While drawing a way, F follows the way the last two nodes are on, one node per press."
-msgstr ""
+msgstr "Lors du tracé d'un chemin, F suit le chemin sur lequel se trouvent les deux derniers nœuds, à raison d'un nœud par pression."
 
 #: crates/app/src/building_ui.rs
 msgid "White"
@@ -12373,7 +12373,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "With the 3D view or Buildings module on, the box in the top bar shows the area around the selection in 3D, buildings with their heights and roofs."
-msgstr ""
+msgstr "Lorsque la vue 3D ou le module Bâtiments est activé, la boite de la barre supérieure affiche la zone autour de la sélection en 3D, avec la hauteur et le toit des bâtiments."
 
 #: crates/app/src/agents_ui.rs
 msgid "With the access chosen above. With Mapache closed, the agent works on a session of its own."
@@ -12525,7 +12525,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "Z, then drag a rectangle, zooms to it; F frames the selection and Home all the data."
-msgstr ""
+msgstr "Z suivi d'un glisser pour tracer un rectangle permet de zoomer dessus ; F cadre la sélection et Début cadre toutes les données."
 
 #: crates/app/src/crossings_ui.rs
 msgid "Zebra"
@@ -13366,7 +13366,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "mapache-cli, in every package, runs Mapache's actions from scripts and AI agents (Automation menu)."
-msgstr ""
+msgstr "mapache-cli, inclus dans chaque paquet, exécute les actions de Mapache depuis des scripts et des agents IA (menu Automatisation)."
 
 #: crates/core/src/highway.rs
 msgid "marked"
@@ -14612,7 +14612,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "{alt} + drag on empty map selects with a lasso; {shift} + drag adds a box to the selection."
-msgstr ""
+msgstr "{alt} + glisser sur une zone vide sélectionne au lasso ; {shift} + glisser ajoute une zone rectangulaire à la sélection."
 
 #: crates/mod-turns/src/lib.rs
 msgid "{arms} arms · {roads} roads · {n} restrictions"
@@ -14636,7 +14636,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "{copy} on the map copies objects; {paste} pastes them at the pointer and {paste_in_place} where they were."
-msgstr ""
+msgstr "{copy} sur la carte copie les objets ; {paste} les colle à l'emplacement du pointeur et {paste_in_place} à leur position d'origine."
 
 #: crates/app/src/outliner.rs
 msgid "{count} in your changes"
@@ -15258,8 +15258,8 @@ msgstr[1] ""
 #: crates/app/src/start_ui.rs
 msgid "{n} download"
 msgid_plural "{n} downloads"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} téléchargement"
+msgstr[1] "{n} téléchargements"
 
 #: crates/app/src/download_object_ui.rs
 msgid "{n} downloaded and selected"
@@ -15302,8 +15302,8 @@ msgstr[1] ""
 #: crates/app/src/start_ui.rs
 msgid "{n} file"
 msgid_plural "{n} files"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} fichier"
+msgstr[1] "{n} fichiers"
 
 #: crates/app/src/outliner.rs
 msgid "{n} filter on"
@@ -15951,7 +15951,8 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "{palette} opens the command palette, with every command, preset and tag by name. Type a place to go there."
-msgstr ""
+msgstr "{palette} ouvre la palette de commandes, regroupant toutes les commandes, préréglages et attributs par nom. Saisissez un lieu pour vous y rendre."
+
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "{path} isn't there any more"
@@ -16059,7 +16060,7 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "{undo} undoes the last step; the History tab of the left panel goes back to any step of this session."
-msgstr ""
+msgstr "{undo} annule la dernière modification. L'onglet Historique du panneau gauche permet de revenir à n'importe quelle modification de cette session."
 
 #: crates/app/src/review.rs
 msgid "{user} (default)"
