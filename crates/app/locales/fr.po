@@ -425,7 +425,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "AI agents: allow, connect, disconnect…"
-msgstr ""
+msgstr "Agents IA : autoriser, connecter, déconnecter…"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "About Mapache"
@@ -478,7 +478,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Action, preset, place, coordinates, tag query (highway=residential) or id (w123)…"
-msgstr ""
+msgstr "Action, préréglage, lieu, coordonnées, requête d'attributs (highway=residential) ou identifiant (w123)…"
 
 #: crates/editor/src/actions.rs
 msgid "Activate layer"
@@ -614,19 +614,19 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Add layer: Mapillary photos"
-msgstr ""
+msgstr "Ajouter un calque : photos Mapillary"
 
 #: crates/app/src/palette.rs
 msgid "Add layer: OSM notes"
-msgstr ""
+msgstr "Ajouter un calque : notes OSM"
 
 #: crates/app/src/palette.rs
 msgid "Add layer: Panoramax photos"
-msgstr ""
+msgstr "Ajouter un calque : photos Panoramax"
 
 #: crates/app/src/palette.rs
 msgid "Add layer: your photos (folder)"
-msgstr ""
+msgstr "Ajouter un calque : vos photos (dossier)"
 
 #: crates/app/src/map.rs
 msgid "Add node"
@@ -1066,7 +1066,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "App"
-msgstr ""
+msgstr "Application"
 
 #: crates/app/src/settings_ui.rs
 msgid "Appearance"
@@ -1094,7 +1094,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Apply preset: {name}"
-msgstr ""
+msgstr "Appliquer le préréglage : {name}"
 
 #: crates/validator/src/mapcss.rs
 msgid "Apply suggested fix"
@@ -1242,7 +1242,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Automation guide (on the web)"
-msgstr ""
+msgstr "Guide d'automatisation (sur le web)"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Axes"
@@ -2280,7 +2280,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Copy objects (⌘C on the map)"
-msgstr ""
+msgstr "Copier les objets (⌘C sur la carte)"
 
 #: crates/app/src/props.rs
 msgid "Copy tags"
@@ -2464,7 +2464,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Cycle imagery layers (the top one goes under the others)"
-msgstr ""
+msgstr "Faire défiler les calques d'imagerie (celui du dessus passe sous les autres)"
 
 #: crates/app/src/settings_ui.rs
 msgid "Dark"
@@ -2618,11 +2618,11 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Dim OSM maps under the data: on/off"
-msgstr ""
+msgstr "Estomper les cartes OSM sous les données : activer/désactiver"
 
 #: crates/app/src/palette.rs
 msgid "Dim: {query}"
-msgstr ""
+msgstr "Estomper : {query}"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Dimensions"
@@ -2634,7 +2634,7 @@ msgstr "Sens des chemins sélectionnés"
 
 #: crates/app/src/palette.rs
 msgid "Direction of selected ways: show/hide"
-msgstr ""
+msgstr "Sens des chemins sélectionnés : afficher/masquer"
 
 #: crates/app/src/main.rs crates/app/src/settings_ui.rs crates/app/src/start_ui.rs
 msgid "Discard"
@@ -2763,7 +2763,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download OSM data along the selected line"
-msgstr ""
+msgstr "Télécharger les données OSM le long de la ligne sélectionnée"
 
 #: crates/app/src/main.rs
 msgid "Download OSM data inside"
@@ -2775,7 +2775,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download OSM data inside the selected polygon"
-msgstr ""
+msgstr "Télécharger les données OSM à l'intérieur du polygone sélectionné"
 
 #: crates/app/src/menus.rs
 msgid "Download Objects…"
@@ -2811,7 +2811,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download area… (drag a rectangle)"
-msgstr ""
+msgstr "Télécharger une zone… (tracer un rectangle)"
 
 #: crates/app/src/main.rs
 msgid "Download cancelled"
@@ -2843,7 +2843,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download objects by id or address…"
-msgstr ""
+msgstr "Télécharger des objets par identifiant ou adresse…"
 
 #: crates/app/src/outliner.rs
 msgid "Download objects…"
@@ -2895,7 +2895,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download with a query (Overpass)…"
-msgstr ""
+msgstr "Télécharger avec une requête (Overpass)…"
 
 #: crates/app/src/outliner.rs
 msgid "Download with a query…"
@@ -2903,7 +2903,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Download {id}…"
-msgstr ""
+msgstr "Télécharger {id}…"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Downloaded from {address}"
@@ -3069,7 +3069,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Draw buildings (rectangles by corner, corner and width)"
-msgstr ""
+msgstr "Tracer des bâtiments (rectangles par angle, angle et largeur)"
 
 #: crates/app/src/crossings_ui.rs
 msgid "Draw crossing"
@@ -3536,7 +3536,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Find and replace in tags…"
-msgstr ""
+msgstr "Rechercher et remplacer dans les attributs…"
 
 #: crates/editor/src/actions.rs
 msgid "Find by tags"
@@ -3652,7 +3652,7 @@ msgstr "Focalisation sur la sélection (menu Affichage) masque tout le reste pou
 
 #: crates/app/src/palette.rs
 msgid "Focus on the selection (again to show everything)"
-msgstr ""
+msgstr "Se focaliser sur la sélection (répéter pour tout afficher)"
 
 #: crates/app/src/props.rs
 msgid "Focus on this object"
@@ -3822,7 +3822,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "GPS traces in view (reference layer)"
-msgstr ""
+msgstr "Traces GPS dans la vue (calque de référence)"
 
 #: crates/app/src/building_ui.rs
 msgid "Gabled"
@@ -3934,11 +3934,11 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Go to {id}"
-msgstr ""
+msgstr "Aller à {id}"
 
 #: crates/app/src/palette.rs
 msgid "Go to {lat}, {lon}"
-msgstr ""
+msgstr "Aller à {lat}, {lon}"
 
 #: crates/app/src/fix_preview.rs
 msgid "Goes through other points"
@@ -4094,7 +4094,7 @@ msgstr "Mettre en évidence les nouveaux objets"
 
 #: crates/app/src/palette.rs
 msgid "Highlight new objects: on/off"
-msgstr ""
+msgstr "Mettre en évidence les nouveaux objets : activer/désactiver"
 
 #: crates/app/src/settings_ui.rs
 msgid "Hints over the map"
@@ -4126,7 +4126,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "History of the selected object"
-msgstr ""
+msgstr "Historique de l'objet sélectionné"
 
 #: crates/app/src/history_ui.rs crates/app/src/loader.rs
 msgid "History of {id}"
@@ -5881,7 +5881,7 @@ msgstr "Nouveau calque"
 
 #: crates/app/src/palette.rs
 msgid "New OSM note (then click where it goes)"
-msgstr ""
+msgstr "Nouvelle note OSM (puis cliquez à son emplacement)"
 
 #: crates/app/src/menus.rs
 msgid "New Session"
@@ -6189,7 +6189,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "No places found for “{q}”"
-msgstr ""
+msgstr "Aucun lieu trouvé pour « {q} »"
 
 #: crates/mod-transit/src/others.rs
 msgid "No platform"
@@ -7014,11 +7014,11 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Open reference layer (GeoJSON, KML, Shapefile)…"
-msgstr ""
+msgstr "Ouvrir un calque de référence (GeoJSON, KML, Shapefile)…"
 
 #: crates/app/src/palette.rs
 msgid "Open reference layer from an address…"
-msgstr ""
+msgstr "Ouvrir un calque de référence depuis une adresse…"
 
 #: crates/app/src/outliner.rs
 msgid "Open reference layer…"
@@ -7026,7 +7026,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Open session…"
-msgstr ""
+msgstr "Ouvrir une session…"
 
 #: crates/mod-view3d/src/actions.rs
 msgid "Open the 3D view"
@@ -7406,11 +7406,11 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Paste objects at the pointer (⌘V on the map)"
-msgstr ""
+msgstr "Coller les objets à l'emplacement du pointeur (⌘V sur la carte)"
 
 #: crates/app/src/palette.rs
 msgid "Paste objects at their original position (⌥⌘V)"
-msgstr ""
+msgstr "Coller les objets à leur position d'origine (⌥⌘V)"
 
 #: crates/editor/src/actions.rs
 msgid "Paste tags"
@@ -8431,7 +8431,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Review & upload changes…"
-msgstr ""
+msgstr "Vérifier et envoyer les modifications…"
 
 #: crates/app/src/outliner.rs
 msgid "Review & upload…"
@@ -8459,7 +8459,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Right angles of the selected way: show/hide"
-msgstr ""
+msgstr "Angles droits du chemin sélectionné : afficher/masquer"
 
 #: crates/app/src/props.rs
 msgid "Right click"
@@ -8512,7 +8512,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Roads with their lanes: show/hide"
-msgstr ""
+msgstr "Routes avec leurs voies : afficher/masquer"
 
 #: crates/mod-transit/src/lib.rs crates/mod-transit/src/others.rs
 msgid "Roles are right"
@@ -8770,15 +8770,15 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Save as…"
-msgstr ""
+msgstr "Enregistrer sous…"
 
 #: crates/app/src/palette.rs
 msgid "Save session…"
-msgstr ""
+msgstr "Enregistrer la session…"
 
 #: crates/app/src/palette.rs
 msgid "Save steps as macro (JSON)…"
-msgstr ""
+msgstr "Enregistrer les étapes en tant que macro (JSON)…"
 
 #: crates/app/src/imagery_sets.rs
 msgid "Save these layers as…"
@@ -8866,7 +8866,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Search by tags"
-msgstr ""
+msgstr "Rechercher par attributs"
 
 #: crates/app/src/settings_ui.rs
 msgid "Search commands or keys"
@@ -8874,7 +8874,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Search places for “{q}”"
-msgstr ""
+msgstr "Rechercher des lieux pour « {q} »"
 
 #: crates/app/src/props.rs
 msgid "Search presets: building, bus stop, street…"
@@ -8906,7 +8906,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Searching places for “{q}”…"
-msgstr ""
+msgstr "Recherche de lieux pour « {q} »…"
 
 #: crates/app/src/props.rs
 msgid "Searching…"
@@ -9150,7 +9150,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/editor/src/actions.rs
 msgid "Select something first"
-msgstr ""
+msgstr "Sélectionnez d'abord un élément"
 
 #: crates/tools/src/edit/delete.rs
 msgid "Select something to delete"
@@ -9170,7 +9170,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Select the next object under the pointer"
-msgstr ""
+msgstr "Sélectionner l'objet suivant sous le pointeur"
 
 #: crates/tools/src/topology/ways.rs
 msgid "Select the node to split at"
@@ -9186,7 +9186,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Select the previous object under the pointer"
-msgstr ""
+msgstr "Sélectionner l'objet précédent sous le pointeur"
 
 #: crates/mod-transit/src/master.rs crates/mod-transit/src/tools.rs
 msgid "Select the routes of the line"
@@ -9268,7 +9268,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Select: {q}"
-msgstr ""
+msgstr "Sélectionner : {q}"
 
 #: crates/app/src/main.rs
 msgid "Selected feature"
@@ -9465,7 +9465,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Settings (theme, language, keys, mouse, services)…"
-msgstr ""
+msgstr "Paramètres (thème, langue, touches, souris, services)…"
 
 #: crates/app/src/start_ui.rs
 msgid "Settings → General → Updates"
@@ -9553,7 +9553,7 @@ msgstr "Astuces sur les raccourcis"
 
 #: crates/app/src/palette.rs
 msgid "Shortcut tips: on/off"
-msgstr ""
+msgstr "Astuces sur les raccourcis : activer/désactiver"
 
 #: crates/app/src/settings_ui.rs
 msgid "Shortcuts"
@@ -9727,19 +9727,19 @@ msgstr "Afficher/Masquer les deux panneaux"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide one-way arrows"
-msgstr ""
+msgstr "Afficher/Masquer les flèches de sens unique"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide shading where data isn't downloaded"
-msgstr ""
+msgstr "Afficher/Masquer le grisage des zones non téléchargées"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide the left panel"
-msgstr ""
+msgstr "Afficher/Masquer le panneau gauche"
 
 #: crates/app/src/palette.rs
 msgid "Show/hide the right panel"
-msgstr ""
+msgstr "Afficher/Masquer le panneau droit"
 
 #: crates/app/src/settings_ui.rs
 msgid "Shown when Mapache opens (else in the list, hidden)"
@@ -10424,7 +10424,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/app/src/query_help.rs crates/app/src/query_ui.rs
 msgid "Tag query reference"
-msgstr ""
+msgstr "Référence des requêtes d'attributs"
 
 #: crates/validator/src/lib.rs
 msgid "Tag the OSM wiki doesn't list for areas"
@@ -11486,7 +11486,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Try other words or add the city"
-msgstr ""
+msgstr "Essayez d'autres mots ou ajoutez la ville"
 
 #: crates/app/src/hours_ui.rs
 msgid "Tue"
@@ -12313,7 +12313,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Wiki: {tag}"
-msgstr ""
+msgstr "Wiki : {tag}"
 
 #: crates/packs/src/checks.rs
 msgid "Wikidata id (Q…)"
@@ -12361,7 +12361,7 @@ msgstr "Filaire"
 
 #: crates/app/src/palette.rs
 msgid "Wireframe: on/off"
-msgstr ""
+msgstr "Filaire : activer/désactiver"
 
 #: crates/app/src/profile_ui.rs
 msgid "With crossings over the streets"
@@ -12471,7 +12471,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Your GPS traces on OpenStreetMap"
-msgstr ""
+msgstr "Vos traces GPS sur OpenStreetMap"
 
 #: crates/app/src/outliner.rs
 msgid "Your GPS traces…"
@@ -12553,7 +12553,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Zoom in"
-msgstr ""
+msgstr "Zoom avant"
 
 #: crates/app/src/outliner.rs
 msgid "Zoom in (under {scale} m/pt) to see them"
@@ -12573,7 +12573,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Zoom out"
-msgstr ""
+msgstr "Zoom arrière"
 
 #: crates/app/src/menus.rs
 msgid "Zoom to All Data"
@@ -12585,7 +12585,7 @@ msgstr "Zoomer sur la sélection"
 
 #: crates/app/src/palette.rs
 msgid "Zoom to all data"
-msgstr ""
+msgstr "Zoomer sur toutes les données"
 
 #: crates/app/src/menus.rs
 msgid "Zoom to an Area…"
@@ -12593,7 +12593,7 @@ msgstr "Zoomer sur une zone…"
 
 #: crates/app/src/palette.rs
 msgid "Zoom to an area (drag a rectangle)"
-msgstr ""
+msgstr "Zoomer sur une zone (tracer un rectangle)"
 
 #: crates/app/src/main.rs
 msgid "Zoom to it"
@@ -12915,7 +12915,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "coordinates"
-msgstr ""
+msgstr "coordonnées"
 
 #: crates/app/src/history_ui.rs
 msgid "created with {n} tag"
@@ -13120,7 +13120,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "from {server}"
-msgstr ""
+msgstr "depuis {server}"
 
 #: crates/validator/src/lib.rs
 msgid "from {two} on, its ways lead nowhere"
@@ -13940,7 +13940,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "select and center"
-msgstr ""
+msgstr "sélectionner et centrer"
 
 #: crates/app/src/profile_ui.rs
 msgid "separate"
@@ -14032,7 +14032,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "tag query"
-msgstr ""
+msgstr "requête d'attributs"
 
 #: crates/app/src/history_list.rs
 msgid "tags of {n} object"
@@ -14500,7 +14500,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "what the OSM wiki says"
-msgstr ""
+msgstr "ce qu'indique le wiki OSM"
 
 #: crates/packs/src/checks.rs
 msgid "whole number"
