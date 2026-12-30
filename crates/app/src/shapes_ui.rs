@@ -604,10 +604,10 @@ impl ShapesWindow {
     }
 
     pub fn keys(&mut self, ctx: &egui::Context) -> bool {
-        use egui::{Key, Modifiers};
+        use egui::{Key, KeyboardShortcut, Modifiers};
         let (redo, undo, delete, enter, esc) = ctx.input_mut(|i| {
-            let redo = i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
-            let undo = !redo && i.consume_key(Modifiers::COMMAND, Key::Z);
+            let redo = crate::keymap::consume_without_extra_alt(i, &KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z));
+            let undo = !redo && crate::keymap::consume_without_extra_alt(i, &KeyboardShortcut::new(Modifiers::COMMAND, Key::Z));
             let delete = i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace);
             (redo, undo, delete, i.consume_key(Modifiers::NONE, Key::Enter), i.consume_key(Modifiers::NONE, Key::Escape))
         });
@@ -1923,6 +1923,10 @@ mod tests {
         assert!(used && w.design.shapes.len() == 1, "⌘Z undid the second shape");
         ctx.run_ui(press(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT), |ui| used = w.keys(ui.ctx())).textures_delta.clear();
         assert!(used && w.design.shapes.len() == 2, "⇧⌘Z redid it, not undid again");
+        for modifiers in [Modifiers::COMMAND | Modifiers::ALT, Modifiers::COMMAND | Modifiers::ALT | Modifiers::SHIFT] {
+            ctx.run_ui(press(Key::Z, modifiers), |ui| used = w.keys(ui.ctx())).textures_delta.clear();
+            assert!(!used && w.design.shapes.len() == 2, "{modifiers:?}");
+        }
         w.sel = [Vertex { shape: 0, ring: 0, i: 0 }].into();
         ctx.run_ui(press(Key::Delete, Modifiers::NONE), |ui| used = w.keys(ui.ctx())).textures_delta.clear();
         assert_eq!(w.design.shapes[0].rings[0].pts.len(), 3);

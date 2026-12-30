@@ -3265,7 +3265,7 @@ impl App {
             return;
         }
         if !busy && field && !self.typed_in_field {
-            let pressed = ctx.input_mut(|i| self.keymap.iter().filter(|(_, id)| id == "edit.undo" || id == "edit.redo").find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
+            let pressed = ctx.input_mut(|i| keymap::take_undo_or_redo(i, &self.keymap));
             if let Some(id) = pressed {
                 self.dispatch(&id);
                 return;
@@ -3275,9 +3275,7 @@ impl App {
             return;
         }
         if self.map.is_drawing() {
-            let undo = |id: &str| !cfg!(target_os = "macos") && (id == "edit.undo" || id == "edit.redo");
-            let works = |k: &egui::KeyboardShortcut, id: &str| undo(id) || (keymap::works_while_drawing(k, id) && !self.view3d.takes_key(k));
-            let pressed = ctx.input_mut(|i| self.keymap.iter().filter(|(k, id)| works(k, id)).find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
+            let pressed = ctx.input_mut(|i| keymap::take_while_drawing(i, &self.keymap, |k| self.view3d.takes_key(k)));
             if let Some(id) = pressed {
                 self.dispatch(&id);
             }

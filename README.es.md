@@ -40,7 +40,8 @@ comunidad.
   mueve con fluidez al desplazarte y hacer zoom.
 - **Tema oscuro o claro, en tu idioma.** Elige el tema que prefieras,
   o deja que siga el de tu equipo, y usa la interfaz en español, inglés
-  o portugués de Brasil (alemán y japonés en camino).
+  o portugués de Brasil (alemán, japonés y francés en
+  camino).
 
   ![El tema claro](docs/images/light.webp)
 
@@ -171,7 +172,7 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/SlavenDj"><img src="https://avatars.githubusercontent.com/u/53652906?v=4?s=80" width="80px;" alt="SlavenDj"/><br /><sub><b>SlavenDj</b></sub></a><br /><a href="#ideas-SlavenDj" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Zkir"><img src="https://avatars.githubusercontent.com/u/874906?v=4?s=80" width="80px;" alt="Kirill B. aka Zkir"/><br /><sub><b>Kirill B. aka Zkir</b></sub></a><br /><a href="#ideas-Zkir" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3AZkir" title="Bug reports">🪲</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/arpadgabor"><img src="https://avatars.githubusercontent.com/u/9270494?v=4?s=80" width="80px;" alt="Arpad Gabor"/><br /><sub><b>Arpad Gabor</b></sub></a><br /><a href="#ideas-arpadgabor" title="Ideas, Planning, & Feedback">💡</a></td>
-      <td align="center" valign="top" width="16.67%"><a href="https://github.com/pyrog"><img src="https://avatars.githubusercontent.com/u/2158081?v=4?s=80" width="80px;" alt="Yves Pratter"/><br /><sub><b>Yves Pratter</b></sub></a><br /><a href="#ideas-pyrog" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Apyrog" title="Bug reports">🪲</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/pyrog"><img src="https://avatars.githubusercontent.com/u/2158081?v=4?s=80" width="80px;" alt="Yves Pratter"/><br /><sub><b>Yves Pratter</b></sub></a><br /><a href="#ideas-pyrog" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Apyrog" title="Bug reports">🪲</a> <a href="#translation-pyrog" title="Translation">🌐</a></td>
     </tr>
     <tr>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/mistenman"><img src="https://avatars.githubusercontent.com/u/22960424?v=4?s=80" width="80px;" alt="Mikael S."/><br /><sub><b>Mikael S.</b></sub></a><br /><a href="#ideas-mistenman" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Amistenman" title="Bug reports">🪲</a></td>
@@ -188,6 +189,10 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Hungtof"><img src="https://avatars.githubusercontent.com/u/370360852?v=4?s=80" width="80px;" alt="Hungtof"/><br /><sub><b>Hungtof</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3AHungtof" title="Bug reports">🪲</a> <a href="#translation-Hungtof" title="Translation">🌐</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/SteveLz"><img src="https://avatars.githubusercontent.com/u/16166770?v=4?s=80" width="80px;" alt="SteveLz"/><br /><sub><b>SteveLz</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3ASteveLz" title="Bug reports">🪲</a> <a href="#ideas-SteveLz" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/soba-n-256"><img src="https://avatars.githubusercontent.com/u/288570736?v=4?s=80" width="80px;" alt="soba-n"/><br /><sub><b>soba-n</b></sub></a><br /><a href="#translation-soba-n-256" title="Translation">🌐</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/Cengerel"><img src="https://avatars.githubusercontent.com/u/98550680?v=4?s=80" width="80px;" alt="Amphibious"/><br /><sub><b>Amphibious</b></sub></a><br /><a href="#ideas-Cengerel" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/lordsutch"><img src="https://avatars.githubusercontent.com/u/2024917?v=4?s=80" width="80px;" alt="Chris Lawrence"/><br /><sub><b>Chris Lawrence</b></sub></a><br /><a href="#ideas-lordsutch" title="Ideas, Planning, & Feedback">💡</a></td>
     </tr>
   </tbody>
 </table>

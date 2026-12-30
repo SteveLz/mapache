@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::RwLock;
 
-use eframe::egui::{Key, KeyboardShortcut, Modifiers};
+use eframe::egui::{Event, InputState, Key, KeyboardShortcut, Modifiers};
 use mapache_editor::Editor;
 
 use crate::palette::APP_COMMANDS;
@@ -102,6 +102,32 @@ pub fn works_while_drawing(k: &KeyboardShortcut, id: &str) -> bool {
         _ => false,
     };
     id.starts_with("ui.toggle_") && !taken
+}
+
+pub fn consume_without_extra_alt(i: &mut InputState, k: &KeyboardShortcut) -> bool {
+    let extra = |e: &Event| matches!(e, Event::Key { key, pressed: true, modifiers, .. } if *key == k.logical_key && modifiers.alt);
+    if !k.modifiers.alt && i.events.iter().any(extra) {
+        return false;
+    }
+    i.consume_shortcut(k)
+}
+
+fn is_undo_or_redo(id: &str) -> bool {
+    id == "edit.undo" || id == "edit.redo"
+}
+
+pub fn take_undo_or_redo(i: &mut InputState, keys: &[(KeyboardShortcut, String)]) -> Option<String> {
+    keys.iter().filter(|(_, id)| is_undo_or_redo(id)).find(|(k, _)| consume_without_extra_alt(i, k)).map(|(_, id)| id.clone())
+}
+
+pub fn take_while_drawing(i: &mut InputState, keys: &[(KeyboardShortcut, String)], reserved: impl Fn(&KeyboardShortcut) -> bool) -> Option<String> {
+    let pressed = |(k, id): &&(KeyboardShortcut, String)| {
+        if !MAC && is_undo_or_redo(id) {
+            return consume_without_extra_alt(i, k);
+        }
+        works_while_drawing(k, id) && !reserved(k) && i.consume_shortcut(k)
+    };
+    keys.iter().find(pressed).map(|(_, id)| id.clone())
 }
 
 pub fn parse(s: &str) -> Option<KeyboardShortcut> {
@@ -361,6 +387,40 @@ mod tests {
             assert!(!works(key, "ui.toggle_lanes"), "{key}");
         }
         assert!(works("Shift+F", "ui.toggle_lanes"));
+    }
+
+    fn pressed(s: &str) -> InputState {
+        let k = parse(s).unwrap();
+        let event = Event::Key { key: k.logical_key, physical_key: None, pressed: true, repeat: false, modifiers: k.modifiers };
+        let mut i = InputState::default();
+        i.events.push(event);
+        i
+    }
+
+    #[test]
+    fn undo_and_redo_leave_the_keys_with_alt() {
+        let keys = all("mapache").key_bindings(&[]);
+        for s in ["Cmd+Alt+Z", "Cmd+Alt+Shift+Z"] {
+            let mut i = pressed(s);
+            assert_eq!(take_undo_or_redo(&mut i, &keys), None, "{s} in a field");
+            assert_eq!(take_while_drawing(&mut i, &keys, |_| false), None, "{s} while drawing");
+            assert_eq!(i.events.len(), 1, "{s} is left");
+        }
+        for (s, id) in [("Cmd+Z", "edit.undo"), ("Cmd+Shift+Z", "edit.redo")] {
+            assert_eq!(take_undo_or_redo(&mut pressed(s), &keys).as_deref(), Some(id));
+            let drawing = take_while_drawing(&mut pressed(s), &keys, |_| false);
+            assert_eq!(drawing.as_deref(), (!MAC).then_some(id), "macOS: the menu's");
+        }
+        let own = [(parse("Cmd+Alt+Z").unwrap(), "edit.undo".to_string())];
+        assert_eq!(take_undo_or_redo(&mut pressed("Cmd+Alt+Z"), &own).as_deref(), Some("edit.undo"));
+    }
+
+    #[test]
+    fn what_shows_or_hides_is_taken_while_drawing() {
+        let keys = all("mapache").key_bindings(&[]);
+        assert_eq!(take_while_drawing(&mut pressed("W"), &keys, |_| false).as_deref(), Some("ui.toggle_wireframe"));
+        assert_eq!(take_while_drawing(&mut pressed("W"), &keys, |k| k.logical_key == Key::W), None, "the 3D view's");
+        assert_eq!(take_while_drawing(&mut pressed("Q"), &keys, |_| false), None);
     }
 
     #[test]

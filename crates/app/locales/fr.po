@@ -16046,7 +16046,6 @@ msgstr ""
 msgid "{palette} opens the command palette, with every command, preset and tag by name. Type a place to go there."
 msgstr "{palette} ouvre la palette de commandes, regroupant toutes les commandes, préréglages et attributs par nom. Saisissez un lieu pour vous y rendre."
 
-
 #: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "{path} isn't there any more"
 msgstr ""
