@@ -86,6 +86,7 @@ impl<'t> TextEdit<'t> {
         desired_width(width: f32);
         desired_rows(rows: usize);
         align(align: egui::Align2);
+        return_key(key: impl Into<Option<egui::KeyboardShortcut>>);
     }
 }
 

@@ -10,7 +10,8 @@
   Windows, macOS y el perfil de JOSM.
 - [Preajustes y etiquetas](presets-and-tags.md). Los preajustes, los
   favoritos y la wiki de etiquetas.
-- [El mapa](map.md). Imágenes de fondo, estilos del mapa, filtros y ajustes.
+- [El mapa](map.md). Imágenes de fondo, estilos del mapa, filtros, ajustes y
+  cómo traducir Mapache.
 - [Trazas GPS, fotos y notas](traces-photos-notes.md).
 - [Comprobar y subir](checking-and-uploading.md). Los problemas detectados,
   revisar y subir cambios, cuentas, conjuntos de cambios, packs y reglas

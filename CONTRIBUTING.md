@@ -35,24 +35,37 @@ a lot by trying those fixes:
 
 ## Translations
 
-The interface strings live in [`crates/app/locales/`](crates/app/locales/),
-one file per language: `es.po` (Spanish, complete), `pt-BR.po`
-(Brazilian Portuguese), plus `de.po` (German),
-`fr.po` (French) and `it.po` (Italian), which are partial and in
-progress, and `ja.po` (Japanese), `ru.po` (Russian), `zh-CN.po`
-(Simplified Chinese), `zh-TW.po` and `zh-HK.po` (Traditional Chinese,
-Taiwan and Hong Kong), ready to translate.
-`mapache.pot` is the template containing every English string.
+**You can translate Mapache, and send your translations, from the app
+itself.** You don't need to download files, use other programs or make a
+pull request:
 
-- Translate with [Poedit](https://poedit.net) or any text editor: each
-  `msgid` is the English text, its `msgstr` the translation.
+1. In Mapache, open **Help → Translate Mapache…** and choose your language.
+2. Write the translations. The texts on screen are listed first, and Mapache
+   shows what you write at once. You can correct texts that are translated
+   already, too.
+3. Press **Send…**. Mapache copies your translations and opens a page of
+   GitHub: paste them there and submit it. You need a GitHub account.
+
+That's all: they will be in a later version, and you among the contributors
+in the README. A few texts are as welcome as a whole language. The
+[user guide](docs/guide/map.md#translating-mapache) has the details.
+
 - Keep what is in braces as it is (`{name}`, `{n}`): Mapache fills it in.
 - A text you aren't sure about can stay empty: the English one shows.
-- For a language that isn't there yet, open an issue and it will be added:
-  you get its file, with every text ready to translate. A part of it is
-  welcome too, and you can attach the file to the issue.
+- **If your language isn't in the list**, open an issue and it will be added.
+  From the next version on you can translate it in Mapache.
 
-A pull request with the translated file is welcome.
+[Mapache's website](https://oxcar.github.io/mapache/) shows how much of each
+language is translated.
+
+### With the files
+
+If you prefer to work with the files, the translations are in
+[`crates/app/locales/`](crates/app/locales/), a `.po` file for each language
+(`fr.po` is French). Edit it with [Poedit](https://poedit.net) or any text
+editor: each `msgid` is the English text, its `msgstr` the translation. Then
+make a pull request, or attach the file to an issue (GitHub takes it if you
+add `.txt` to its name).
 
 ## Plugins
 

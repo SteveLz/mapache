@@ -141,6 +141,7 @@ pub enum Out {
     SetServer(String),
     SetRemote(bool),
     SetLanguage(&'static str),
+    Translate,
     SetTagHints(bool),
     SetModeHelp(bool),
     SetHiddenTools(std::collections::BTreeSet<String>),
@@ -1390,7 +1391,11 @@ fn general(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
         }
     });
     ui.add_space(crate::theme::space::S);
-    crate::ui::web_link_small(ui, tr("Help us translate Mapache"), TRANSLATING_URL).on_hover_text(tr("How to translate it, in the contributing guide"));
+    if ui.button(crate::icons::with("languages", tr("Translate Mapache…"))).on_hover_text(tr("Write or correct the texts of the interface, and see them at once")).clicked() {
+        out.push(Out::Translate);
+    }
+    ui.add_space(crate::theme::space::S);
+    crate::ui::web_link_small(ui, tr("Your language isn't here?"), TRANSLATING_URL).on_hover_text(tr("How to ask for it, in the contributing guide"));
     crate::theme::group_gap(ui);
     crate::theme::group_title(ui, tr("Help and updates"), None);
     let mut on = st.mode_help;

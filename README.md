@@ -39,7 +39,9 @@ make good data that follows the community's practices.
 - **Dark or light, in your language.** Pick the theme you like, or let
   it follow your computer's, and use the interface in English, Spanish
   or Brazilian Portuguese (German, Japanese and French in
-  progress).
+  progress). You can
+  [translate it into yours](docs/guide/map.md#translating-mapache) in
+  Mapache itself, and send your translations from there.
 
   ![The light theme](docs/images/light.webp)
 

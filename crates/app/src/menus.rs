@@ -212,7 +212,7 @@ pub fn egui_bar(ui: &mut egui::Ui, menus: &[Menu], recent: &[RecentFile], enable
             ui.menu_button(m.title, |ui| bar.show(ui, &m.entries, &mut clicked));
         }
         ui.menu_button(tr("Help"), |ui| crate::ui::menu_scroll(ui, room, |ui| {
-            for (id, label) in [("app.start_window", tr("Start Window")), ("app.user_guide", tr("User Guide")), ("app.query_help", tr("Tag Query Reference")), ("app.report_problem", tr("Report a Problem"))] {
+            for (id, label) in [("app.start_window", tr("Start Window")), ("app.user_guide", tr("User Guide")), ("app.query_help", tr("Tag Query Reference")), ("app.report_problem", tr("Report a Problem")), ("app.translate", tr("Translate Mapache…"))] {
                 if ui.button(label).clicked() {
                     clicked = Some(id.into());
                 }
@@ -470,6 +470,7 @@ pub mod native {
                 &MenuItem::with_id("app.user_guide", tr("User Guide"), true, None),
                 &MenuItem::with_id("app.query_help", tr("Tag Query Reference"), true, None),
                 &MenuItem::with_id("app.report_problem", tr("Report a Problem"), true, None),
+                &MenuItem::with_id("app.translate", tr("Translate Mapache…"), true, None),
                 &PredefinedMenuItem::separator(),
             ]);
             let tips = CheckMenuItem::with_id("ui.toggle_shortcut_tips", tr("Shortcut Tips"), true, false, None);

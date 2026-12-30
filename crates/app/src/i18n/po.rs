@@ -142,7 +142,6 @@ fn unquote(s: &str) -> Option<String> {
     Some(out)
 }
 
-#[cfg(test)]
 fn quote(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
@@ -159,7 +158,6 @@ fn quote(s: &str) -> String {
     out
 }
 
-#[cfg(test)]
 fn field(out: &mut String, word: &str, s: &str) {
     let inner = s.strip_suffix('\n').unwrap_or(s);
     if !inner.contains('\n') {
@@ -173,7 +171,6 @@ fn field(out: &mut String, word: &str, s: &str) {
     }
 }
 
-#[cfg(test)]
 pub fn write(entries: &[Entry]) -> String {
     let mut out = String::new();
     for (i, e) in entries.iter().enumerate() {

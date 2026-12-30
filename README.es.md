@@ -41,7 +41,9 @@ comunidad.
 - **Tema oscuro o claro, en tu idioma.** Elige el tema que prefieras,
   o deja que siga el de tu equipo, y usa la interfaz en español, inglés
   o portugués de Brasil (alemán, japonés y francés en
-  camino).
+  camino). Puedes
+  [traducirla al tuyo](docs/guide/es/map.md#traducir-mapache) en el propio
+  Mapache y enviar tus traducciones desde ahí.
 
   ![El tema claro](docs/images/light.webp)
 

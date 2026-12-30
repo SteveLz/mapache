@@ -81,6 +81,96 @@ pub fn merge(old: &[Entry], template: &[Entry]) -> Vec<Entry> {
         .collect()
 }
 
+pub fn sent_translations(sent: &str) -> Result<(String, Vec<Entry>), String> {
+    let sent = sent.replace("\r\n", "\n");
+    let mut blocks: Vec<String> = Vec::new();
+    let mut fence: Option<&str> = None;
+    for line in sent.lines() {
+        let ticks = &line[..line.len() - line.trim_start_matches('`').len()];
+        match fence {
+            Some(f) if line.trim_end() == f => fence = None,
+            Some(_) => {
+                if let Some(b) = blocks.last_mut() {
+                    b.push_str(line);
+                    b.push('\n');
+                }
+            }
+            None if ticks.len() >= 3 => {
+                fence = Some(ticks);
+                blocks.push(String::new());
+            }
+            None => {}
+        }
+    }
+    blocks.retain(|b| b.contains("msgid "));
+    if blocks.is_empty() {
+        let start = sent.find("msgid ").ok_or("there are no translations in it")?;
+        blocks.push(sent[start..].to_string());
+    }
+    let mut code: Option<String> = None;
+    let mut texts: Vec<Entry> = Vec::new();
+    for b in &blocks {
+        let entries = po::parse(b)?;
+        if let Some(l) = po::header(&entries, "Language").map(super::bcp47).filter(|l| !l.is_empty()) {
+            if code.as_ref().is_some_and(|c| *c != l) {
+                return Err(format!("it has two languages: {} and {l}", code.unwrap_or_default()));
+            }
+            code = Some(l);
+        }
+        for e in entries.into_iter().filter(|e| !e.id.is_empty() && !e.fuzzy && e.strs.iter().any(|s| !s.trim().is_empty())) {
+            texts.retain(|t| t.key() != e.key());
+            texts.push(e);
+        }
+    }
+    Ok((code.ok_or("it doesn't say its language")?, texts))
+}
+
+#[derive(Debug, Default)]
+pub struct Import {
+    pub entries: Vec<Entry>,
+    pub added: Vec<String>,
+    pub other: Vec<(String, Vec<String>, Vec<String>)>,
+    pub same: usize,
+    pub broken: Vec<(String, Vec<String>, String)>,
+    pub unknown: Vec<String>,
+}
+
+pub fn import(file: &[Entry], sent: &[Entry], replace: bool) -> Import {
+    let forms = po::header(file, "Plural-Forms").and_then(po::Plural::parse).map_or(2, |p| p.forms);
+    let mut out = Import { entries: file.to_vec(), ..Default::default() };
+    let at: HashMap<String, usize> = file.iter().enumerate().map(|(i, e)| (e.key(), i)).collect();
+    for s in sent {
+        let Some(e) = at.get(&s.key()).map(|&i| &mut out.entries[i]).filter(|e| e.plural.is_some() == s.plural.is_some()) else {
+            out.unknown.push(s.id.clone());
+            continue;
+        };
+        let strs: Vec<String> = s.strs.iter().map(|t| super::own::spaced_as(&e.id, t)).collect();
+        let wrong = if strs.len() != if e.plural.is_some() { forms } else { 1 } {
+            Some(format!("{} forms", strs.len()))
+        } else if strs.iter().flat_map(|t| t.chars()).any(|c| (c.is_control() && c != '\n') || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')) {
+            Some("control characters".to_string())
+        } else if !e.id.contains('\n') && strs.iter().any(|t| t.contains('\n')) {
+            Some("more than one line".to_string())
+        } else {
+            super::own::problem(e, &strs).map(|p| format!("{p:?}"))
+        };
+        if let Some(why) = wrong {
+            out.broken.push((e.id.clone(), strs, why));
+        } else if e.translated() && e.strs == strs {
+            out.same += 1;
+        } else if e.translated() {
+            out.other.push((e.id.clone(), e.strs.clone(), strs.clone()));
+            if replace {
+                e.strs = strs;
+            }
+        } else {
+            out.added.push(e.id.clone());
+            (e.strs, e.fuzzy) = (strs, false);
+        }
+    }
+    out
+}
+
 const MADE_AT_RUN_TIME: &[(&str, &str)] = &[
     ("concrete plates", "crates/app/src/profile_ui.rs"),
     ("paving stones", "crates/app/src/profile_ui.rs"),

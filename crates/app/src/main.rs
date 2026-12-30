@@ -37,6 +37,7 @@ mod menus;
 mod agents_ui;
 mod scripts_ui;
 mod traces_ui;
+mod translate_ui;
 #[cfg(test)]
 mod reference_doc;
 #[cfg(any(target_os = "windows", test))]
@@ -338,6 +339,7 @@ struct App {
     object_win: download_object_ui::ObjectWindow,
     reference_address: reference_address_ui::ReferenceAddress,
     replace_win: replace_ui::ReplaceWindow,
+    translate_win: translate_ui::TranslateWindow,
     recent: recent_selections::RecentSelections,
     wiki: wiki_ui::Wiki,
     style_catalog: styles_ui::StyleCatalog,
@@ -446,6 +448,8 @@ impl App {
         let opened_with_files = !files.is_empty();
         let settings = mapache_editor::config::Settings::load();
         i18n::set(i18n::resolve(&settings.language));
+        let mut translate_win = translate_ui::TranslateWindow::default();
+        translate_win.language_set(i18n::own::folder().as_deref());
         let mut editor = Editor::for_user(i18n::current());
         mapache_modules::register(&mut editor, &settings, mapache_modules::chosen(&settings));
         imagery::set_from_modules(&editor.module_imagery());
@@ -558,6 +562,7 @@ impl App {
             object_win: Default::default(),
             reference_address: Default::default(),
             replace_win: Default::default(),
+            translate_win,
             recent: Default::default(),
             wiki: Default::default(),
             style_catalog: Default::default(),
@@ -2930,6 +2935,7 @@ impl App {
             "app.query_download" => self.query_win.show(),
             "app.download_object" => self.object_win.show(None),
             "app.reference_address" => self.reference_address.show(),
+            "app.translate" => self.translate_win.show(None),
             "app.add_pack" => {
                 if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Packs, rule files and preset files"), &["json", "ttl", "owl", "xml", "mapcss"]).pick_file() {
                     self.install_pack(json!({ "path": p.to_string_lossy() }));
@@ -3996,6 +4002,15 @@ impl App {
         }
     }
 
+    fn set_language(&mut self, lang: &'static str) {
+        i18n::set(lang);
+        self.translate_win.language_set(i18n::own::folder().as_deref());
+        self.editor.set_language(lang);
+        self.settings.language = lang.to_string();
+        self.tools_changed();
+        self.update_title();
+    }
+
     fn tools_changed(&mut self) {
         self.keys = keymap::Keymap::new(&self.editor, self.settings.keymap.clone(), &self.settings.keymap_preset);
         self.apply_keys();
@@ -4415,6 +4430,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.translate_win.save();
         if !debug::unattended() {
             self.settings.last_work = Some(self.last_work());
             self.save_settings();
@@ -4542,6 +4558,7 @@ impl eframe::App for App {
                 Some("review") => self.run_app_command("app.review"),
                 Some("changesets") => self.changesets.open = true,
                 Some("log") => self.log_window.open = true,
+                Some("translate") => self.translate_win.show(std::env::var("MAPACHE_TRANSLATE_SEARCH").ok()),
                 Some("agents") => self.settings_win.show_section("automation"),
                 Some("imagery-offsets") => self.debug.offsets_pending = true,
                 Some("view") => self.outliner.tab = outliner::Tab::View,
@@ -5633,6 +5650,17 @@ impl eframe::App for App {
         if let Some(c) = self.replace_win.ui(&ctx, &mut self.editor) {
             calls.push(c);
         }
+        match self.translate_win.ui(&ctx) {
+            Some(translate_ui::Out::Language(lang)) => {
+                self.set_language(lang);
+                self.save_settings();
+            }
+            Some(translate_ui::Out::Written) => {
+                self.tools_changed();
+                self.update_title();
+            }
+            None => {}
+        }
         let query_server = self.editor.query_server();
         if let Some(run) = self.query_win.ui(&ctx, area, from_rect, &query_server) {
             if from_rect {
@@ -6086,13 +6114,8 @@ impl eframe::App for App {
                     }
                     settings_ui::Out::SetModule(id, on) => self.set_module(id, on),
                     settings_ui::Out::Plugins(out) => self.plugins_out(out),
-                    settings_ui::Out::SetLanguage(lang) => {
-                        i18n::set(lang);
-                        self.editor.set_language(lang);
-                        self.settings.language = lang.to_string();
-                        self.tools_changed();
-                        self.update_title();
-                    }
+                    settings_ui::Out::SetLanguage(lang) => self.set_language(lang),
+                    settings_ui::Out::Translate => self.run_app_command("app.translate"),
                     settings_ui::Out::SetStartWindow(on) => {
                         self.settings.start_window_off = !on;
                         self.save_settings();

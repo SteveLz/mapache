@@ -1,4 +1,6 @@
-mod po;
+pub mod own;
+pub mod po;
+pub mod shown;
 
 #[cfg(test)]
 mod catalog;
@@ -17,8 +19,10 @@ pub struct Language {
     msgs: HashMap<String, Vec<String>>,
     others: HashMap<String, String>,
     plural: po::Plural,
-    templates: OnceLock<Vec<(String, Vec<Part>)>>,
+    templates: OnceLock<Vec<Template>>,
 }
+
+type Template = (String, Vec<Part>);
 
 const NAMES: &[(&str, &str)] = &[
     ("ar", "العربية"),
@@ -82,9 +86,26 @@ impl Language {
         Language { code, name, percent, msgs, others, plural, templates: OnceLock::new() }
     }
 
-    fn get(&self, key: &str) -> Option<&str> {
-        self.msgs.get(key).and_then(|f| f.first()).map(String::as_str)
+    fn forms(&self, key: &str) -> Option<&[String]> {
+        own::get(self, key).or_else(|| self.msgs.get(key).map(Vec::as_slice))
     }
+
+    fn get(&self, key: &str) -> Option<&str> {
+        self.forms(key).and_then(|f| f.first()).map(String::as_str)
+    }
+}
+
+pub fn source(code: &str) -> Vec<po::Entry> {
+    #[cfg(test)]
+    if code == BLANK {
+        return blank_source();
+    }
+    let src = LOCALES.iter().find(|(c, _)| bcp47(c) == code).map_or("", |(_, src)| src);
+    po::parse(src).unwrap_or_else(|e| panic!("locales/{code}.po: {e}"))
+}
+
+pub fn plural() -> &'static po::Plural {
+    &lang().plural
 }
 
 pub fn languages() -> &'static [Language] {
@@ -111,7 +132,24 @@ fn chosen<R>(f: impl FnOnce(&AtomicUsize) -> R) -> R {
 }
 
 fn lang() -> &'static Language {
-    &languages()[chosen(|c| c.load(Ordering::Relaxed))]
+    let i = chosen(|c| c.load(Ordering::Relaxed));
+    #[cfg(test)]
+    if i == usize::MAX {
+        static LANGUAGE: OnceLock<Language> = OnceLock::new();
+        return LANGUAGE.get_or_init(|| Language::from_po(BLANK, &po::write(&blank_source())));
+    }
+    &languages()[i]
+}
+
+#[cfg(test)]
+pub const BLANK: &str = "qaa";
+
+#[cfg(test)]
+fn blank_source() -> Vec<po::Entry> {
+    let mut header = source("ru").swap_remove(0);
+    header.strs[0] = header.strs[0].replace("Language: ru", "Language: qaa");
+    let texts = po::parse(&std::fs::read_to_string(catalog::locales().join("mapache.pot")).unwrap()).unwrap();
+    catalog::merge(&[header], &texts)
 }
 
 fn chinese(code: String) -> String {
@@ -145,6 +183,10 @@ fn find(code: &str) -> Option<usize> {
 }
 
 pub fn set(lang: &str) {
+    #[cfg(test)]
+    if lang == BLANK {
+        return chosen(|c| c.store(usize::MAX, Ordering::Relaxed));
+    }
     let i = find(lang).unwrap_or(0);
     chosen(|c| c.store(i, Ordering::Relaxed));
 }
@@ -222,7 +264,7 @@ pub fn trnf(one: &str, other: &str, n: usize, args: &[(&str, &dyn Display)]) -> 
 }
 
 fn trnf_in(l: &Language, one: &str, other: &str, n: usize, args: &[(&str, &dyn Display)]) -> String {
-    let form = l.msgs.get(one).filter(|f| f.len() > 1 || l.plural.forms == 1).and_then(|f| f.get(l.plural.index(n as u64)));
+    let form = l.forms(one).filter(|f| f.len() > 1 || l.plural.forms == 1).and_then(|f| f.get(l.plural.index(n as u64)));
     let text = match form {
         Some(t) => t.as_str(),
         None if n == 1 => one,
@@ -244,7 +286,7 @@ fn spelled(t: &str) -> &str {
     m.entry(t.to_string()).or_insert_with(|| Box::leak(spell_keys(t).into_boxed_str()))
 }
 
-const KEY_SYMBOLS: &[char] = &['⌘', '⌥', '⇧', '⌫'];
+pub const KEY_SYMBOLS: &[char] = &['⌘', '⌥', '⇧', '⌫'];
 
 pub fn spell_keys(s: &str) -> String {
     let mut out = String::new();
@@ -277,7 +319,7 @@ pub fn tr_msg(s: &str) -> String {
 }
 
 fn tr_msg_depth(l: &Language, s: &str, depth: u8) -> String {
-    if l.msgs.is_empty() {
+    if l.code == "en" {
         return s.to_string();
     }
     if let Some(t) = l.get(s) {
@@ -286,24 +328,28 @@ fn tr_msg_depth(l: &Language, s: &str, depth: u8) -> String {
     if depth == 0 || s.is_empty() {
         return s.to_string();
     }
-    for (template, parts) in templates(l) {
-        if let Some(values) = fit(parts, s) {
-            let forms = l.msgs.get(template.as_str());
-            let n = values.iter().find(|(k, _)| *k == "n").and_then(|(_, v)| v.parse::<u64>().ok());
-            let text = match (forms, n) {
-                (Some(f), Some(n)) if f.len() > 1 => f.get(l.plural.index(n)).unwrap_or(&f[0]).as_str(),
-                (Some(f), _) => f[0].as_str(),
-                (None, _) => template.as_str(),
-            };
-            let mut out = text.to_string();
-            for (name, v) in values {
-                let v = if name == "each" { v.split(", ").map(|m| tr_msg_depth(l, m, depth - 1)).collect::<Vec<_>>().join(", ") } else { tr_msg_depth(l, v, depth - 1) };
-                out = out.replace(&format!("{{{name}}}"), &v);
-            }
-            return out;
-        }
+    let own = own::templates(l);
+    let first = |list: &'_ [Template]| list.iter().position(|(_, parts)| fit(parts, s).is_some());
+    let built = templates(l);
+    let (template, parts) = match (first(&own), first(built)) {
+        (Some(o), Some(b)) if fixed(&built[b].1) > fixed(&own[o].1) => &built[b],
+        (Some(o), _) => &own[o],
+        (None, Some(b)) => &built[b],
+        (None, None) => return s.to_string(),
+    };
+    let values = fit(parts, s).unwrap_or_default();
+    let n = values.iter().find(|(k, _)| *k == "n").and_then(|(_, v)| v.parse::<u64>().ok());
+    let text = match (l.forms(template), n) {
+        (Some(f), Some(n)) if f.len() > 1 => f.get(l.plural.index(n)).unwrap_or(&f[0]).as_str(),
+        (Some(f), _) => f[0].as_str(),
+        (None, _) => template.as_str(),
+    };
+    let mut out = text.to_string();
+    for (name, v) in values {
+        let v = if name == "each" { v.split(", ").map(|m| tr_msg_depth(l, m, depth - 1)).collect::<Vec<_>>().join(", ") } else { tr_msg_depth(l, v, depth - 1) };
+        out = out.replace(&format!("{{{name}}}"), &v);
     }
-    s.to_string()
+    out
 }
 
 enum Part {
@@ -311,17 +357,24 @@ enum Part {
     Value(String),
 }
 
-fn templates(l: &Language) -> &[(String, Vec<Part>)] {
-    l.templates.get_or_init(|| {
-        let mut v: Vec<(String, Vec<Part>)> = l.msgs.keys().filter(|k| k.contains('{') && !k.contains('\u{4}')).map(|k| (k.clone(), split(k))).collect();
-        v.extend(l.others.iter().filter(|(k, o)| o.contains('{') && !k.contains('\u{4}')).map(|(k, o)| (k.clone(), split(o))));
-        v.retain(|(_, parts)| parts.iter().any(|p| matches!(p, Part::Text(t) if t.chars().any(char::is_alphabetic))));
-        v.sort_by(|(a, pa), (b, pb)| {
-            let fixed = |parts: &[Part]| parts.iter().map(|p| if let Part::Text(t) = p { t.len() } else { 0 }).sum::<usize>();
-            fixed(pb).cmp(&fixed(pa)).then_with(|| a.cmp(b))
-        });
-        v
-    })
+fn templates(l: &Language) -> &[Template] {
+    l.templates.get_or_init(|| templates_of(l.msgs.keys().map(|k| (k.clone(), l.others.get(k).cloned()))))
+}
+
+fn templates_of(texts: impl Iterator<Item = (String, Option<String>)>) -> Vec<Template> {
+    let mut v: Vec<Template> = Vec::new();
+    for (key, plural) in texts.filter(|(k, _)| !k.contains('\u{4}')) {
+        for english in [Some(&key), plural.as_ref()].into_iter().flatten().filter(|t| t.contains('{')) {
+            v.push((key.clone(), split(english)));
+        }
+    }
+    v.retain(|(_, parts)| parts.iter().any(|p| matches!(p, Part::Text(t) if t.chars().any(char::is_alphabetic))));
+    v.sort_by(|(a, pa), (b, pb)| fixed(pb).cmp(&fixed(pa)).then_with(|| a.cmp(b)));
+    v
+}
+
+fn fixed(parts: &[Part]) -> usize {
+    parts.iter().map(|p| if let Part::Text(t) = p { t.len() } else { 0 }).sum()
 }
 
 fn split(key: &str) -> Vec<Part> {
@@ -499,14 +552,67 @@ mod tests {
     }
 
     #[test]
+    fn import_translations_sent() {
+        let Some(sent) = std::env::var_os("MAPACHE_IMPORT_PO") else { return };
+        let sent = std::fs::read_to_string(sent).unwrap();
+        let (code, texts) = catalog::sent_translations(&sent).unwrap();
+        let path = po_files().into_iter().find(|p| bcp47(&p.file_stem().unwrap().to_string_lossy()) == code).unwrap_or_else(|| panic!("there is no locales/{code}.po: add the language first"));
+        let file = po::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let replace = std::env::var("MAPACHE_IMPORT_REPLACE").is_ok_and(|v| v == "1");
+        let done = catalog::import(&file, &texts, replace);
+        for (id, strs, why) in &done.broken {
+            println!("  left out, {why}: {id:?} → {strs:?}");
+        }
+        for id in &done.unknown {
+            println!("  left out, Mapache hasn't this text: {id:?}");
+        }
+        for (id, was, is) in &done.other {
+            println!("  {} {id:?}\n      there is {was:?}\n      sent     {is:?}", if replace { "replaced" } else { "has another" });
+        }
+        println!("  {} new, {} with another translation, {} already there, {} left out", done.added.len(), done.other.len(), done.same, done.broken.len() + done.unknown.len());
+        std::fs::write(&path, po::write(&done.entries)).unwrap();
+        println!("import: file {}", path.file_name().unwrap().to_string_lossy());
+        println!("import: new {}", done.added.len());
+        println!("import: other {}", done.other.len());
+    }
+
+    #[test]
+    fn translations_sent_come_in() {
+        let sent = "Hi!\r\n\r\n````po\r\nmsgid \"\"\r\nmsgstr \"\"\r\n\"Language: ru\\n\"\r\n\r\nmsgid \"Layers\"\r\nmsgstr \"Слои\"\r\n\r\nmsgid \"Log\"\r\nmsgstr \"\"\r\n````\r\nThanks";
+        let (code, texts) = catalog::sent_translations(sent).unwrap();
+        assert_eq!((code.as_str(), texts.len()), ("ru", 1), "the untranslated aside");
+        let bare = "Here:\nmsgid \"\"\nmsgstr \"Language: pt_BR\\n\"\n\nmsgid \"Log\"\nmsgstr \"Registro\"\n";
+        assert_eq!(catalog::sent_translations(bare).unwrap().0, "pt-BR", "out of its block");
+        let two = format!("```\n{}```\n```\nmsgid \"\"\nmsgstr \"Language: it\\n\"\n```\n", &bare[6..]);
+        assert!(catalog::sent_translations(&two).is_err(), "two languages");
+        assert!(catalog::sent_translations("a question").is_err());
+
+        let entry = |id: &str, plural: Option<&str>, strs: &[&str]| po::Entry { strs: strs.iter().map(|s| s.to_string()).collect(), ..po::Entry::new(None, id, plural) };
+        let mut header = entry("", None, &["Language: ru\nPlural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"]);
+        header.comments = vec!["Kept".into()];
+        let file = [header, entry("Layers", None, &[""]), entry("Log", None, &["Лог"]), entry("Data", None, &["Данные"]), entry("Lane {n}", None, &[""]), entry("{n} node", Some("{n} nodes"), &["", "", ""]), entry("Open", None, &[""])];
+        let sent = [
+            entry("Layers", None, &["Слои"]),
+            entry("Log", None, &["Журнал"]),
+            entry("Data", None, &["Данные"]),
+            entry("Lane {n}", None, &["Полоса"]),
+            entry("{n} node", Some("{n} nodes"), &["{n} точка", "{n} точки"]),
+            entry("Open", None, &["Открыть\u{1b}[2J"]),
+            entry("Gone", None, &["Нет"]),
+        ];
+        let done = catalog::import(&file, &sent, false);
+        assert_eq!((done.added.as_slice(), done.same, done.unknown.as_slice()), (["Layers".to_string()].as_slice(), 1, ["Gone".to_string()].as_slice()));
+        assert_eq!(done.broken.iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["Lane {n}", "{n} node", "Open"]);
+        assert_eq!((done.other.len(), done.entries[2].strs[0].as_str()), (1, "Лог"), "someone else's stays");
+        assert_eq!(catalog::import(&file, &sent, true).entries[2].strs[0], "Журнал", "until told");
+        assert_eq!((&done.entries[0], done.entries[1].strs[0].as_str()), (&file[0], "Слои"));
+    }
+
+    #[test]
     fn spanish_is_complete() {
         let (_, src) = LOCALES.iter().find(|(c, _)| *c == "es").expect("locales/es.po");
         let missing: Vec<String> = po::parse(src).unwrap().into_iter().filter(|e| !e.id.is_empty() && !e.translated()).map(|e| e.key()).collect();
         assert!(missing.is_empty(), "untranslated in locales/es.po ({}):\n{}", missing.len(), missing.join("\n"));
-    }
-
-    fn placeholders(s: &str) -> BTreeSet<&str> {
-        s.split('{').skip(1).filter_map(|p| p.split_once('}').map(|(n, _)| n)).filter(|n| !n.is_empty()).collect()
     }
 
     #[test]
@@ -516,16 +622,8 @@ mod tests {
             let entries = po::parse(src).unwrap_or_else(|e| panic!("{code}.po: {e}"));
             assert!(po::header(&entries, "Plural-Forms").and_then(po::Plural::parse).is_some(), "{code}.po: no valid Plural-Forms header");
             for e in entries.iter().filter(|e| !e.id.is_empty() && e.translated()) {
-                let mut need = placeholders(&e.id);
-                if let Some(p) = &e.plural {
-                    need.extend(placeholders(p));
-                    need.remove("n");
-                }
-                for s in &e.strs {
-                    let lost: Vec<_> = need.iter().filter(|n| !placeholders(s).contains(*n)).collect();
-                    if !lost.is_empty() {
-                        broken.push(format!("{code}: {:?} → {s:?} lost {lost:?}", e.id));
-                    }
+                if let Some(p) = own::problem(e, &e.strs) {
+                    broken.push(format!("{code}: {:?} → {:?}: {p:?}", e.id, e.strs));
                 }
             }
         }

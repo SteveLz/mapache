@@ -9,7 +9,8 @@ English · [Español](es/README.md)
 - [Keyboard shortcuts](shortcuts.md): full reference for Linux, Windows,
   macOS and the JOSM preset.
 - [Presets and tags](presets-and-tags.md): presets, favorites, the tag wiki.
-- [The map](map.md): background imagery, map styles, filters and settings.
+- [The map](map.md): background imagery, map styles, filters, settings and
+  translating Mapache.
 - [GPS traces, photos and notes](traces-photos-notes.md).
 - [Checking and uploading](checking-and-uploading.md): issues, reviewing
   and uploading, accounts, changesets, packs and rules of your own.

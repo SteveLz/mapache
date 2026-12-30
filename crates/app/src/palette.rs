@@ -23,6 +23,7 @@ pub const APP_COMMANDS: &[AppCommand] = &[
     AppCommand { id: "app.save_as", name: "Save as…", shortcut: Some("Cmd+Shift+S"), icon: "save" },
     AppCommand { id: "app.open_session", name: "Open session…", shortcut: None, icon: "folder-open" },
     AppCommand { id: "app.save_session", name: "Save session…", shortcut: None, icon: "archive" },
+    AppCommand { id: "app.translate", name: "Translate Mapache…", shortcut: None, icon: "languages" },
     AppCommand { id: "app.export_journal", name: "Save steps as macro (JSON)…", shortcut: None, icon: "file-code" },
     AppCommand { id: "app.download_area", name: "Download area… (drag a rectangle)", shortcut: Some("D"), icon: "cloud-download" },
     AppCommand { id: "app.download_view", name: "Download visible area", shortcut: Some("Alt+D"), icon: "cloud-download" },
