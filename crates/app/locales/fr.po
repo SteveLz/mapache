@@ -6540,11 +6540,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Nothing selected to zoom to"
-msgstr ""
+msgstr "Aucune sélection sur laquelle zoomer"
 
 #: crates/app/src/main.rs
 msgid "Nothing to check, as no existing object was edited"
-msgstr ""
+msgstr "Rien à vérifier, aucun objet existant n'ayant été modifié"
 
 #: crates/tools/src/topology/cad.rs
 msgid "Nothing to connect within {max} m"
@@ -6572,7 +6572,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Nothing to undo in this mode"
-msgstr ""
+msgstr "Rien à annuler dans ce mode"
 
 #: crates/app/src/agents_ui.rs
 msgid "Nothing yet. What agents do shows here."
@@ -6610,11 +6610,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "OSM GPS traces"
-msgstr ""
+msgstr "Traces GPS OSM"
 
 #: crates/app/src/main.rs
 msgid "OSM data, reference layers and sessions"
-msgstr ""
+msgstr "Données OSM, calques de référence et sessions"
 
 #: crates/io/src/osm_auth.rs
 msgid "OSM development server"
@@ -7063,7 +7063,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "OpenStreetMap"
-msgstr ""
+msgstr "OpenStreetMap"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Opened from {ids}; shapes added here go on the map as new"
@@ -7071,17 +7071,18 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Opened in {s} s"
-msgstr ""
+msgstr "Ouvert en {s} s"
 
 #: crates/app/src/main.rs
 msgid "Opened session {name} with {n} data layer"
 msgid_plural "Opened session {name} with {n} data layers"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Session {name} ouverte avec {n} calque de données"
+msgstr[1] "Session {name} ouverte avec {n} calques de données"+
+
 
 #: crates/app/src/main.rs
 msgid "Opened session {name} with {n} data layers"
-msgstr ""
+msgstr "Session {name} ouverte avec {n} calques de données"
 
 #: crates/mod-hours/src/lib.rs
 msgid "Opening hours"
@@ -7121,7 +7122,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Open…"
-msgstr ""
+msgstr "Ouvrir…"
 
 #: crates/app/src/brands_ui.rs crates/mod-transit/src/tools.rs
 msgid "Operator"
@@ -7299,7 +7300,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Packs, rule files and preset files"
-msgstr ""
+msgstr "Packs, fichiers de règles et fichiers de préréglages"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Paid"
@@ -7685,7 +7686,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/shapes_ui.rs crates/mod-shapes/src/lib.rs
 msgid "Precision shapes"
-msgstr ""
+msgstr "Formes de précision"
 
 #: crates/app/src/props.rs
 msgid "Prefecture"
@@ -7694,12 +7695,12 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Preparing map… {n} chunk"
 msgid_plural "Preparing map… {n} chunks"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Préparation de la carte… {n} bloc"
+msgstr[1] "Préparation de la carte… {n} blocs"
 
 #: crates/app/src/main.rs
 msgid "Preparing map… {n} chunks"
-msgstr ""
+msgstr "Préparation de la carte… {n} blocs"
 
 #: crates/app/src/loader.rs
 msgid "Preparing the map"
@@ -7848,7 +7849,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Quitting when the upload ends"
-msgstr ""
+msgstr "Fermeture à la fin de l'envoi"
 
 #: crates/app/src/query_help.rs
 msgid "Quotes"
@@ -7916,7 +7917,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Ready"
-msgstr ""
+msgstr "Prêt"
 
 #: crates/app/src/loader.rs
 msgid "Receiving · {mb} MB"
@@ -7948,7 +7949,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Recover"
-msgstr ""
+msgstr "Récupérer"
 
 #: crates/app/src/start_ui.rs
 msgid "Recover unsaved edits"
@@ -7956,21 +7957,21 @@ msgstr "Récupérer les modifications non enregistrées"
 
 #: crates/app/src/main.rs
 msgid "Recover unsaved edits?"
-msgstr ""
+msgstr "Récupérer les modifications non enregistrées ?"
 
 #: crates/app/src/main.rs
 msgid "Recovered {name} with {n} unsaved change"
 msgid_plural "Recovered {name} with {n} unsaved changes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{name} récupéré avec {n} modification non enregistrée"
+msgstr[1] "{name} récupéré avec {n} modifications non enregistrées"
 
 #: crates/app/src/main.rs
 msgid "Recovered {name} with {n} unsaved changes"
-msgstr ""
+msgstr "{name} récupéré avec {n} modifications non enregistrées"
 
 #: crates/app/src/main.rs crates/app/src/shapes_ui.rs
 msgid "Rectangle"
-msgstr ""
+msgstr "Rectangle"
 
 #: crates/app/src/building_ui.rs
 msgid "Red"
@@ -7998,7 +7999,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Reference layers (GeoJSON, KML, KMZ, Shapefile, GPX)"
-msgstr ""
+msgstr "Calques de référence (GeoJSON, KML, KMZ, Shapefile, GPX)"
 
 #: crates/validator/src/lib.rs
 msgid "Refers to deleted objects"
@@ -8010,7 +8011,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Refuse"
-msgstr ""
+msgstr "Refuser"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Regular polygon"
@@ -8038,7 +8039,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/settings_ui.rs
 msgid "Remote control"
-msgstr ""
+msgstr "Télécommande"
 
 #: crates/app/src/brands_ui.rs crates/app/src/outliner.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs
 msgid "Remove"
@@ -8428,7 +8429,7 @@ msgstr "Vérifier et envoyer les modifications ({review}) affiche chaque changem
 
 #: crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Review & Upload Changes…"
-msgstr ""
+msgstr "Vérifier et envoyer les modifications…"
 
 #: crates/app/src/palette.rs
 msgid "Review & upload changes…"
@@ -8440,7 +8441,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Review changes"
-msgstr ""
+msgstr "Vérifier les modifications"
 
 #: crates/app/src/building_ui.rs
 msgid "Ridge"
@@ -8456,7 +8457,7 @@ msgstr "Angles droits du chemin sélectionné"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Right Panel"
-msgstr ""
+msgstr "Panneau droit"
 
 #: crates/app/src/palette.rs
 msgid "Right angles of the selected way: show/hide"
@@ -8747,7 +8748,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs crates/app/src/imagery_sets.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/query_ui.rs crates/app/src/settings_ui.rs
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 #: crates/app/src/menus.rs
 msgid "Save As…"
@@ -8791,7 +8792,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Save {name}"
-msgstr ""
+msgstr "Enregistrer {name}"
 
 #: crates/app/src/scripts_ui.rs
 msgid "Save {n} action…"
@@ -8859,7 +8860,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Search actions, presets, tags…   {keys}"
-msgstr ""
+msgstr "Rechercher des actions, préréglages, attributs…   {keys}"
 
 #: crates/app/src/brands_ui.rs
 msgid "Search by name"
@@ -9273,7 +9274,7 @@ msgstr "Sélectionner : {q}"
 
 #: crates/app/src/main.rs
 msgid "Selected feature"
-msgstr ""
+msgstr "Élément sélectionné"
 
 #: crates/app/src/replace_ui.rs
 msgid "Selection"
@@ -9327,12 +9328,12 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Session saved to {name} with {n} data layer"
 msgid_plural "Session saved to {name} with {n} data layers"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Session enregistrée dans {name} avec {n} calque de données"
+msgstr[1] "Session enregistrée dans {name} avec {n} calques de données"
 
 #: crates/app/src/main.rs
 msgid "Session saved to {name} with {n} data layers"
-msgstr ""
+msgstr "Session enregistrée dans {name} avec {n} calques de données"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "Set a 3D tag on the selected buildings and building parts (params: key: building:levels, height, roof:shape, roof:levels, roof:height, roof:angle, roof:direction, roof:orientation, building:min_level, min_height, building:colour, roof:colour, building:material, roof:material or building:levels:underground; value, null removes)"
@@ -9860,23 +9861,23 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Signed in again as {user} (to add another account, sign out of the site in the browser first)"
-msgstr ""
+msgstr "Reconnecté en tant que {user} (pour ajouter un autre compte, déconnectez-vous d'abord du site dans le navigateur)"
 
 #: crates/app/src/main.rs
 msgid "Signed in as {user}"
-msgstr ""
+msgstr "Connecté en tant que {user}"
 
 #: crates/app/src/main.rs
 msgid "Signed in as {user} (map and notes)"
-msgstr ""
+msgstr "Connecté en tant que {user} (carte et notes)"
 
 #: crates/app/src/main.rs
 msgid "Signed in as {user}. Uploads still go as {default} unless you pick {user} in Review & Upload"
-msgstr ""
+msgstr "Connecté en tant que {user}. Les envois utilisent toujours {default} sauf si vous choisissez {user} dans Vérifier et envoyer"
 
 #: crates/app/src/main.rs
 msgid "Signed out of {user}"
-msgstr ""
+msgstr "Déconnecté de {user}"
 
 #: crates/app/src/loader.rs
 msgid "Signing in to {server}"
@@ -10132,7 +10133,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Start a new session?"
-msgstr ""
+msgstr "Démarrer une nouvelle session ?"
 
 #: crates/app/src/hours_ui.rs
 msgid "Start a new week"
