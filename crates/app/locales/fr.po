@@ -108,7 +108,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "3D view around the selection (or the map's middle)"
-msgstr ""
+msgstr "Vue 3D autour de la sélection (ou du centre de la carte)"
 
 #: crates/app/src/outliner.rs
 msgid "A GPX, GeoJSON, KML, KMZ or OSM file on the web"
@@ -228,7 +228,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "A new session will open."
-msgstr ""
+msgstr "Une nouvelle session va s'ouvrir."
 
 #: crates/app/src/plugins_ui.rs
 msgid "A new version can't be added: {why}"
@@ -409,7 +409,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "A web page or another program on this computer asks Mapache to:"
-msgstr ""
+msgstr "Une page web ou un autre programme sur cet ordinateur demande à Mapache de :"
 
 #: crates/app/src/menus.rs
 msgid "AI Agents"
@@ -421,7 +421,7 @@ msgstr ""
 
 #: crates/app/src/agents_ui.rs crates/app/src/main.rs
 msgid "AI agents connect to the other Mapache window; this one takes over when it closes"
-msgstr ""
+msgstr "Les agents IA se connectent à l'autre fenêtre Mapache. Celle-ci prendra le relais à sa fermeture"
 
 #: crates/app/src/palette.rs
 msgid "AI agents: allow, connect, disconnect…"
@@ -429,7 +429,7 @@ msgstr "Agents IA : autoriser, connecter, déconnecter…"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "About Mapache"
-msgstr ""
+msgstr "À propos de Mapache"
 
 #: crates/app/src/outliner.rs
 msgid "Above the ground, level {n} (bridges…)"
@@ -486,11 +486,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Activate {map} mode"
-msgstr ""
+msgstr "Activer le mode {map}"
 
 #: crates/app/src/main.rs
 msgid "Activate {map} mode?"
-msgstr ""
+msgstr "Activer le mode {map} ?"
 
 #. TRANSLATORS: the account uploads and notes go as unless another is picked.
 #: crates/app/src/settings_ui.rs
@@ -764,7 +764,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Added {user}. Sign in with it to upload"
-msgstr ""
+msgstr "{user} ajouté. Connectez-vous avec ce compte pour envoyer des données"
 
 #: crates/app/src/imagery.rs
 msgid "Address"
@@ -796,7 +796,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Adjust the area by its handles · Enter downloads · Esc cancels"
-msgstr ""
+msgstr "Ajustez la zone par ses poignées · Entrée télécharge · Échap annule"
 
 #: crates/app/src/building_ui.rs
 msgid "Adobe"
@@ -888,11 +888,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Allow"
-msgstr ""
+msgstr "Autoriser"
 
 #: crates/app/src/main.rs
 msgid "Allow Mapache in the browser"
-msgstr ""
+msgstr "Autoriser Mapache dans le navigateur"
 
 #: crates/mod-turns/src/tools.rs
 msgid "Allow a turn"
@@ -904,7 +904,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Allow this remote control request?"
-msgstr ""
+msgstr "Autoriser cette requête de la télécommande ?"
 
 #: crates/mod-turns/src/lib.rs
 msgid "Allow this turn"
@@ -938,7 +938,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Also download the members the relations in the area lack (routes, multipolygons…; a route master's routes whole). Boundaries stay as they are, since one can span a country."
-msgstr ""
+msgstr "Télécharger également les membres manquants des relations de la zone (itinéraires, multipolygones… ; l'ensemble des itinéraires d'un itinéraire maître). Les limites administratives restent inchangées, car elles peuvent s'étendre sur tout un pays."
 
 #: crates/app/src/start_ui.rs
 msgid "Also in Settings → General → At start, and Help → Start Window"
@@ -946,7 +946,7 @@ msgstr "Également dans Paramètres → Général → Au démarrage, et Aide →
 
 #: crates/app/src/agents_ui.rs crates/app/src/main.rs
 msgid "Also open and save files"
-msgstr ""
+msgstr "Également ouvrir et enregistrer des fichiers"
 
 #: crates/app/src/download_object_ui.rs
 msgid "Also the ways and relations that use them"
@@ -958,7 +958,7 @@ msgstr ""
 
 #: crates/app/src/agents_ui.rs crates/app/src/main.rs
 msgid "Also use the network (download data, look things up)"
-msgstr ""
+msgstr "Également utiliser le réseau (télécharger des données, effectuer des recherches)"
 
 #: crates/app/src/props.rs
 msgid "Also {key}={value}"
@@ -970,7 +970,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "An AI agent asks to read the data you have open and edit it. Each edit shows on the map, is marked as the agent's in the history and the changes, and can be undone. It can never upload. You review and upload."
-msgstr ""
+msgstr "Un agent IA demande à lire les données ouvertes et à les modifier. Chaque modification apparaît sur la carte, est attribuée à l'agent dans l'historique et les changements, et peut être annulée. Il ne peut jamais rien envoyer. C'est vous qui vérifiez et envoyez."
 
 #: crates/app/src/settings_ui.rs
 msgid "An Overpass address starts with https:// (or http://)"
@@ -978,7 +978,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "An accessible desktop OpenStreetMap editor, focused on data quality and ease of use."
-msgstr ""
+msgstr "Un éditeur OpenStreetMap de bureau accessible, axé sur la qualité des données et la facilité d'utilisation."
 
 #: crates/app/src/settings_ui.rs
 msgid "An address (https://…)"
@@ -1038,7 +1038,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Another type"
-msgstr ""
+msgstr "Autre type"
 
 #: crates/app/src/query_help.rs
 msgid "Another value, or no value"
@@ -1156,7 +1156,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Ask again next time"
-msgstr ""
+msgstr "Redemander la prochaine fois"
 
 #: crates/app/src/agents_ui.rs
 msgid "Ask before letting each agent in"
@@ -1168,7 +1168,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Ask the next Overpass instance (Settings → Services sets which first)"
-msgstr ""
+msgstr "Interroger l'instance Overpass suivante (Paramètres → Services définit laquelle en premier)"
 
 #: crates/app/src/wiki_ui.rs
 msgid "Asking the OSM wiki…"
@@ -1208,7 +1208,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/settings_ui.rs
 msgid "At start"
-msgstr ""
+msgstr "Au démarrage"
 
 #: crates/app/src/plugins_ui.rs
 msgid "At the address it was downloaded from. You are asked before it takes the place of this one."
@@ -1226,7 +1226,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Auto"
-msgstr ""
+msgstr "Auto"
 
 #: crates/app/src/review.rs
 msgid "Automated Edits code of conduct"
@@ -1266,11 +1266,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Back to normal mode"
-msgstr ""
+msgstr "Revenir au mode normal"
 
 #: crates/app/src/main.rs
 msgid "Back to normal mode?"
-msgstr ""
+msgstr "Revenir au mode normal ?"
 
 #: crates/app/src/settings_ui.rs
 msgid "Back to the default shortcuts"
@@ -1426,7 +1426,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Brand index {version} ready"
-msgstr ""
+msgstr "Index des marques {version} prêt"
 
 #: crates/mod-brands/src/checks.rs
 msgid "Brand tags missing"
@@ -1514,7 +1514,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Buildings · click a corner, the next corner, then the width ({alt} grows the building) · {back} undoes a corner · Esc leaves"
-msgstr ""
+msgstr "Bâtiments · cliquez sur un angle, le suivant, puis la largeur ({alt} agrandit le bâtiment) · {back} annule un angle · Échap quitte"
 
 #: crates/app/src/settings_ui.rs
 msgid "Built in"
@@ -1580,15 +1580,15 @@ msgstr ""
 
 #: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/reference_address_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/ui/chrome.rs
 msgid "Cancel"
-msgstr ""
+msgstr "Annuler"
 
-#: crates/app/src/main.rs
-msgid "Cancelled"
-msgstr ""
+#: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/reference_address_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/ui/chrome.rs
+msgid "Cancel"
+msgstr "Annuler"
 
 #: crates/app/src/main.rs
 msgid "Cancelled: {what}"
-msgstr ""
+msgstr "Annulé : {what}"
 
 #: crates/app/src/settings_ui.rs
 msgid "Catalog"
@@ -1936,11 +1936,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Click where the design's middle goes · Esc gives up"
-msgstr ""
+msgstr "Cliquez à l'emplacement du centre du motif · Échap abandonne"
 
 #: crates/app/src/main.rs
 msgid "Click where the note should go · Esc keeps it where it is"
-msgstr ""
+msgstr "Cliquez à l'emplacement souhaité pour la note · Échap la laisse où elle est"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "Click where the sidewalk should run. It moves sideways there, its crossings and footways sliding along"
@@ -1984,7 +1984,7 @@ msgstr ""
 
 #: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/outliner.rs crates/app/src/replace_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/ui/chrome.rs
 msgid "Close"
-msgstr ""
+msgstr "Fermer"
 
 #: crates/app/src/menus.rs
 msgid "Close Layer"
@@ -2212,7 +2212,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/outliner.rs crates/editor/src/actions.rs
 msgid "Convert to data"
-msgstr ""
+msgstr "Convertir en données"
 
 #: crates/editor/src/actions.rs
 msgid "Convert to data: {ways} ways, {points} points"
@@ -2276,7 +2276,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Copy it into the data layer as new ways or points (simplified), to tag and upload; only from sources whose license allows it in OSM"
-msgstr ""
+msgstr "Le copier dans le calque de données en tant que nouveaux chemins ou points (simplifiés), pour les attribuer et les envoyer ; uniquement depuis des sources dont la licence l'autorise dans OSM"
 
 #: crates/app/src/palette.rs
 msgid "Copy objects (⌘C on the map)"
@@ -2502,7 +2502,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Data, imagery and links of this map only; what is made for real places is off. Settings → Services goes back to normal mode."
-msgstr ""
+msgstr "Données, imagerie et liens de cette carte uniquement. Ce qui concerne les lieux réels est désactivé. Paramètres → Services permet de revenir au mode normal."
 
 #: crates/app/src/hours_ui.rs
 msgid "Days left out are as the rest of the year."
@@ -2536,7 +2536,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Delete the selected autosaves for good"
-msgstr ""
+msgstr "Supprimer définitivement les enregistrements automatiques sélectionnés"
 
 #: crates/tools/src/edit/delete.rs
 msgid "Delete the selection and clean up anything left orphaned"
@@ -2574,7 +2574,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Deselect"
-msgstr ""
+msgstr "Désélectionner"
 
 #: crates/app/src/menus.rs
 msgid "Deselect All"
@@ -2590,7 +2590,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/servers.rs
 msgid "Development server"
-msgstr ""
+msgstr "Serveur de développement"
 
 #: crates/app/src/start_ui.rs
 msgid "Development server. What you upload goes to {host}"
@@ -2654,7 +2654,7 @@ msgstr ""
 
 #: crates/app/src/agents_ui.rs crates/app/src/main.rs crates/tools/src/topology/ways.rs
 msgid "Disconnect"
-msgstr ""
+msgstr "Déconnecter"
 
 #: crates/app/src/changesets_ui.rs
 msgid "Discussion"
@@ -2710,7 +2710,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Don't ask again for {client} (with this access)"
-msgstr ""
+msgstr "Ne plus demander pour {client} (avec cet accès)"
 
 #: crates/app/src/settings_ui.rs
 msgid "Don't change tags to make the drawing look better: tag what is really on the road."
@@ -2743,7 +2743,7 @@ msgstr "Double-cliquez sur une zone vide de la carte pour commencer à tracer un
 
 #: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/query_ui.rs
 msgid "Download"
-msgstr ""
+msgstr "Télécharger"
 
 #: crates/app/src/menus.rs
 msgid "Download Along Selected Line"
@@ -2751,7 +2751,7 @@ msgstr "Télécharger le long de la ligne sélectionnée"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Download Area…"
-msgstr ""
+msgstr "Télécharger une zone…"
 
 #: crates/app/src/menus.rs
 msgid "Download Inside Selected Polygon"
@@ -2767,7 +2767,7 @@ msgstr "Télécharger les données OSM le long de la ligne sélectionnée"
 
 #: crates/app/src/main.rs
 msgid "Download OSM data inside"
-msgstr ""
+msgstr "Télécharger les données OSM à l'intérieur"
 
 #: crates/editor/src/actions.rs
 msgid "Download OSM data inside a polygon"
@@ -2791,7 +2791,7 @@ msgstr "Télécharger la zone visible"
 
 #: crates/app/src/main.rs
 msgid "Download along"
-msgstr ""
+msgstr "Télécharger le long de"
 
 #: crates/app/src/loader.rs
 msgid "Download along a line"
@@ -2815,7 +2815,7 @@ msgstr "Télécharger une zone… (tracer un rectangle)"
 
 #: crates/app/src/main.rs
 msgid "Download cancelled"
-msgstr ""
+msgstr "Téléchargement annulé"
 
 #: crates/app/src/loader.rs
 msgid "Download inside a polygon"
@@ -2935,7 +2935,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Downloading GPS traces…"
-msgstr ""
+msgstr "Téléchargement des traces GPS…"
 
 #: crates/app/src/loader.rs
 msgid "Downloading data along {label}"
@@ -3000,8 +3000,8 @@ msgid "Drag a rectangle to download it · Esc cancels"
 msgstr ""
 
 #: crates/app/src/main.rs
-msgid "Drag a rectangle to zoom to it · Esc cancels"
-msgstr ""
+msgid "Drag a rectangle to download it · Esc cancels"
+msgstr "Tracez un rectangle pour le télécharger · Échap annule"
 
 #: crates/app/src/hours_ui.rs
 msgid "Drag across the bar to add hours, or a span's end to move it"
@@ -3110,7 +3110,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Drawing · click adds a node · {shift} angle in 15° steps · type a length in m · F follows the way · Enter/Esc finishes · {back} takes back"
-msgstr ""
+msgstr "Tracé · un clic ajoute un nœud · {shift} angle par pas de 15° · saisissez une longueur en m · F suit le chemin · Entrée/Échap termine · {back} annule le dernier nœud"
 
 #: crates/app/src/profile_ui.rs
 msgid "Drawn apart"
@@ -3206,7 +3206,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Edit the selection precisely"
-msgstr ""
+msgstr "Modifier la sélection avec précision"
 
 #: crates/app/src/imagery.rs
 msgid "Edit this imagery"
@@ -3214,7 +3214,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Edit → Previous Selection"
-msgstr ""
+msgstr "Édition → Sélection précédente"
 
 #: crates/app/src/settings_ui.rs
 msgid "Edited"
@@ -3262,7 +3262,7 @@ msgstr "Vider la liste (les fichiers sont conservés)"
 
 #: crates/app/src/main.rs
 msgid "Enter"
-msgstr ""
+msgstr "Entrée"
 
 #: crates/app/src/menus.rs
 msgid "Enter Full Screen"
@@ -3282,7 +3282,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Esc"
-msgstr ""
+msgstr "Échap"
 
 #: crates/app/src/hours_ui.rs
 msgid "Every day"
@@ -3290,7 +3290,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Every layer closes (data, reference, photos and notes) and the map starts empty. Nothing unsaved is lost."
-msgstr ""
+msgstr "Tous les calques se ferment (données, référence, photos et notes) et la carte redémarre vide. Rien de non enregistré n'est perdu."
 
 #: crates/app/src/outliner.rs
 msgid "Every public trace on OpenStreetMap in the view, together as one reference layer"
@@ -3302,7 +3302,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Everything within this distance of the line (on each side)"
-msgstr ""
+msgstr "Tout ce qui se trouve à cette distance de la ligne (de chaque côté)"
 
 #: crates/app/src/query_ui.rs
 msgid "Examples:"
@@ -3363,8 +3363,8 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Exported {n} triangle to {file}"
 msgid_plural "Exported {n} triangles to {file}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} triangle exporté vers {file}"
+msgstr[1] "{n} triangles exportés vers {file}"
 
 #: crates/app/src/view3d.rs
 msgid "Export…"
@@ -3496,11 +3496,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Filters off: {filters}"
-msgstr ""
+msgstr "Filtres désactivés : {filters}"
 
 #: crates/app/src/main.rs
 msgid "Filters on: {filters}"
-msgstr ""
+msgstr "Filtres activés : {filters}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Find"
@@ -3636,11 +3636,11 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/props.rs
 msgid "Focus mode off"
-msgstr ""
+msgstr "Mode focalisation désactivé"
 
 #: crates/app/src/main.rs
 msgid "Focus mode: {name}"
-msgstr ""
+msgstr "Mode focalisation : {name}"
 
 #: crates/app/src/menus.rs
 msgid "Focus on the Selection"
@@ -3662,7 +3662,7 @@ msgstr[1] ""
 
 #: crates/app/src/main.rs
 msgid "Folder with geotagged photos"
-msgstr ""
+msgstr "Dossier contenant des photos géolocalisées"
 
 #: crates/app/src/view3d.rs
 msgid "Follow the map"
@@ -3670,7 +3670,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Fonts: Inter, JetBrains Mono (SIL OFL 1.1). Icons: Lucide (ISC)."
-msgstr ""
+msgstr "Polices : Inter, JetBrains Mono (SIL OFL 1.1). Icônes : Lucide (ISC)."
 
 #: crates/app/src/poi.rs
 msgid "Food and drink"
@@ -3782,7 +3782,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "From now on, for every agent (Settings → Automation)"
-msgstr ""
+msgstr "Désormais, pour chaque agent (Paramètres → Automatisation)"
 
 #: crates/app/src/outliner.rs crates/app/src/plugin_lists.rs
 msgid "From the plugin {plugin}"
@@ -4251,7 +4251,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Ignore the polygon and drag a rectangle to download"
-msgstr ""
+msgstr "Ignorer le polygone et tracer un rectangle pour télécharger"
 
 #: crates/app/src/outliner.rs
 msgid "Ignore this one"
@@ -4279,7 +4279,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Imagery added: {name}"
-msgstr ""
+msgstr "Imagerie ajoutée : {name}"
 
 #: crates/app/src/imagery.rs
 msgid "Imagery from an address"
@@ -4299,7 +4299,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Imagery of real places isn't shown on this map ({names})"
-msgstr ""
+msgstr "L'imagerie des lieux réels n'est pas affichée sur cette carte ({names})"
 
 #: crates/app/src/view3d.rs
 msgid "Imagery on the ground"
@@ -4451,7 +4451,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "It can't be added: {why}"
-msgstr ""
+msgstr "Impossible de l'ajouter : {why}"
 
 #: crates/app/src/plugins_ui.rs
 msgid "It can't open your files, upload or connect to anything else."
@@ -4487,11 +4487,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "It may be busy."
-msgstr ""
+msgstr "Il est peut-être occupé."
 
 #: crates/app/src/main.rs
 msgid "It needs it for “{action}”. You gave it access to the currently open data only."
-msgstr ""
+msgstr "Il en a besoin pour « {action} ». Vous ne lui avez donné accès qu'aux données actuellement ouvertes."
 
 #: crates/plugins/src/messages.rs
 msgid "It now asks to connect to {sites}. Add it again if you agree"
@@ -4651,7 +4651,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Its validation rules were added. The file also has a map style, which wasn't: add it in Settings → Map → Style layers too."
-msgstr ""
+msgstr "Ses règles de validation ont été ajoutées. Le fichier contient également un style de carte, qui n'a pas été ajouté : ajoutez-le aussi dans Paramètres → Carte → Calques de style."
 
 #: crates/app/src/settings_ui.rs
 msgid "JOSM map paint styles drawn over the map style, in this order (the last one on top)."
@@ -4672,8 +4672,8 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "JOSM's rules are now a pack of {n} rule, and {mapcss} more run as MapCSS (Settings → Packs)"
 msgid_plural "JOSM's rules are now a pack of {n} rules, and {mapcss} more run as MapCSS (Settings → Packs)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Les règles JOSM forment désormais un pack de {n} règle, et {mapcss} autre s'exécute en tant que MapCSS (Paramètres → Packs)"
+msgstr[1] "Les règles JOSM forment désormais un pack de {n} règles, et {mapcss} autres s'exécutent en tant que MapCSS (Paramètres → Packs)"
 
 #. TRANSLATORS: a month's short name (a season's tab: "Jun–Sep").
 #: crates/app/src/hours_ui.rs
@@ -4739,7 +4739,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Keep Mapache open"
-msgstr ""
+msgstr "Garder Mapache ouvert"
 
 #: crates/app/src/review.rs
 msgid "Keep mine"
@@ -4767,7 +4767,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Keep zooming"
-msgstr ""
+msgstr "Continuer à zoomer"
 
 #: crates/app/src/query_help.rs
 msgid "Key patterns"
@@ -4939,7 +4939,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Left Panel"
-msgstr ""
+msgstr "Panneau gauche"
 
 #: crates/app/src/props.rs
 msgid "Left click"
@@ -4981,16 +4981,16 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Let {client} change {n} object?"
 msgid_plural "Let {client} change {n} objects?"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Autoriser {client} à modifier {n} objet ?"
+msgstr[1] "Autoriser {client} à modifier {n} objets ?"
 
 #: crates/app/src/main.rs
 msgid "Let {client} work on your currently open data?"
-msgstr ""
+msgstr "Autoriser {client} à travailler sur vos données actuellement ouvertes ?"
 
 #: crates/app/src/main.rs
 msgid "Let {client} {what}?"
-msgstr ""
+msgstr "Autoriser {client} à {what} ?"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Level"
@@ -5020,7 +5020,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Levels hidden: {levels}"
-msgstr ""
+msgstr "Niveaux masqués : {levels}"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "Levels: {l}"
@@ -5092,7 +5092,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/mod-brands/src/lib.rs
 msgid "Loading the brand index…"
-msgstr ""
+msgstr "Chargement de l'index des marques…"
 
 #: crates/app/src/imagery.rs
 msgid "Loading the imagery index…"
@@ -5112,7 +5112,7 @@ msgstr ""
 
 #: crates/app/src/log_ui.rs crates/app/src/main.rs
 msgid "Log"
-msgstr ""
+msgstr "Journal"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Log ({n} line)"
@@ -5142,7 +5142,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Look at the view"
-msgstr ""
+msgstr "Regarder la vue"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Look for a new version"
@@ -5154,7 +5154,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Looking for geotagged photos…"
-msgstr ""
+msgstr "Recherche de photos géolocalisées…"
 
 #: crates/app/src/props.rs
 msgid "Looking it up…"
@@ -5175,14 +5175,14 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Macro {name} ran {n} action"
 msgid_plural "Macro {name} ran {n} actions"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "La macro {name} a exécuté {n} action"
+msgstr[1] "La macro {name} a exécuté {n} actions"
 
 #: crates/app/src/main.rs
 msgid "Macro {name}: {n} action, one undo step"
 msgid_plural "Macro {name}: {n} actions, one undo step"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Macro {name} : {n} action, une étape d'annulation"
+msgstr[1] "Macro {name} : {n} actions, une étape d'annulation"
 
 #: crates/app/src/hours_ui.rs
 msgid "Main"
@@ -5254,11 +5254,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "MapCSS style"
-msgstr ""
+msgstr "Style MapCSS"
 
 #: crates/app/src/main.rs
 msgid "Mapache"
-msgstr ""
+msgstr "Mapache"
 
 #: crates/app/src/settings_ui.rs
 msgid "Mapache asks GitHub each time it opens, in the start window, and again 6 hours later if it stays open. It sends nothing but its version."
@@ -5274,7 +5274,8 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Mapache closed without saving these layers. Their last autosave can be reopened."
-msgstr ""
+msgstr "Mapache s'est fermé sans enregistrer ces calques. Leur dernier enregistrement automatique peut être rouvert."
+
 
 #: crates/app/src/log.rs
 msgid "Mapache couldn't open its window, so it can't start."
@@ -5306,7 +5307,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Mapache session"
-msgstr ""
+msgstr "Session Mapache"
 
 #: crates/app/src/log.rs
 msgid "Mapache stopped because of an internal error."
@@ -5314,11 +5315,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Mapache will use {map} again."
-msgstr ""
+msgstr "Mapache utilisera à nouveau {map}."
 
 #: crates/app/src/main.rs
 msgid "Mapache will use {map} for downloads, uploads, notes and search."
-msgstr ""
+msgstr "Mapache utilisera {map} pour les téléchargements, les envois, les notes et la recherche."
 
 #: crates/app/src/start_ui.rs
 msgid "Mapache {version} is out"
@@ -5470,11 +5471,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Merge"
-msgstr ""
+msgstr "Fusionner"
 
 #: crates/app/src/main.rs
 msgid "Merge anyway?"
-msgstr ""
+msgstr "Fusionner quand même ?"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Merge building parts"
@@ -5531,14 +5532,14 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "Merged {n} automatically"
 msgid_plural "Merged {n} automatically"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} fusionné automatiquement"
+msgstr[1] "{n} fusionnés automatiquement"
 
 #: crates/app/src/main.rs
 msgid "Merged {n} object changed on the server; upload again"
 msgid_plural "Merged {n} objects changed on the server; upload again"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objet modifié sur le serveur a été fusionné. Envoyez à nouveau"
+msgstr[1] "{n} objets modifiés sur le serveur ont été fusionnés. Envoyez à nouveau"
 
 #: crates/app/src/settings_ui.rs
 msgid "Message"
@@ -5669,7 +5670,7 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/shapes_ui.rs
 msgid "Move"
-msgstr ""
+msgstr "Déplacer"
 
 #: crates/tools/src/edit/copy.rs
 msgid "Move a shop, amenity or other use from an area to a point at its center (the outline keeps building tags)"
@@ -5697,11 +5698,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Move it with two fingers"
-msgstr ""
+msgstr "Déplacez-le avec deux doigts"
 
 #: crates/app/src/main.rs
 msgid "Move it {distance}?"
-msgstr ""
+msgstr "Le déplacer de {distance} ?"
 
 #: crates/editor/src/actions.rs
 msgid "Move nodes to coordinates"
@@ -5813,7 +5814,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Moving {name} · drag it on the map · the right button moves the map · Enter keeps it there · Esc puts it back"
-msgstr ""
+msgstr "Déplacement de {name} · faites-le glisser sur la carte · le bouton droit déplace la carte · Entrée valide la position · Échap annule"
 
 #: crates/app/src/building_ui.rs
 msgid "Mud"
@@ -5905,11 +5906,11 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "New issues"
-msgstr ""
+msgstr "Nouveaux problèmes"
 
 #: crates/app/src/main.rs
 msgid "New layer"
-msgstr ""
+msgstr "Nouveau calque"
 
 #: crates/app/src/props.rs
 msgid "New layer to draw on"
@@ -5921,11 +5922,11 @@ msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/notes_ui.rs
 msgid "New note"
-msgstr ""
+msgstr "Nouvelle note"
 
 #: crates/app/src/main.rs
 msgid "New note · click where it should go · Esc cancels"
-msgstr ""
+msgstr "Nouvelle note · cliquez à l'emplacement souhaité · Échap annule"
 
 #: crates/app/src/fix_preview.rs
 msgid "New point"
@@ -5945,7 +5946,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "New session"
-msgstr ""
+msgstr "Nouvelle session"
 
 #: crates/app/src/shapes_ui.rs
 msgid "New shape"
@@ -6021,7 +6022,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "No conflicts, the server has nothing newer than your edits"
-msgstr ""
+msgstr "Aucun conflit, le serveur ne contient rien de plus récent que vos modifications"
 
 #: crates/tools/src/topology/cad.rs
 msgid "No crossing within {max} m of a loose end"
@@ -6137,7 +6138,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "No open or recently closed notes here on {server}"
-msgstr ""
+msgstr "Aucune note ouverte ou récemment fermée ici sur {server}"
 
 #: crates/app/src/settings_ui.rs
 msgid "No pack turned on has rules."
@@ -6379,7 +6380,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Normal mode: {map}"
-msgstr ""
+msgstr "Mode normal : {map}"
 
 #: crates/tools/src/edit/copy.rs
 msgid "North"
@@ -6435,7 +6436,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Not now"
-msgstr ""
+msgstr "Pas maintenant"
 
 #: crates/app/src/settings_ui.rs
 msgid "Not on this map"
@@ -6503,7 +6504,7 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "Notes from {server} on. Zoom in to see them"
-msgstr ""
+msgstr "Notes de {server} activées. Zoomez pour les voir"
 
 #: crates/editor/src/actions.rs
 msgid "Notes in an area"
