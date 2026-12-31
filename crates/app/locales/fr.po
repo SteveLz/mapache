@@ -7035,7 +7035,7 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgctxt "notes"
 msgid "Open"
-msgstr ""
+msgstr "Ouvertes"
 
 #: crates/app/src/menus.rs
 msgid "Open Recent"
@@ -7083,7 +7083,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Open file…"
-msgstr ""
+msgstr "Ouvrir un fichier…"
 
 #: crates/app/src/hours_ui.rs
 msgid "Open from 00:00 to 24:00"
@@ -7091,7 +7091,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Open from an address…"
-msgstr ""
+msgstr "Ouvrir depuis une adresse…"
 
 #: crates/app/src/query_ui.rs
 msgid "Open in overpass-turbo"
@@ -7143,7 +7143,7 @@ msgstr "Ouvrir un calque de référence depuis une adresse…"
 
 #: crates/app/src/outliner.rs
 msgid "Open reference layer…"
-msgstr ""
+msgstr "Ouvrir un calque de référence…"
 
 #: crates/app/src/palette.rs
 msgid "Open session…"
@@ -7328,7 +7328,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Outside the downloaded areas objects may be missing, so drawing or connecting there can duplicate or miss what exists."
-msgstr ""
+msgstr "En dehors des zones téléchargées des objets peuvent manquer : dessiner ou raccorder des éléments à cet endroit risque de créer des doublons ou d'ignorer l'existant."
 
 #: crates/app/src/profile_ui.rs
 msgid "Over each street at its junctions (their kind left to review)"
@@ -7432,7 +7432,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Panoramax photos"
-msgstr ""
+msgstr "Photos Panoramax"
 
 #: crates/app/src/settings_ui.rs
 msgid "Panoramax photos come from its catalog of every Panoramax server. If your network blocks it, give another server, such as explore.panoramax.fr, or the address of a STAC API (ending in /api, /stac…). A server that asks for a token gets the one below, and only that server."
@@ -7574,7 +7574,7 @@ msgstr[1] ""
 
 #: crates/app/src/outliner.rs
 msgid "Paths"
-msgstr ""
+msgstr "Chemins"
 
 #: crates/app/src/building_ui.rs
 msgid "Pebbledash"
@@ -7618,7 +7618,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Photos and notes"
-msgstr ""
+msgstr "Photos et notes"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Photo…"
@@ -7754,7 +7754,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Plugins are still checking…"
-msgstr ""
+msgstr "Les greffons sont encore en cours de vérification…"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Plugins made now may stop working in a later version of Mapache."
@@ -7882,7 +7882,8 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Problems in what you created or changed, and in the relations that contain it. Analysis checks all the loaded data."
-msgstr ""
+msgstr "Il y a des problèmes dans ce que vous avez créé ou modifié, ainsi que dans les relations qui le contiennent. L'analyse vérifie l'ensemble des données chargées."
+
 
 #: crates/app/src/wiki_ui.rs
 msgid "Proposed, not voted on yet"
@@ -8111,7 +8112,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Reference"
-msgstr ""
+msgstr "Référence"
 
 #: crates/app/src/reference_address_ui.rs
 msgid "Reference layer from an address"
@@ -8151,7 +8152,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/wiki_ui.rs
 msgid "Relations"
-msgstr ""
+msgstr "Relations"
 
 #: crates/app/src/download_object_ui.rs
 msgid "Relations with their members"
@@ -8163,7 +8164,7 @@ msgstr "Télécommande"
 
 #: crates/app/src/brands_ui.rs crates/app/src/outliner.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs
 msgid "Remove"
-msgstr ""
+msgstr "Retirer"
 
 #: crates/mod-sidewalks/src/crossings.rs
 msgid "Remove a crossing"
@@ -8459,7 +8460,7 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgctxt "notes"
 msgid "Resolved"
-msgstr ""
+msgstr "Résolues"
 
 #: crates/app/src/hours_ui.rs
 msgid "Rest of the year"
@@ -8557,7 +8558,7 @@ msgstr "Vérifier et envoyer les modifications…"
 
 #: crates/app/src/outliner.rs
 msgid "Review & upload…"
-msgstr ""
+msgstr "Vérifier et envoyer…"
 
 #: crates/app/src/main.rs
 msgid "Review changes"
@@ -8630,7 +8631,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Roads with their lanes"
-msgstr ""
+msgstr "Routes avec leurs voies"
 
 #: crates/app/src/palette.rs
 msgid "Roads with their lanes: show/hide"
@@ -9064,7 +9065,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "See why"
-msgstr ""
+msgstr "Voir pourquoi"
 
 #: crates/app/src/ui/chrome.rs
 msgid "See {user}'s edits and notes on {site}, or send a message"
@@ -9350,7 +9351,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Select them all"
-msgstr ""
+msgstr "Tout sélectionner"
 
 #: crates/app/src/props.rs
 msgid "Select them on the map"
@@ -9647,7 +9648,7 @@ msgstr "Griser les zones non téléchargées"
 
 #: crates/app/src/outliner.rs
 msgid "Shade areas not downloaded"
-msgstr ""
+msgstr "Griser les zones non téléchargées"
 
 #: crates/app/src/view3d.rs
 msgid "Shaded"
@@ -9763,7 +9764,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs crates/app/src/shapes_ui.rs
 msgid "Show"
-msgstr ""
+msgstr "Afficher"
 
 #: crates/app/src/menus.rs
 msgid "Show All"
@@ -9771,7 +9772,7 @@ msgstr "Tout afficher"
 
 #: crates/app/src/notes_ui.rs crates/app/src/outliner.rs crates/app/src/settings_ui.rs
 msgid "Show again"
-msgstr ""
+msgstr "Réafficher"
 
 #: crates/app/src/tools_ui.rs
 msgid "Show all"
@@ -9783,15 +9784,15 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Show direction of selected ways"
-msgstr ""
+msgstr "Afficher le sens des chemins sélectionnés"
 
 #: crates/app/src/outliner.rs
 msgid "Show everything"
-msgstr ""
+msgstr "Tout afficher"
 
 #: crates/app/src/outliner.rs
 msgid "Show everything again"
-msgstr ""
+msgstr "Tout réafficher"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Show heatmap"
@@ -9819,7 +9820,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Show one-way streets"
-msgstr ""
+msgstr "Afficher les rues à sens unique"
 
 #: crates/editor/src/actions.rs
 msgid "Show only some objects"
@@ -9831,7 +9832,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Show only this relation"
-msgstr ""
+msgstr "Afficher uniquement cette relation"
 
 #: crates/mod-view3d/src/actions.rs
 msgid "Show or hide 3D layers"
@@ -9847,7 +9848,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Show right angles of the selected way"
-msgstr ""
+msgstr "Afficher les angles droits du chemin sélectionné"
 
 #: crates/app/src/view3d.rs
 msgid "Show the 3D view in a window of its own, to move it to another screen or desktop or make it full screen"
@@ -9863,7 +9864,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Show them again"
-msgstr ""
+msgstr "Les réafficher"
 
 #: crates/app/src/view3d.rs
 msgid "Show untagged"
@@ -9975,7 +9976,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Sidewalks and crossings drawn apart in their surface's color; magenta where it isn't mapped yet"
-msgstr ""
+msgstr "Trottoirs et passages piétons dessinés séparément dans la couleur de leur revêtement. Magenta lorsqu'il n'est pas encore cartographié"
 
 #: crates/app/src/profile_ui.rs
 msgid "Sidewalks drawn apart along each selected street, on both sides, joined at the corners."
@@ -10145,7 +10146,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Solid arrows along one-way streets, in each street's color, pointing where traffic goes."
-msgstr ""
+msgstr "Flèches pleines le long des rues à sens unique, de la couleur de chaque rue, indiquant le sens de circulation."
 
 #: crates/app/src/settings_ui.rs
 msgid "Some imagery needs a key of yours. With one, it can be added in Layers → Imagery. Keys stay in your settings on this computer."
@@ -10419,7 +10420,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Stop moving it"
-msgstr ""
+msgstr "Arrêter le déplacement"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Stop position not on the route"
@@ -10491,15 +10492,15 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Street-level photos from Mapillary (needs a client token, Settings → Services)"
-msgstr ""
+msgstr "Photos immersives de Mapillary (nécessite un jeton client, Paramètres → Services)"
 
 #: crates/app/src/outliner.rs
 msgid "Street-level photos from Panoramax, shown when zoomed in"
-msgstr ""
+msgstr "Photos immersives de Panoramax, affichées en zoomant"
 
 #: crates/app/src/outliner.rs
 msgid "Street-level photos from {source}"
-msgstr ""
+msgstr "Photos immersives de {source}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Streets without sidewalk information"
@@ -10507,7 +10508,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Strength"
-msgstr ""
+msgstr "Intensité"
 
 #: crates/app/src/settings_ui.rs
 msgid "Style layers"
@@ -10691,7 +10692,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "Task {tasks} of Tasking Manager project #{project}"
-msgstr ""
+msgstr "Tâche {tasks} du projet #{project} du Gestionnaire de tâches"
 
 #: crates/app/src/main.rs
 msgid "Task {tasks} of Tasking Manager project #{project}. The review points out changes outside it"
@@ -10992,7 +10993,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "The notes of the area, to read, comment on and resolve"
-msgstr ""
+msgstr "Les notes de la zone, à lire, commenter et résoudre"
 
 #: crates/tools/src/edit/merge.rs
 msgid "The object to merge into isn't there"
@@ -11000,7 +11001,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "The other checks found no problems."
-msgstr ""
+msgstr "Les autres vérifications n'ont détecté aucun problème."
 
 #: crates/tools/src/topology/areas.rs
 msgid "The outline doesn't close; check the areas for overlapping edges"
@@ -11048,11 +11049,11 @@ msgstr "Le dossier du greffon"
 
 #: crates/app/src/outliner.rs
 msgid "The preset's icon (or yours, Settings → Map) on tagged points when zoomed in"
-msgstr ""
+msgstr "L'icône du préréglage (ou la vôtre, Paramètres → Carte) sur les points attribués en zoomant"
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "The project's tasks in the Tasking Manager (lock, mark as mapped or validate them there)"
-msgstr ""
+msgstr "Les tâches du projet dans le Gestionnaire de tâches (verrouillez-les, marquez-les comme cartographiées ou validez-les là-bas)"
 
 #: crates/tools/src/relations.rs
 msgid "The relation has fewer than two members"
@@ -11458,7 +11459,7 @@ msgstr "Ce fichier est un style de carte, pas des règles de validation. Ajoutez
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "This layer has no changes to upload."
-msgstr ""
+msgstr "Ce calque n'a aucune modification à envoyer."
 
 #: crates/editor/src/actions.rs
 msgid "This layer has no downloaded areas to update"
@@ -11472,7 +11473,7 @@ msgstr[1] ""
 
 #: crates/app/src/outliner.rs
 msgid "This layer's data and edits join that one, and this one goes"
-msgstr ""
+msgstr "Les données et modifications de ce calque rejoignent l'autre, et celui-ci est fermé"
 
 #: crates/editor/src/actions.rs
 msgid "This layer's data came from a file, not from a server"
@@ -11484,7 +11485,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "This layer's relations"
-msgstr ""
+msgstr "Relations de ce calque"
 
 #: crates/app/src/main.rs
 msgid "This link is from {map}. Turn on its module in Settings → Modules to edit there"
@@ -11765,11 +11766,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Turn off the check “{check}”"
-msgstr ""
+msgstr "Désactiver la vérification « {check} »"
 
 #: crates/app/src/outliner.rs
 msgid "Turn off this rule"
-msgstr ""
+msgstr "Désactiver cette règle"
 
 #: crates/app/src/settings_ui.rs
 msgid "Turn off what doesn't apply to your mapping, or give a check another severity. Changes apply at once and are kept apart from Mapache's pack, so they stay when it is updated."
@@ -11886,7 +11887,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Underground, level {n} (tunnels, the metro…)"
-msgstr ""
+msgstr "Souterrain, niveau {n} (tunnels, métro…)"
 
 #: crates/app/src/history_list.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/shapes_ui.rs
 msgid "Undo"
@@ -11962,7 +11963,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Unsaved changes"
-msgstr ""
+msgstr "Modifications non enregistrées"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Untagged"
@@ -12304,11 +12305,11 @@ msgstr "Affichage"
 
 #: crates/app/src/outliner.rs
 msgid "View filters: on/off"
-msgstr ""
+msgstr "Filtres d'affichage : activer/désactiver"
 
 #: crates/app/src/outliner.rs
 msgid "View: filters"
-msgstr ""
+msgstr "Affichage : filtres"
 
 #: crates/app/src/building_ui.rs
 msgid "Vinyl"
