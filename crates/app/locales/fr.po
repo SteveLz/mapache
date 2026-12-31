@@ -1920,7 +1920,7 @@ msgstr ""
 
 #: crates/app/src/recent_selections.rs
 msgid "Click selects it again, {shift}+click adds it to the selection"
-msgstr ""
+msgstr "Un clic la sélectionne à nouveau, {shift}+clic l'ajoute à la sélection"
 
 #: crates/mod-transit/src/lib.rs
 msgid "Click stops in order, or a street to go along · Backspace undoes · Enter finishes"
@@ -6056,7 +6056,7 @@ msgstr "Sélection suivante"
 
 #: crates/app/src/recent_selections.rs
 msgid "Next selection"
-msgstr ""
+msgstr "Sélection suivante"
 
 #: crates/app/src/start_ui.rs
 msgid "Next tip"
@@ -6470,7 +6470,7 @@ msgstr ""
 
 #: crates/app/src/recent_selections.rs
 msgid "None of its objects are left"
-msgstr ""
+msgstr "Il ne reste aucun de ses objets"
 
 #: crates/app/src/query_help.rs
 msgid "None of these values, or no value"
@@ -7672,7 +7672,7 @@ msgstr "Épingler la sélection"
 
 #: crates/app/src/recent_selections.rs
 msgid "Pin it and name it"
-msgstr ""
+msgstr "L'épingler et la nommer"
 
 #: crates/editor/src/actions.rs
 msgid "Pin selection"
@@ -7684,7 +7684,7 @@ msgstr ""
 
 #: crates/app/src/recent_selections.rs
 msgid "Pinned"
-msgstr ""
+msgstr "Épinglées"
 
 #: crates/editor/src/actions.rs
 msgid "Pinned selections"
@@ -7858,7 +7858,7 @@ msgstr "Sélection précédente"
 
 #: crates/app/src/recent_selections.rs
 msgid "Previous selection"
-msgstr ""
+msgstr "Sélection précédente"
 
 #: crates/app/src/start_ui.rs
 msgid "Previous tip"
@@ -8063,7 +8063,7 @@ msgstr ""
 
 #: crates/app/src/recent_selections.rs
 msgid "Recent selections"
-msgstr ""
+msgstr "Sélections récentes"
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Recover"
@@ -8357,7 +8357,7 @@ msgstr ""
 
 #: crates/app/src/imagery_sets.rs crates/app/src/outliner.rs crates/app/src/recent_selections.rs
 msgid "Rename"
-msgstr ""
+msgstr "Renommer"
 
 #: crates/editor/src/actions.rs
 msgid "Rename a key"
@@ -11952,7 +11952,7 @@ msgstr ""
 
 #: crates/app/src/recent_selections.rs
 msgid "Unpin"
-msgstr ""
+msgstr "Désépingler"
 
 #: crates/editor/src/actions.rs
 msgid "Unpin selection"
