@@ -4114,7 +4114,7 @@ msgstr "Masquées"
 
 #: crates/app/src/notes_ui.rs crates/app/src/outliner.rs crates/app/src/shapes_ui.rs
 msgid "Hide"
-msgstr ""
+msgstr "Masquer"
 
 #: crates/app/src/menus.rs
 msgid "Hide Mapache"
@@ -4188,7 +4188,7 @@ msgstr ""
 
 #: crates/app/src/download_object_ui.rs crates/app/src/history_list.rs crates/app/src/outliner.rs crates/app/src/props.rs
 msgid "History"
-msgstr ""
+msgstr "Historique"
 
 #: crates/editor/src/actions.rs
 msgid "History at step {n}"
@@ -4264,11 +4264,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "How much maps drawn from OSM are dimmed where the data is. Lower it to read them better"
-msgstr ""
+msgstr "Degré d'assombrissement des cartes générées depuis OSM sous les données. Réduisez-le pour mieux les lire"
 
 #: crates/app/src/outliner.rs
 msgid "How opaque roads drawn with their lanes are. Lower it to see the imagery's markings under them"
-msgstr ""
+msgstr "Opacité des routes dessinées avec leurs voies. Réduisez-la pour voir les marquages de l'imagerie en dessous"
 
 #: crates/app/src/analysis_ui.rs
 msgid "How opaque the cells are. Lower it to see the map under them"
@@ -4292,7 +4292,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Icons on points"
-msgstr ""
+msgstr "Icônes sur les points"
 
 #: crates/app/src/traces_ui.rs
 msgid "Identifiable"
@@ -4317,7 +4317,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Ignore every one like it"
-msgstr ""
+msgstr "Ignorer tous les problèmes similaires"
 
 #: crates/app/src/main.rs
 msgid "Ignore the polygon and drag a rectangle to download"
@@ -4325,11 +4325,11 @@ msgstr "Ignorer le polygone et tracer un rectangle pour télécharger"
 
 #: crates/app/src/outliner.rs
 msgid "Ignore this one"
-msgstr ""
+msgstr "Ignorer celui-ci"
 
 #: crates/app/src/outliner.rs
 msgid "Ignore this one (right-click for every one like it)"
-msgstr ""
+msgstr "Ignorer celui-ci (clic droit pour ignorer tous les similaires)"
 
 #: crates/app/src/settings_ui.rs
 msgid "Ignored ({n})"
@@ -4345,7 +4345,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Imagery"
-msgstr ""
+msgstr "Imagerie"
 
 #: crates/app/src/main.rs
 msgid "Imagery added: {name}"
@@ -4505,11 +4505,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Invert: apply to everything that does NOT match"
-msgstr ""
+msgstr "Inverser : appliquer à tout ce qui NE correspond PAS"
 
 #: crates/app/src/analysis_ui.rs crates/app/src/outliner.rs
 msgid "Issues"
-msgstr ""
+msgstr "Problèmes"
 
 #: crates/app/src/plugins_ui.rs
 msgid "It can connect to {site}, {reason}."
@@ -4541,7 +4541,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "It has unsaved changes that will be lost."
-msgstr ""
+msgstr "Il contient des modifications non enregistrées qui seront perdues."
 
 #: crates/app/src/settings_ui.rs
 msgid "It is OWL + SHACL or JSON Schema, which the Ontologies module converts; turn it on in Modules"
@@ -4621,7 +4621,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Its data and edits join the active layer, and this one goes"
-msgstr ""
+msgstr "Ses données et modifications rejoignent le calque actif, et celui-ci est fermé"
 
 #: crates/app/src/review.rs
 msgid "Its earlier steps come before some of yours, so undo those ({undo}) to reach them"
@@ -4665,7 +4665,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Its lines, areas and points into the data layer (simplified), to tag and upload; only from sources whose license allows it in OSM"
-msgstr ""
+msgstr "Copier ses lignes, surfaces et points dans le calque de données (simplifiés), pour les attribuer et les envoyer. Uniquement depuis des sources dont la licence l'autorise dans OSM"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Its log says why it failed."
@@ -4889,7 +4889,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Land"
-msgstr ""
+msgstr "Terre"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Lane"
@@ -5001,7 +5001,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/view3d.rs
 msgid "Layers"
-msgstr ""
+msgstr "Calques"
 
 #: crates/app/src/hours_ui.rs
 msgid "Leave out"
@@ -5086,7 +5086,7 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgctxt "map levels"
 msgid "Levels"
-msgstr ""
+msgstr "Niveaux"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Levels aren't a whole number"
@@ -5421,7 +5421,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Mapillary photos"
-msgstr ""
+msgstr "Photos Mapillary"
 
 #: crates/app/src/settings_ui.rs
 msgid "Mapillary token"
@@ -5437,7 +5437,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Maps drawn from OSM, like OpenStreetMap Carto, show the same streets and names as your data. Dimming them where the data is makes your data stand out. Aerial imagery is never dimmed."
-msgstr ""
+msgstr "Les cartes générées depuis OSM, comme OpenStreetMap Carto, affichent les mêmes rues et noms que vos données. Les assombrir là où se trouvent vos données fait ressortir ces dernières. L'imagerie aérienne n'est jamais assombrie."
 
 #. TRANSLATORS: a month's short name (a season's tab: "Jun–Sep").
 #: crates/app/src/hours_ui.rs
@@ -5467,7 +5467,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Marked pedestrian crossings painted on roads drawn with lanes"
-msgstr ""
+msgstr "Passages piétons matérialisés peints sur les routes dessinées avec leurs voies"
 
 #: crates/app/src/crossings_ui.rs
 msgid "Markings"
@@ -5565,11 +5565,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/tools/src/edit/merge.rs
 msgid "Merge into"
-msgstr ""
+msgstr "Fusionner dans"
 
 #: crates/app/src/outliner.rs
 msgid "Merge into the active layer"
-msgstr ""
+msgstr "Fusionner dans le calque actif"
 
 #: crates/tools/src/edit/merge.rs
 msgid "Merge into…"
@@ -5778,7 +5778,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/props.rs crates/app/src/settings_ui.rs crates/mod-transit/src/panel.rs
 msgid "Move down"
-msgstr ""
+msgstr "Descendre"
 
 #: crates/mod-phone/src/checks.rs
 msgid "Move it to {target}"
@@ -5826,7 +5826,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Move the imagery by dragging it on the map, to line it up with GPS traces or other imagery"
-msgstr ""
+msgstr "Déplacez l'imagerie en la faisant glisser sur la carte pour l'aligner avec les traces GPS ou une autre imagerie"
 
 #: crates/app/src/settings_ui.rs
 msgid "Move the map"
@@ -5866,7 +5866,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/props.rs crates/app/src/settings_ui.rs crates/mod-transit/src/panel.rs
 msgid "Move up"
-msgstr ""
+msgstr "Monter"
 
 #: crates/app/src/continuity.rs
 msgid "Move {name} here"
@@ -5926,7 +5926,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "My notes"
-msgstr ""
+msgstr "Mes notes"
 
 #: crates/app/src/settings_ui.rs
 msgid "My rules"
@@ -5946,7 +5946,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Needs a client token (Settings → Services)"
-msgstr ""
+msgstr "Nécessite un jeton client (Paramètres → Services)"
 
 #: crates/app/src/imagery.rs
 msgid "Needs a key of yours, in Settings → Services"
@@ -5990,7 +5990,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "New data layer"
-msgstr ""
+msgstr "Nouveau calque de données"
 
 #: crates/app/src/settings_ui.rs
 msgid "New icon rule"
@@ -6146,7 +6146,7 @@ msgstr "Aucune donnée"
 
 #: crates/app/src/history_list.rs crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "No data layer"
-msgstr ""
+msgstr "Aucun calque de données"
 
 #: crates/app/src/analysis_ui.rs
 msgid "No data loaded in this layer"
@@ -6222,7 +6222,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "No offset"
-msgstr ""
+msgstr "Aucun décalage"
 
 #: crates/app/src/imagery.rs
 msgid "No offsets for this imagery here."
@@ -6314,11 +6314,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "No problems in your changes"
-msgstr ""
+msgstr "Aucun problème dans vos modifications"
 
 #: crates/app/src/outliner.rs crates/app/src/props.rs
 msgid "No relation matches"
-msgstr ""
+msgstr "Aucune relation correspondante"
 
 #: crates/mod-turns/src/lib.rs
 msgid "No right turn"
@@ -6520,7 +6520,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Not checked: {what}"
-msgstr ""
+msgstr "Non vérifié : {what}"
 
 #: crates/app/src/settings_ui.rs
 msgid "Not checked: {why}"
@@ -6604,11 +6604,11 @@ msgstr ""
 
 #: crates/app/src/notes_ui.rs crates/app/src/outliner.rs
 msgid "Note {id}"
-msgstr ""
+msgstr "Note {id}"
 
 #: crates/app/src/outliner.rs
 msgid "Notes from {server}"
-msgstr ""
+msgstr "Notes de {server}"
 
 #: crates/app/src/main.rs
 msgid "Notes from {server} on. Zoom in to see them"
@@ -6730,7 +6730,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "OSM notes"
-msgstr ""
+msgstr "Notes OSM"
 
 #: crates/editor/src/actions.rs
 msgid "Object history"
@@ -6746,7 +6746,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Objects matching a query, from openstreetmap.org (Overpass)"
-msgstr ""
+msgstr "Objets correspondant à une requête, depuis openstreetmap.org (Overpass)"
 
 #: crates/mod-analysis/src/actions.rs
 msgid "Objects missing keys"
@@ -6780,7 +6780,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Offsets others measured for this imagery near here (Imagery Offset Database)"
-msgstr ""
+msgstr "Décalages mesurés par d'autres contributeurs pour cette imagerie à proximité (Base de données des décalages d'imagerie)"
 
 #: crates/app/src/imagery.rs
 msgid "Offsets you saved for this imagery"
@@ -6797,15 +6797,15 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgctxt "view filters"
 msgid "On"
-msgstr ""
+msgstr "Activé"
 
 #: crates/app/src/outliner.rs
 msgid "On / off"
-msgstr ""
+msgstr "Activer / désactiver"
 
 #: crates/app/src/outliner.rs
 msgid "On a selected closed way (a building, an area), a square marks each corner of exactly 90°, as Orthogonalize leaves them."
-msgstr ""
+msgstr "Sur un chemin fermé sélectionné (un bâtiment, une surface), un carré marque chaque angle d'exactement 90°, tels que les laisse l'outil Orthogonaliser."
 
 #: crates/app/src/analysis_ui.rs
 msgid "On average, {share} % of the keys its objects should carry"
@@ -6821,7 +6821,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "On the ground"
-msgstr ""
+msgstr "Au sol"
 
 #: crates/app/src/shapes_ui.rs
 msgid "On the map"
@@ -6889,11 +6889,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Only changes"
-msgstr ""
+msgstr "Modifications uniquement"
 
 #: crates/app/src/outliner.rs
 msgid "Only fixme"
-msgstr ""
+msgstr "Uniquement les fixme"
 
 #: crates/app/src/settings_ui.rs
 msgid "Only for a server that asks for one"
@@ -6937,7 +6937,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Only roads"
-msgstr ""
+msgstr "Routes uniquement"
 
 #: crates/mod-lanes/src/tools.rs
 msgid "Only roads have this, not cycle paths"
@@ -7025,7 +7025,7 @@ msgstr ""
 
 #: crates/app/src/analysis_ui.rs crates/app/src/outliner.rs crates/app/src/shapes_ui.rs
 msgid "Opacity"
-msgstr ""
+msgstr "Opacité"
 
 #: crates/app/src/profile_ui.rs crates/app/src/props.rs crates/app/src/reference_address_ui.rs crates/app/src/review.rs crates/app/src/traces_ui.rs
 msgid "Open"
