@@ -136,7 +136,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "A WMS address has {bbox} (and {width}, {height})"
-msgstr ""
+msgstr "Une adresse WMS contient {bbox} (et {width}, {height})"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "A building part (with the building's 3D tags) for each piece of the building its parts don't cover (they must share its nodes)"
@@ -373,11 +373,11 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "A tile address has {zoom}, {x} and {y} (or {quadkey})"
-msgstr ""
+msgstr "Une adresse TMS contient {zoom}, {x} et {y} (ou {quadkey})"
 
 #: crates/app/src/imagery.rs
 msgid "A tile address with {zoom}, {x} and {y} (or {quadkey}), or a WMS one with {bbox}. JOSM's form (tms[22]:https://…) works too. Use only imagery whose terms allow mapping for OSM."
-msgstr ""
+msgstr "Une adresse TMS avec {zoom}, {x} et {y} (ou {quadkey}), ou une adresse WMS avec {bbox}. Le format JOSM (tms[22]:https://…) fonctionne également. N'utilisez que des imageries dont les conditions autorisent la cartographie pour OSM."
 
 #: crates/mod-lanes/src/tools.rs
 msgid "A two-way road can have one center lane"
@@ -508,7 +508,7 @@ msgstr ""
 
 #: crates/app/src/hours_ui.rs crates/app/src/imagery.rs crates/app/src/props.rs
 msgid "Add"
-msgstr ""
+msgstr "Ajouter"
 
 #: crates/app/src/settings_ui.rs
 msgid "Add a file…"
@@ -582,7 +582,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Add as a background layer"
-msgstr ""
+msgstr "Ajouter comme calque d'arrière-plan"
 
 #: crates/mod-sidewalks/src/checks.rs
 msgid "Add crossing:markings=zebra"
@@ -776,7 +776,7 @@ msgstr "{user} ajouté. Connectez-vous avec ce compte pour envoyer des données"
 
 #: crates/app/src/imagery.rs
 msgid "Address"
-msgstr ""
+msgstr "Adresse"
 
 #: crates/app/src/reference_address_ui.rs
 msgid "Address of the file"
@@ -1266,7 +1266,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Azure Maps key"
-msgstr ""
+msgstr "Clé Azure Maps"
 
 #: crates/app/src/shapes_ui.rs
 msgid "A→B along x"
@@ -1370,7 +1370,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Best imagery for this area"
-msgstr ""
+msgstr "Meilleure imagerie pour cette zone"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Bicycles"
@@ -1402,7 +1402,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Bing Maps key"
-msgstr ""
+msgstr "Clé Bing Maps"
 
 #: crates/app/src/building_ui.rs
 msgid "Black"
@@ -2496,7 +2496,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Custom"
-msgstr ""
+msgstr "Personnalisée"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Cut a building (into two parts; the outline stays) or a part in two along a line drawn across it; the line's nodes inside become the cut, the line goes"
@@ -2600,7 +2600,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Delete this offset"
-msgstr ""
+msgstr "Supprimer ce décalage"
 
 #: crates/app/src/imagery_sets.rs
 msgid "Delete this set"
@@ -3242,7 +3242,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Edit imagery"
-msgstr ""
+msgstr "Modifier l'imagerie"
 
 #: crates/app/src/props.rs
 msgid "Edit in {section}"
@@ -3266,7 +3266,7 @@ msgstr "Modifier la sélection avec précision"
 
 #: crates/app/src/imagery.rs
 msgid "Edit this imagery"
-msgstr ""
+msgstr "Modifier cette imagerie"
 
 #: crates/app/src/main.rs
 msgid "Edit → Previous Selection"
@@ -3480,7 +3480,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Farther than an offset can be ({n} m)"
-msgstr ""
+msgstr "Au-delà du décalage maximum ({n} m)"
 
 #: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Favorites"
@@ -3771,7 +3771,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "For {name}, within 10 km of the map's middle, from the Imagery Offset Database (offsets.textual.ru, as JOSM's plugin)"
-msgstr ""
+msgstr "Pour {name}, dans un rayon de 10 km autour du centre de la carte, depuis la Base de données des décalages d'imagerie (offsets.textual.ru, comme le greffon JOSM)"
 
 #: crates/app/src/translate_ui.rs
 msgid "For {numbers}"
@@ -3787,7 +3787,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Forget this imagery"
-msgstr ""
+msgstr "Oublier cette imagerie"
 
 #: crates/app/src/query_ui.rs
 msgid "Forget this query"
@@ -3840,7 +3840,7 @@ msgstr "Depuis un fichier qui n'indique pas son serveur · son menu le vérifie 
 
 #: crates/app/src/imagery.rs
 msgid "From an address…"
-msgstr ""
+msgstr "Depuis une adresse…"
 
 #: crates/app/src/profile_ui.rs
 msgid "From each street's curb (half its width, from width, lanes or else its kind) to the sidewalk's axis"
@@ -4052,7 +4052,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "HTTP headers"
-msgstr ""
+msgstr "En-têtes HTTP"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Half on curb"
@@ -4184,7 +4184,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Historic"
-msgstr ""
+msgstr "Historique"
 
 #: crates/app/src/download_object_ui.rs crates/app/src/history_list.rs crates/app/src/outliner.rs crates/app/src/props.rs
 msgid "History"
@@ -4353,7 +4353,7 @@ msgstr "Imagerie ajoutée : {name}"
 
 #: crates/app/src/imagery.rs
 msgid "Imagery from an address"
-msgstr ""
+msgstr "Imagerie depuis une adresse"
 
 #: crates/app/src/settings_ui.rs
 msgid "Imagery keys"
@@ -4365,7 +4365,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Imagery of real places isn't offered, because this map's places aren't on Earth."
-msgstr ""
+msgstr "L'imagerie des lieux réels n'est pas proposée, car les lieux de cette carte ne se trouvent pas sur Terre."
 
 #: crates/app/src/main.rs
 msgid "Imagery of real places isn't shown on this map ({names})"
@@ -4877,7 +4877,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Kind"
-msgstr ""
+msgstr "Type"
 
 #: crates/app/src/query_complete.rs
 msgid "Lacks the key"
@@ -5174,7 +5174,7 @@ msgstr "Chargement de l'index des marques…"
 
 #: crates/app/src/imagery.rs
 msgid "Loading the imagery index…"
-msgstr ""
+msgstr "Chargement de l'index d'imagerie…"
 
 #: crates/app/src/traces_ui.rs
 msgid "Loading your traces…"
@@ -5182,7 +5182,7 @@ msgstr ""
 
 #: crates/app/src/changesets_ui.rs crates/app/src/imagery.rs crates/app/src/photos.rs
 msgid "Loading…"
-msgstr ""
+msgstr "Chargement…"
 
 #: crates/app/src/building_ui.rs
 msgid "Loam"
@@ -5352,7 +5352,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Mapache can't reproject from this WMS's projection (SRS/CRS). Try EPSG:3857, EPSG:4326 or a UTM zone"
-msgstr ""
+msgstr "Mapache ne peut pas reprojeter depuis la projection (SRS/CRS) de ce WMS. Essayez EPSG:3857, EPSG:4326 ou une zone UTM"
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Mapache closed without saving these layers. Their last autosave can be reopened."
@@ -5413,7 +5413,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Mapbox access token"
-msgstr ""
+msgstr "Jeton d'accès Mapbox"
 
 #: crates/app/src/settings_ui.rs
 msgid "Mapillary client token (MLY|…)"
@@ -5433,7 +5433,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Maps"
-msgstr ""
+msgstr "Cartes"
 
 #: crates/app/src/outliner.rs
 msgid "Maps drawn from OSM, like OpenStreetMap Carto, show the same streets and names as your data. Dimming them where the data is makes your data stand out. Aerial imagery is never dimmed."
@@ -5934,7 +5934,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Name"
-msgstr ""
+msgstr "Nom"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Named streets without addresses"
@@ -5950,7 +5950,7 @@ msgstr "Nécessite un jeton client (Paramètres → Services)"
 
 #: crates/app/src/imagery.rs
 msgid "Needs a key of yours, in Settings → Services"
-msgstr ""
+msgstr "Nécessite votre propre clé, dans Paramètres → Services"
 
 #: crates/app/src/settings_ui.rs
 msgid "Needs the Ontologies module"
@@ -6226,7 +6226,7 @@ msgstr "Aucun décalage"
 
 #: crates/app/src/imagery.rs
 msgid "No offsets for this imagery here."
-msgstr ""
+msgstr "Aucun décalage pour cette imagerie ici."
 
 #: crates/app/src/lanes_ui.rs
 msgid "No one"
@@ -6776,7 +6776,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Offsets others measured"
-msgstr ""
+msgstr "Décalages mesurés par d'autres"
 
 #: crates/app/src/outliner.rs
 msgid "Offsets others measured for this imagery near here (Imagery Offset Database)"
@@ -6784,7 +6784,7 @@ msgstr "Décalages mesurés par d'autres contributeurs pour cette imagerie à pr
 
 #: crates/app/src/imagery.rs
 msgid "Offsets you saved for this imagery"
-msgstr ""
+msgstr "Décalages que vous avez enregistrés pour cette imagerie"
 
 #: crates/app/src/props.rs crates/app/src/wiki_ui.rs
 msgid "Often with:"
@@ -7614,7 +7614,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Photos"
-msgstr ""
+msgstr "Photos"
 
 #: crates/app/src/outliner.rs
 msgid "Photos and notes"
@@ -7798,7 +7798,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Polygon"
-msgstr ""
+msgstr "Polygone"
 
 #: crates/app/src/props.rs
 msgid "Postcode"
@@ -8392,7 +8392,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs crates/app/src/imagery_sets.rs crates/app/src/replace_ui.rs
 msgid "Replace"
-msgstr ""
+msgstr "Remplacer"
 
 #: crates/app/src/replace_ui.rs
 msgid "Replace in"
@@ -8977,7 +8977,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs crates/app/src/props.rs
 msgid "Search"
-msgstr ""
+msgstr "Rechercher"
 
 #: crates/app/src/props.rs
 msgid "Search Wikidata ({name})"
@@ -9712,7 +9712,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Shift this imagery {e} m east, {n} m north"
-msgstr ""
+msgstr "Décaler cette imagerie de {e} m à l'est, {n} m au nord"
 
 #: crates/app/src/poi.rs
 msgid "Shops"
@@ -10166,7 +10166,8 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Some servers only answer with these (one key = value per line), as JOSM's custom HTTP headers"
-msgstr ""
+msgstr "Certains serveurs ne répondent qu'avec ces en-têtes (un couple clé = valeur par ligne), comme les en-têtes HTTP personnalisés de JOSM"
+
 
 #: crates/app/src/shapes_ui.rs
 msgid "Something to trace, under the design: the map's imagery where the design lies, or a picture of your own such as a floor plan. Calibrate sets the picture's size from two points a known distance apart"
@@ -10925,7 +10926,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "The imagery you add by its address is kept here"
-msgstr ""
+msgstr "L'imagerie que vous ajoutez par son adresse est conservée ici"
 
 #: crates/app/src/lanes_ui.rs
 msgid "The lane tags say {n} lanes, not {count}"
@@ -11517,11 +11518,11 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Thunderforest API key"
-msgstr ""
+msgstr "Clé API Thunderforest"
 
 #: crates/app/src/imagery.rs
 msgid "Tiles"
-msgstr ""
+msgstr "Tuiles"
 
 #. TRANSLATORS: building wall material (ceramic tiles), not map tiles.
 #: crates/app/src/building_ui.rs
@@ -11531,7 +11532,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Tiles or a WMS of your own, by their address"
-msgstr ""
+msgstr "Vos propres TMS ou WMS, via leur adresse"
 
 #: crates/app/src/building_ui.rs
 msgid "Timber framing"
@@ -11999,7 +12000,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Up to zoom"
-msgstr ""
+msgstr "Jusqu'au zoom"
 
 #: crates/app/src/plugins_ui.rs crates/app/src/settings_ui.rs
 msgid "Update"
@@ -12133,7 +12134,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs crates/app/src/settings_ui.rs
 msgid "Use"
-msgstr ""
+msgstr "Utiliser"
 
 #: crates/validator/src/lib.rs
 msgid "Use a decimal point"
@@ -12317,7 +12318,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "WMS"
-msgstr ""
+msgstr "WMS"
 
 #: crates/app/src/download_object_ui.rs
 msgid "Waiting for another download to finish"
@@ -12630,7 +12631,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "Withdrawn: {why}"
-msgstr ""
+msgstr "Retirée : {why}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Within"
@@ -13476,15 +13477,15 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "imagery: the server took too long to answer (asked again later, waiting longer each time)"
-msgstr ""
+msgstr "imagerie : le serveur a mis trop de temps à répondre (nouvelle tentative plus tard, avec un délai croissant)"
 
 #: crates/app/src/imagery.rs
 msgid "imagery: the server's name can't be found (no internet connection, or a wrong address). Tiles are asked for again shortly"
-msgstr ""
+msgstr "imagerie : le nom du serveur est introuvable (pas de connexion Internet ou adresse incorrecte). Les tuiles seront redemandées sous peu"
 
 #: crates/app/src/imagery.rs
 msgid "imagery: the tile could not be read"
-msgstr ""
+msgstr "imagerie : impossible de lire la tuile"
 
 #: crates/app/src/analysis_ui.rs
 msgid "impassable"
@@ -14056,7 +14057,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "other"
-msgstr ""
+msgstr "autre"
 
 #: crates/mod-transit/src/panel.rs
 msgid "out of order"
@@ -14400,7 +14401,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "the imagery server refused the request ({text}); it may need a key or an HTTP header such as Referer"
-msgstr ""
+msgstr "le serveur d'imagerie a refusé la requête ({text}). Il a peut-être d'une clé ou d'un en-tête HTTP tel que Referer"
 
 #: crates/editor/src/actions.rs
 msgid "the layers hold data from two servers ({0} and {1})"
@@ -14974,11 +14975,11 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "{e} m E, {n} m N · saved {distance} away"
-msgstr ""
+msgstr "{e} m E, {n} m N · enregistré à {distance}"
 
 #: crates/app/src/imagery.rs
 msgid "{e} m E, {n} m N · {km} km away · {author}, {date}"
-msgstr ""
+msgstr "{e} m E, {n} m N · à {km} km · {author}, {date}"
 
 #: crates/app/src/main.rs
 msgid "{from} becomes {to}"
@@ -15778,8 +15779,8 @@ msgstr[1] ""
 #: crates/app/src/imagery.rs
 msgid "{n} more for other imagery"
 msgid_plural "{n} more for other imagery"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} autre pour une autre imagerie"
+msgstr[1] "{n} autres pour d'autres imageries"
 
 #: crates/app/src/main.rs
 msgid "{n} needs your choice (Review panel)"
@@ -16036,8 +16037,8 @@ msgstr[1] ""
 #: crates/app/src/imagery.rs
 msgid "{n} source covers this place · from the editor-layer-index"
 msgid_plural "{n} sources cover this place · from the editor-layer-index"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} source couvre cet endroit · depuis editor-layer-index"
+msgstr[1] "{n} sources couvrent cet endroit · depuis editor-layer-index"
 
 #: crates/mod-transit/src/others.rs
 msgid "{n} stop area"
@@ -16357,7 +16358,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs
 msgid "{source} needs a key (Settings → Services → {key})"
-msgstr ""
+msgstr "{source} nécessite une clé (Paramètres → Services → {key})"
 
 #: crates/app/src/photos.rs
 msgid "{source} photo"
