@@ -819,11 +819,11 @@ msgstr "進行方向が逆です"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Against traffic"
-msgstr "進行方向が逆です "
+msgstr "進行方向が逆です"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Age"
-msgstr "年齢"
+msgstr "データの古さ"
 
 #: crates/tools/src/geometry/align.rs
 msgid "Align in circle"
@@ -1118,7 +1118,7 @@ msgstr "{ready}/{n}を適用"
 #: crates/app/src/hours_ui.rs
 msgctxt "month"
 msgid "Apr"
-msgstr "適用 "
+msgstr "4月"
 
 #: crates/app/src/props.rs
 msgid "Area {area} · perimeter {len}"
@@ -1130,7 +1130,7 @@ msgstr "引数"
 
 #: crates/app/src/outliner.rs
 msgid "Arrows along a selected one-way street show where traffic goes; along other ways (not streets), the way's direction."
-msgstr "選択した通りに沿った矢印は交通の流れる方向を示し、その他の道路（通りではないもの）に沿った矢印はその道の方向を示します。"
+msgstr "選択した一方通行の通りに沿った矢印は交通の流れる方向を示し、その他のウェイ（通りではないもの）に沿った矢印はそのウェイの方向を示します。"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Arrows for"
@@ -1138,7 +1138,7 @@ msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
 msgid "Arrows go on lanes forward or backward"
-msgstr "矢印はレーンの前方または後方を指します"
+msgstr "矢印を付けられるのは前方向または後方向の車線だけです"
 
 #: crates/app/src/hours_ui.rs
 msgid "As on other days"
@@ -1190,11 +1190,11 @@ msgstr "サーバーにリクエストしています"
 
 #: crates/app/src/settings_ui.rs
 msgid "Asking…"
-msgstr "確認中..."
+msgstr "確認中…"
 
 #: crates/app/src/settings_ui.rs
 msgid "Asks each one a tiny query to see how long it takes and how recent its data is"
-msgstr "各クエリに小さな問い合わせを行い、応答時間とデータの鮮度を確認します"
+msgstr "各インスタンスに小さな問い合わせを行い、応答時間とデータの鮮度を確認します"
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "Asks the server for the objects the upload would touch or use, and for some others as they were at the file's versions. If they match, the layer is that server's, so it can be uploaded there and downloads go into it."
@@ -1384,11 +1384,11 @@ msgstr "自転車専用レーン"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Bike track on the left"
-msgstr "左側に自転車専用レーン"
+msgstr "左側に自転車道"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Bike track on the right"
-msgstr "右側に自転車専用レーン"
+msgstr "右側に自転車道"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Bikes"
@@ -1420,11 +1420,11 @@ msgstr "屋根の高さと屋根の角度の両方"
 
 #: crates/app/src/profile_ui.rs
 msgid "Both sides"
-msgstr "両面"
+msgstr "両側"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Both ways"
-msgstr "両側のウェイ"
+msgstr "両方向"
 
 #: crates/app/src/continuity.rs
 msgid "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} member)"
@@ -1462,8 +1462,7 @@ msgstr "ブリック"
 
 #: crates/mod-sidewalks/src/shift.rs
 msgid "Bring a sidewalk drawn as its own way to the same distance from the street beside it all along, that of its nearest point. Crossings and footways joined to it slide along (params: way)"
-msgstr "歩道として独自に描かれたウェイを、隣接する通りからもっとも近い点までの距離と常に同じ距離に保ちます。接続する横断歩道や歩道はそれに合わせて移"
-"動します。 (params: way)"
+msgstr "歩道として独自に描かれたウェイを、隣接する通りからもっとも近い点までの距離と常に同じ距離に保ちます。接続する横断歩道や歩道はそれに合わせて移動します。 (params: way)"
 
 #: crates/app/src/review.rs
 msgid "Brings what still uses it into this layer. The issue it leaves here has a button to take the deleted object out"
@@ -1503,19 +1502,19 @@ msgstr ""
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Building relation"
-msgstr "リレーションを作成中"
+msgstr "建物のリレーション"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Building relation without an outline"
-msgstr "アウトラインなしでリレーションを構築しています"
+msgstr "アウトラインのない建物のリレーション"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Building relation without an outline or parts"
-msgstr "アウトラインやパーツなしでリレーションを構築しています"
+msgstr "アウトラインやパーツのない建物のリレーション"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Building relation without parts"
-msgstr "部品なしでリレーションを構築中"
+msgstr "パーツのない建物のリレーション"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Building relation's outline isn't a building"
@@ -1717,7 +1716,7 @@ msgstr "変更は選択された {n} 件すべてに適用されます"
 
 #: crates/app/src/outliner.rs
 msgid "Changes to upload"
-msgstr "アップロードの変更"
+msgstr "アップロードする変更"
 
 #: crates/app/src/review.rs
 msgid "Changeset"
@@ -1737,8 +1736,7 @@ msgstr "サーバー上のチェンジセット {id}"
 
 #: crates/app/src/review.rs
 msgid "Changing many objects at once is an automated edit, so OpenStreetMap expects it documented and agreed first."
-msgstr "自動編集により多数のオブジェクトを一度に変更したことが検出されました。自動編集はOpenStreetMapで事前に文書化し、合意を得ることが"
-"求められています。"
+msgstr "自動編集により多数のオブジェクトを一度に変更したことが検出されました。自動編集はOpenStreetMapで事前に文書化し、合意を得ることが求められています。"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Charging only"
@@ -1786,7 +1784,7 @@ msgstr "{pack} 内でチェック済み（これを拡張）"
 
 #: crates/app/src/settings_ui.rs
 msgid "Checking for a newer catalog…"
-msgstr "新しいカタログを確認中..."
+msgstr "新しいカタログを確認中…"
 
 #: crates/app/src/loader.rs
 msgid "Checking {n} object on the server"
@@ -1803,8 +1801,7 @@ msgstr "有効にしたモジュールによって追加されたチェックで
 
 #: crates/app/src/settings_ui.rs
 msgid "Checks that come in packs (rules on tags and kinds of things), each pack turned on or off. They are folders in Mapache's settings folder, which you can edit."
-msgstr "パック単位で提供されるチェック（タグや種類に関するルール）で、各パックをオンまたはオフにできます。これらはMapacheの設定フォルダ内にあ"
-"るフォルダで編集可能です。"
+msgstr "パック単位で提供されるチェック（タグや種類に関するルール）で、各パックをオンまたはオフにできます。これらはMapacheの設定フォルダ内にあるフォルダで編集可能です。"
 
 #: crates/app/src/settings_ui.rs
 msgid "Checks that the data holds together (always on)"
@@ -1820,7 +1817,7 @@ msgstr "データの競合が発生しているため、どちらの変更を保
 
 #: crates/validator/src/lib.rs
 msgid "Choose a type…"
-msgstr "種類を選択..."
+msgstr "種類を選択…"
 
 #: crates/app/src/translate_ui.rs
 msgid "Choose the language to translate into. Mapache is shown in it, with your texts as you write them."
@@ -1880,11 +1877,11 @@ msgstr "警告をクリックするとそのマークへ移動します。マー
 
 #: crates/mod-transit/src/edit.rs crates/mod-transit/src/tools.rs
 msgid "Click a way, a stop or a platform"
-msgstr "路線、停留所、またはホームをクリックしてください"
+msgstr "ウェイ、停留所、またはホームをクリックしてください"
 
 #: crates/app/src/props.rs
 msgid "Click an object to add it to the relation, a member to take it out · {back} undoes · Enter or Esc finishes"
-msgstr "オブジェクトをクリックして関係に追加、メンバーをクリックして削除 · {back} で元に戻す · Enter または Esc で完了"
+msgstr "オブジェクトをクリックしてリレーションに追加、メンバーをクリックして削除 · {back} で元に戻す · Enter または Esc で完了"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "Click buildings or parts to give them this one's levels, heights, roof, colors and materials"
@@ -1968,7 +1965,7 @@ msgstr "クリックして方向を指定 · {shift} で45°にスナップ · E
 
 #: crates/app/src/main.rs
 msgid "Click where the design's middle goes · Esc gives up"
-msgstr "デザインの中間点をクリック · Escでキャンセル"
+msgstr "デザインの中心を置く位置をクリック · Escでキャンセル"
 
 #: crates/app/src/main.rs
 msgid "Click where the note should go · Esc keeps it where it is"
@@ -2048,7 +2045,7 @@ msgstr "参照レイヤーを閉じる"
 
 #: crates/app/src/notes_ui.rs
 msgid "Close the note (with the comment, if any)"
-msgstr "メモを閉じる（コメントがある場合はコメントも含む）"
+msgstr "ノートを閉じる（コメントがある場合はコメントも含む）"
 
 #: crates/app/src/outliner.rs
 msgid "Close “{name}”?"
@@ -2056,11 +2053,11 @@ msgstr "“{name}”を閉じますか？"
 
 #: crates/app/src/hours_ui.rs
 msgid "Closed"
-msgstr "閉じました"
+msgstr "休み"
 
 #: crates/app/src/changesets_ui.rs
 msgid "Closed changeset {id}"
-msgstr "変更セット {id} をクローズしました"
+msgstr "チェンジセット {id} を閉じました"
 
 #: crates/app/src/hours_ui.rs
 msgid "Closed these days (off)"
@@ -2068,7 +2065,7 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Closer"
-msgstr "近距離"
+msgstr "より近く"
 
 #: crates/app/src/review.rs
 msgid "Code of conduct"
@@ -2088,15 +2085,15 @@ msgstr "歩道を表面で色分け"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Color the 3D view doesn't take"
-msgstr "3Dビューを色付けできません"
+msgstr "3Dビューが対応していない色"
 
 #: crates/tools/src/topology/ways.rs
 msgid "Combine ways"
-msgstr "経路を統合"
+msgstr "ウェイを結合"
 
 #: crates/tools/src/topology/ways.rs
 msgid "Combine {0} ways"
-msgstr "{0}通りを結合"
+msgstr "{0}本のウェイを結合"
 
 #: crates/app/src/query_help.rs
 msgid "Combining terms"
@@ -2104,8 +2101,7 @@ msgstr "用語の組み合わせ"
 
 #: crates/app/src/tips.rs
 msgid "Coming from JOSM? Settings → Keyboard and mouse → Shortcuts like JOSM gives its keys to the commands both editors have."
-msgstr "JOSM を使用していましたか？設定 → キーボードとマウス → ショートカット で、JOSM "
-"と同様に両方のエディタに共通するコマンドへキーを割り当てられます。"
+msgstr "JOSM を使用していましたか？設定 → キーボードとマウス → ショートカット で、JOSM と同様に両方のエディタに共通するコマンドへキーを割り当てられます。"
 
 #: crates/app/src/junction_ui.rs
 msgid "Coming from {road}"
@@ -2325,6 +2321,10 @@ msgstr ""
 
 #: crates/app/src/props.rs
 msgid "Copy tags"
+msgstr ""
+
+#: crates/app/src/translate_ui.rs
+msgid "Copy the English text"
 msgstr ""
 
 #: crates/app/src/props.rs
@@ -6341,6 +6341,10 @@ msgstr ""
 msgid "No street near enough (80 m) to line up with"
 msgstr ""
 
+#: crates/app/src/settings_ui.rs
+msgid "No style layer is on, so everything is drawn plain"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "No such pinned selection"
 msgstr ""
@@ -6426,6 +6430,12 @@ msgid "Nodes"
 msgstr ""
 
 #: crates/app/src/crossings_ui.rs crates/app/src/lanes_ui.rs crates/app/src/profile_ui.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs
+msgid "None"
+msgstr ""
+
+#. TRANSLATORS: no map style of Mapache's, only the style layers over it.
+#: crates/app/src/settings_ui.rs
+msgctxt "map style"
 msgid "None"
 msgstr ""
 
@@ -10263,6 +10273,10 @@ msgstr ""
 msgid "Start a new week"
 msgstr ""
 
+#: crates/app/src/translate_ui.rs
+msgid "Start from the English text"
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "Start over"
 msgstr ""
@@ -11259,6 +11273,10 @@ msgstr ""
 
 #: crates/app/src/translate_ui.rs
 msgid "There are none on screen"
+msgstr ""
+
+#: crates/app/src/translate_ui.rs
+msgid "There is a translation already. Clear it to start from the English text"
 msgstr ""
 
 #: crates/plugins/src/messages.rs
