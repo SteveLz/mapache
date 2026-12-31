@@ -12425,7 +12425,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "What the new filter does"
-msgstr ""
+msgstr "Action du nouveau filtre"
 
 #: crates/app/src/profile_ui.rs
 msgid "What the sidewalk says of itself stays"
@@ -12733,7 +12733,7 @@ msgstr "Vos traces GPS sur OpenStreetMap"
 
 #: crates/app/src/outliner.rs
 msgid "Your GPS traces…"
-msgstr ""
+msgstr "Vos traces GPS…"
 
 #: crates/app/src/review.rs
 msgid "Your changes · {n}"
@@ -12767,7 +12767,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Your photos…"
-msgstr ""
+msgstr "Vos photos…"
 
 #: crates/app/src/imagery_sets.rs
 msgid "Your sets of imagery layers"
@@ -12779,7 +12779,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Your traces on OpenStreetMap, to open one as a reference layer"
-msgstr ""
+msgstr "Vos traces sur OpenStreetMap, pour en ouvrir une comme calque de référence"
 
 #: crates/app/src/translate_ui.rs
 msgid "Your translations couldn't be read, so none can be written until that file is mended or moved: {e}"
@@ -12811,7 +12811,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Zebra crossings"
-msgstr ""
+msgstr "Passages piétons zébrés"
 
 #: crates/app/src/settings_ui.rs
 msgid "Zoom"
@@ -12835,7 +12835,7 @@ msgstr "Zoom avant"
 
 #: crates/app/src/outliner.rs
 msgid "Zoom in (under {scale} m/pt) to see them"
-msgstr ""
+msgstr "Zoomez (en dessous de {scale} m/pt) pour les voir"
 
 #: crates/app/src/main.rs
 msgid "Zoom in (under {scale} m/pt) to see {source} photos"
@@ -12883,7 +12883,7 @@ msgstr "Zoomer sur la sélection (cadrer la sélection)"
 
 #: crates/app/src/outliner.rs
 msgid "Zoom to the layer"
-msgstr ""
+msgstr "Zoomer sur le calque"
 
 #: crates/app/src/props.rs
 msgid "Zoom to them"
@@ -12895,7 +12895,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Zoomed in, roads drawn as wide as their lanes, with markings, turn arrows, bus and bike lanes"
-msgstr ""
+msgstr "En zoomant, les routes sont dessinées à la largeur de leurs voies, avec marquages, flèches directionnelles, voies de bus et pistes cyclables"
 
 #: crates/editor/src/actions.rs
 msgid "a and b are the same point"
@@ -13886,7 +13886,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "no surface"
-msgstr ""
+msgstr "aucun revêtement"
 
 #: crates/editor/src/actions.rs
 msgid "no tags in the text"
@@ -14132,7 +14132,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "replace values"
-msgstr ""
+msgstr "remplacer les valeurs"
 
 #: crates/editor/src/upload.rs
 msgid "resolve the conflicts with the server first (conflict.choose, conflict.apply)"
@@ -14206,7 +14206,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "rule file"
-msgstr ""
+msgstr "fichier de règles"
 
 #: crates/mod-sidewalks/src/checks.rs
 msgid "say whether it is marked, unmarked or has traffic lights"
@@ -14576,7 +14576,7 @@ msgstr ""
 
 #: crates/app/src/hours_ui.rs crates/app/src/outliner.rs
 msgid "to"
-msgstr ""
+msgstr "à"
 
 #: crates/mod-lanes/src/connectivity.rs
 msgid "to {t}"
@@ -14942,7 +14942,7 @@ msgstr "{copy} sur la carte copie les objets ; {paste} les colle à l'emplacemen
 
 #: crates/app/src/outliner.rs
 msgid "{count} in your changes"
-msgstr ""
+msgstr "{count} dans vos modifications"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "{detail} · {0}"
@@ -15391,7 +15391,7 @@ msgstr "{name} demandera où enregistrer, car son fichier ne se trouve pas dans 
 
 #: crates/app/src/outliner.rs
 msgid "{name} · click to adjust the offset"
-msgstr ""
+msgstr "{name} · cliquez pour ajuster le décalage"
 
 #: crates/app/src/view3d.rs
 msgid "{name} · {h} m"
@@ -15474,8 +15474,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} change"
 msgid_plural "{n} changes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} modification"
+msgstr[1] "{n} modifications"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} change of yours, made in Settings → Validation"
@@ -15584,8 +15584,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} error"
 msgid_plural "{n} errors"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} erreur"
+msgstr[1] "{n} erreurs"
 
 #: crates/app/src/review.rs
 msgid "{n} error must be fixed before uploading"
@@ -15595,7 +15595,7 @@ msgstr[1] ""
 
 #: crates/app/src/outliner.rs
 msgid "{n} errors"
-msgstr ""
+msgstr "{n} erreurs"
 
 #: crates/app/src/review.rs
 msgid "{n} errors must be fixed before uploading"
@@ -15610,8 +15610,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} feature"
 msgid_plural "{n} features"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} élément"
+msgstr[1] "{n} éléments"
 
 #: crates/app/src/start_ui.rs
 msgid "{n} file"
@@ -15622,8 +15622,8 @@ msgstr[1] "{n} fichiers"
 #: crates/app/src/outliner.rs
 msgid "{n} filter on"
 msgid_plural "{n} filters on"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} filtre activé"
+msgstr[1] "{n} filtres activés"
 
 #: crates/app/src/profile_ui.rs
 msgid "{n} footway without footway=sidewalk runs beside them. No sidewalk is drawn there."
@@ -15668,8 +15668,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} ignored here"
 msgid_plural "{n} ignored here"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ignoré ici"
+msgstr[1] "{n} ignorés ici"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} incomplete"
@@ -15734,18 +15734,18 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} member not downloaded. Download it (ways with their nodes; a route master's routes whole)"
 msgid_plural "{n} members not downloaded. Download them (ways with their nodes; a route master's routes whole)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} membre non téléchargé. Le télécharger (chemins avec leurs nœuds, l'ensemble des itinéraires d'un itinéraire maître)"
+msgstr[1] "{n} membres non téléchargés. Les télécharger (chemins avec leurs nœuds, l'ensemble des itinéraires d'un itinéraire maître)"
 
 #: crates/app/src/outliner.rs
 msgid "{n} member relation"
 msgid_plural "{n} member relations"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} relation membre"
+msgstr[1] "{n} relations membres"
 
 #: crates/app/src/outliner.rs
 msgid "{n} member relations"
-msgstr ""
+msgstr "{n} relations membres"
 
 #: crates/app/src/autosave.rs
 msgid "{n} min ago"
@@ -15814,8 +15814,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} note"
 msgid_plural "{n} notes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} note"
+msgstr[1] "{n} notes"
 
 #: crates/app/src/main.rs
 msgid "{n} note in this area on {server}"
@@ -15831,7 +15831,7 @@ msgstr[1] "{n} notes sur sa conversion"
 
 #: crates/app/src/outliner.rs
 msgid "{n} notes"
-msgstr ""
+msgstr "{n} notes"
 
 #: crates/app/src/analysis_ui.rs crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/palette.rs crates/app/src/query_ui.rs crates/app/src/recent_selections.rs crates/app/src/replace_ui.rs
 msgid "{n} object"
@@ -15946,8 +15946,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} photo from {dirs}"
 msgid_plural "{n} photos from {dirs}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} photo depuis {dirs}"
+msgstr[1] "{n} photos depuis {dirs}"
 
 #: crates/app/src/main.rs
 msgid "{n} photo placed"
@@ -16114,8 +16114,8 @@ msgstr[1] ""
 #: crates/app/src/outliner.rs
 msgid "{n} warning"
 msgid_plural "{n} warnings"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} avertissement"
+msgstr[1] "{n} avertissements"
 
 #: crates/app/src/review.rs
 msgid "{n} warning worth a look"
@@ -16125,7 +16125,7 @@ msgstr[1] ""
 
 #: crates/app/src/outliner.rs
 msgid "{n} warnings"
-msgstr ""
+msgstr "{n} avertissements"
 
 #: crates/app/src/review.rs
 msgid "{n} warnings worth a look"
