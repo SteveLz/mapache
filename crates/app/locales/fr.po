@@ -708,7 +708,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Add to favorites"
-msgstr ""
+msgstr "Ajouter aux favoris"
 
 #: crates/editor/src/actions.rs
 msgid "Add to or remove from relation"
@@ -3484,7 +3484,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Favorites"
-msgstr ""
+msgstr "Favoris"
 
 #. TRANSLATORS: a month's short name (a season's tab: "Jun–Sep").
 #: crates/app/src/hours_ui.rs
@@ -4124,7 +4124,7 @@ msgstr "Masquer les autres"
 
 #: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "Hide everything except: {query}"
-msgstr ""
+msgstr "Tout masquer sauf : {query}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Hide heatmap"
@@ -4146,7 +4146,7 @@ msgstr[1] ""
 
 #: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "Hide: {query}"
-msgstr ""
+msgstr "Masquer : {query}"
 
 #: crates/app/src/settings_ui.rs
 msgid "Highlight"
@@ -6140,7 +6140,7 @@ msgstr ""
 
 #: crates/app/src/analysis_ui.rs crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "No data"
-msgstr ""
+msgstr "Aucune donnée"
 
 #: crates/app/src/history_list.rs crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "No data layer"
@@ -8047,7 +8047,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/app/src/props.rs crates/app/src/start_ui.rs crates/app/src/ui/forms.rs
 msgid "Recent"
-msgstr ""
+msgstr "Récents"
 
 #: crates/app/src/agents_ui.rs
 msgid "Recent activity"
@@ -8193,7 +8193,7 @@ msgstr ""
 
 #: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Remove from favorites"
-msgstr ""
+msgstr "Retirer des favoris"
 
 #: crates/mod-transit/src/others.rs
 msgid "Remove from the line"
@@ -13593,7 +13593,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "key · key=value · key~text · -key · name:* · type:way · n123 · modified · new · a | b"
-msgstr ""
+msgstr "clé · clé=valeur · clé~texte · -clé · clé:* · type:way · n123 · modified · new · a | b"
 
 #: crates/app/src/analysis_ui.rs
 msgid "keys {change} %"
