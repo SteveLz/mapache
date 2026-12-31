@@ -120,7 +120,7 @@ msgstr "Vue 3D autour de la sélection (ou du centre de la carte)"
 
 #: crates/app/src/outliner.rs
 msgid "A GPX, GeoJSON, KML, KMZ or OSM file on the web"
-msgstr ""
+msgstr "Un fichier GPX, GeoJSON, KML, KMZ ou OSM sur le web"
 
 #: crates/app/src/reference_address_ui.rs
 msgid "A GPX, GeoJSON, KML, KMZ or OSM file on the web, that opens without signing in. It is only to look at. Copy its data to OSM only if its license allows it."
@@ -184,7 +184,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "A green halo under ways you added that aren't uploaded yet (pieces of a split way too); they keep their own color."
-msgstr ""
+msgstr "Un halo vert sous les chemins que vous avez ajoutés et qui ne sont pas encore envoyés (y compris les tronçons d'un chemin scindé). Ils conservent leur propre couleur."
 
 #: crates/mod-turns/src/lib.rs
 msgid "A junction's turns as a diagram to allow or forbid them, and checks for pointless or contradicting restrictions"
@@ -441,7 +441,7 @@ msgstr "À propos de Mapache"
 
 #: crates/app/src/outliner.rs
 msgid "Above the ground, level {n} (bridges…)"
-msgstr ""
+msgstr "Au-dessus du sol, niveau {n} (ponts…)"
 
 #: crates/app/src/settings_ui.rs
 msgid "Accept and install"
@@ -536,7 +536,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Add a reference layer"
-msgstr ""
+msgstr "Ajouter un calque de référence"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Add a regular polygon"
@@ -590,7 +590,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Add data"
-msgstr ""
+msgstr "Ajouter des données"
 
 #: crates/app/src/plugins_ui.rs
 msgid "Add from a folder…"
@@ -602,7 +602,7 @@ msgstr ""
 
 #: crates/app/src/imagery.rs crates/app/src/outliner.rs
 msgid "Add imagery"
-msgstr ""
+msgstr "Ajouter une imagerie"
 
 #: crates/app/src/settings_ui.rs
 msgid "Add imagery in Layers first"
@@ -642,7 +642,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Add photos or notes"
-msgstr ""
+msgstr "Ajouter des photos ou des notes"
 
 #: crates/mod-transit/src/edit.rs
 msgid "Add platform to route"
@@ -1010,7 +1010,7 @@ msgstr ""
 
 #: crates/app/src/analysis_ui.rs crates/app/src/outliner.rs crates/mod-analysis/src/lib.rs
 msgid "Analysis"
-msgstr ""
+msgstr "Analyse"
 
 #: crates/mod-analysis/src/actions.rs
 msgid "Analysis grid"
@@ -1136,7 +1136,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Arrows along a selected one-way street show where traffic goes; along other ways (not streets), the way's direction."
-msgstr ""
+msgstr "Les flèches le long d'une rue à sens unique sélectionnée indiquent le sens de circulation. Le long des autres chemins (hors rues), le sens du chemin."
 
 #: crates/app/src/lanes_ui.rs
 msgid "Arrows for"
@@ -1204,7 +1204,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "Asks the server for the objects the upload would touch or use, and for some others as they were at the file's versions. If they match, the layer is that server's, so it can be uploaded there and downloads go into it."
-msgstr ""
+msgstr "Interroge le serveur sur les objets que l'envoi modifierait ou utiliserait, ainsi que sur d'autres tels qu'ils étaient aux versions du fichier. S'ils correspondent, le calque est associé à ce serveur : il peut y être envoyé et les téléchargements y sont ajoutés."
 
 #: crates/tools/src/geometry/align.rs
 msgid "At least 3 nodes are needed"
@@ -1551,12 +1551,12 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgid "Built-in + {n} rule of the packs"
 msgid_plural "Built-in + {n} rules of the packs"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Règles intégrées + {n} règle des packs"
+msgstr[1] "Règles intégrées + {n} règles des packs"
 
 #: crates/app/src/outliner.rs
 msgid "Built-in checks"
-msgstr ""
+msgstr "Vérifications intégrées"
 
 #: crates/mod-transit/src/tools.rs
 msgid "Bus"
@@ -1590,9 +1590,9 @@ msgstr ""
 msgid "Butterfly"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+##: crates/app/src/outliner.rs
 msgid "By their ids (w123) or their openstreetmap.org addresses"
-msgstr ""
+msgstr "Par leurs identifiants (w123) ou leurs adresses openstreetmap.org"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Calibrate"
@@ -1726,7 +1726,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Changes to upload"
-msgstr ""
+msgstr "Modifications à envoyer"
 
 #: crates/app/src/review.rs
 msgid "Changeset"
@@ -1766,7 +1766,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/review.rs
 msgid "Check it against {server}"
-msgstr ""
+msgstr "Vérifier par rapport à {server}"
 
 #: crates/app/src/review.rs
 msgid "Check the changeset again"
@@ -1856,7 +1856,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/start_ui.rs crates/app/src/ui/inputs.rs
 msgid "Clear"
-msgstr ""
+msgstr "Effacer"
 
 #: crates/app/src/menus.rs
 msgid "Clear Recent Files"
@@ -2000,7 +2000,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Click: open it and zoom the map to it"
-msgstr ""
+msgstr "Clic : l'ouvrir et zoomer la carte dessus"
 
 #: crates/app/src/replace_ui.rs
 msgid "Click: select it"
@@ -2008,7 +2008,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Click: select · double-click: select and frame"
-msgstr ""
+msgstr "Clic : sélectionner · double-clic : sélectionner et cadrer"
 
 #: crates/app/src/props.rs
 msgid "Click: show on the map · double-click: select"
@@ -2060,7 +2060,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Close “{name}”?"
-msgstr ""
+msgstr "Fermer « {name} » ?" ""
 
 #: crates/app/src/hours_ui.rs
 msgid "Closed"
@@ -2092,7 +2092,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Color sidewalks by surface"
-msgstr ""
+msgstr "Colorer les trottoirs selon leur revêtement"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Color the 3D view doesn't take"
@@ -2304,7 +2304,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Copy a property of its points to the ways nearby (most common value)"
-msgstr ""
+msgstr "Copier une propriété de ses points vers les chemins à proximité (valeur la plus fréquente)"
 
 #: crates/tools/src/geometry/lines.rs
 msgid "Copy a way at a distance to its side (a negative one for the other side)"
@@ -2320,7 +2320,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Copy ids"
-msgstr ""
+msgstr "Copier les identifiants"
 
 #: crates/app/src/main.rs
 msgid "Copy it into the data layer as new ways or points (simplified), to tag and upload; only from sources whose license allows it in OSM"
@@ -2348,7 +2348,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Copy to the ways"
-msgstr ""
+msgstr "Copier vers les chemins"
 
 #: crates/editor/src/actions.rs
 msgid "Copy {key} to {n} way from a reference layer"
@@ -2542,11 +2542,11 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Data"
-msgstr ""
+msgstr "Données"
 
 #: crates/app/src/outliner.rs
 msgid "Data layer"
-msgstr ""
+msgstr "Calque de données"
 
 #: crates/editor/src/actions.rs
 msgid "Data summary"
@@ -2662,7 +2662,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Dim"
-msgstr ""
+msgstr "Estomper"
 
 #: crates/app/src/menus.rs
 msgid "Dim OSM Maps Under the Data"
@@ -2670,7 +2670,7 @@ msgstr "Assombrir les cartes OSM sous les données"
 
 #: crates/app/src/outliner.rs
 msgid "Dim OSM maps under the data"
-msgstr ""
+msgstr "Assombrir les cartes OSM sous les données"
 
 #: crates/app/src/palette.rs
 msgid "Dim OSM maps under the data: on/off"
@@ -2863,7 +2863,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Download area…"
-msgstr ""
+msgstr "Télécharger une zone…"
 
 #: crates/app/src/palette.rs
 msgid "Download area… (drag a rectangle)"
@@ -2903,7 +2903,7 @@ msgstr "Télécharger des objets par identifiant ou adresse…"
 
 #: crates/app/src/outliner.rs
 msgid "Download objects…"
-msgstr ""
+msgstr "Télécharger des objets…"
 
 #: crates/editor/src/actions.rs
 msgid "Download parent ways and relations"
@@ -2931,7 +2931,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Download visible area"
-msgstr ""
+msgstr "Télécharger la zone visible"
 
 #: crates/app/src/review.rs
 msgid "Download what uses it"
@@ -2959,7 +2959,7 @@ msgstr "Télécharger avec une requête (Overpass)…"
 
 #: crates/app/src/outliner.rs
 msgid "Download with a query…"
-msgstr ""
+msgstr "Télécharger avec une requête…"
 
 #: crates/app/src/palette.rs
 msgid "Download {id}…"
@@ -3258,7 +3258,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Edit source…"
-msgstr ""
+msgstr "Modifier la source…"
 
 #: crates/app/src/main.rs
 msgid "Edit the selection precisely"
@@ -3310,7 +3310,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Empty the ignore list ({n} kept)"
-msgstr ""
+msgstr "Vider la liste des éléments ignorés ({n} conservés)"
 
 #: crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Empty the list (the files stay)"
@@ -3350,7 +3350,7 @@ msgstr "Tous les calques se ferment (données, référence, photos et notes) et 
 
 #: crates/app/src/outliner.rs
 msgid "Every public trace on OpenStreetMap in the view, together as one reference layer"
-msgstr ""
+msgstr "Toutes les traces publiques d'OpenStreetMap dans la vue, réunies en un seul calque de référence"
 
 #: crates/app/src/translate_ui.rs
 msgid "Every text is translated"
@@ -3548,7 +3548,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Filter relations"
-msgstr ""
+msgstr "Filtrer les relations"
 
 #: crates/app/src/settings_ui.rs
 msgid "Filter rules"
@@ -3556,7 +3556,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Filters"
-msgstr ""
+msgstr "Filtres"
 
 #: crates/app/src/main.rs
 msgid "Filters off: {filters}"
@@ -3636,7 +3636,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/plugin_lists.rs crates/app/src/settings_ui.rs
 msgid "Fix"
-msgstr ""
+msgstr "Corriger"
 
 #: crates/editor/src/actions.rs
 msgid "Fix issue"
@@ -3754,7 +3754,8 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "For every object, until you turn it on again in Settings → Validation"
-msgstr ""
+msgstr "Pour chaque objet, jusqu'à sa réactivation dans Paramètres → Validation"
+
 
 #: crates/app/src/agents_ui.rs
 msgid "For scripts"
@@ -3830,11 +3831,12 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "From a file that doesn't say its server"
-msgstr ""
+msgstr "Depuis un fichier qui n'indique pas son serveur"
 
 #: crates/app/src/outliner.rs
 msgid "From a file that doesn't say its server · its menu checks it against {server}"
-msgstr ""
+msgstr "Depuis un fichier qui n'indique pas son serveur · son menu le vérifie par rapport à {server}"
+
 
 #: crates/app/src/imagery.rs
 msgid "From an address…"
@@ -3854,7 +3856,7 @@ msgstr "Désormais, pour chaque agent (Paramètres → Automatisation)"
 
 #: crates/app/src/outliner.rs crates/app/src/plugin_lists.rs
 msgid "From the plugin {plugin}"
-msgstr ""
+msgstr "Depuis le greffon {plugin}"
 
 #: crates/app/src/profile_ui.rs
 msgid "From the street's axis to the sidewalk's (drag, or type)"
@@ -3870,7 +3872,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "From {from} · can't be uploaded to {server}"
-msgstr ""
+msgstr "Depuis {from} · ne peut pas être envoyé vers {server}"
 
 #: crates/app/src/junction_ui.rs
 msgid "From {road}:"
@@ -3886,7 +3888,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "GPS traces in view"
-msgstr ""
+msgstr "Traces GPS dans la vue"
 
 #: crates/app/src/palette.rs
 msgid "GPS traces in view (reference layer)"
@@ -3934,7 +3936,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "GeoJSON, KML, KMZ, Shapefile or GPX"
-msgstr ""
+msgstr "GeoJSON, KML, KMZ, Shapefile ou GPX"
 
 #: crates/tools/src/lib.rs
 msgid "Geometry"
@@ -3942,7 +3944,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "Geotagged photos (JPEG) from a folder, placed by their GPS position"
-msgstr ""
+msgstr "Photos géolocalisées (JPEG) d'un dossier, placées selon leur position GPS"
 
 #: crates/app/src/settings_ui.rs
 msgid "Get JOSM styles…"
@@ -4042,7 +4044,7 @@ msgstr ""
 
 #: crates/app/src/outliner.rs crates/mod-view3d/src/lib.rs
 msgid "Ground"
-msgstr ""
+msgstr "Sol"
 
 #: crates/mod-buildings/src/lib.rs crates/mod-buildings/src/parts.rs
 msgid "Group in a building relation"
@@ -4108,7 +4110,7 @@ msgstr ""
 #: crates/app/src/outliner.rs
 msgctxt "notes"
 msgid "Hidden"
-msgstr ""
+msgstr "Masquées"
 
 #: crates/app/src/notes_ui.rs crates/app/src/outliner.rs crates/app/src/shapes_ui.rs
 msgid "Hide"
