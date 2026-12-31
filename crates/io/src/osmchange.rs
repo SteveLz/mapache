@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io::{self, Write};
 
-use mapache_core::{Changes, DataSet, OsmType, Prim, UploadResult};
+use mapache_core::{Changes, DataSet, OsmId, OsmType, Prim, UploadResult};
 use quick_xml::events::Event;
 use quick_xml::Reader;
 
@@ -35,11 +35,24 @@ pub struct Element {
     pub section: Section,
     pub kind: OsmType,
     pub id: i64,
-    version: Option<u32>,
+    pub version: Option<u32>,
     lat_lon: Option<(String, String)>,
     refs: Vec<Ref>,
     tags: String,
     body: bool,
+}
+
+impl Element {
+    pub fn osm_id(&self) -> OsmId {
+        OsmId { kind: self.kind, id: self.id }
+    }
+
+    pub fn uses(&self) -> impl Iterator<Item = OsmId> + '_ {
+        self.refs.iter().filter(|_| self.section != Section::Delete).map(|r| match r {
+            Ref::Node(id) => OsmId { kind: OsmType::Node, id: *id },
+            Ref::Member(kind, id, _) => OsmId { kind: *kind, id: *id },
+        })
+    }
 }
 
 pub fn elements(ds: &DataSet, changes: &Changes) -> Vec<Element> {

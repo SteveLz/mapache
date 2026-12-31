@@ -1,4 +1,4 @@
-use mapache_io::upload::{Prepared, Tags, Target, Uploaded};
+use mapache_io::upload::{Prepared, Refusal, Tags, Target, Uploaded};
 use serde_json::{json, Value};
 
 use crate::{Account, Editor};
@@ -13,13 +13,16 @@ pub struct Upload {
 }
 
 impl Upload {
-    pub fn send(&self, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, String> {
+    pub fn send(&self, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, Refusal> {
         let server = self.account.server();
+        if let Some(r) = mapache_io::upload::check_before(&server, &self.osc) {
+            return Err(r);
+        }
         let into = match self.into {
             Some(id) => {
                 let (cs, _) = mapache_io::changesets::discussion(&server, id)?;
                 if !cs.open || !self.account.is(cs.uid, &cs.user) {
-                    return Err(format!("changeset {id} isn't an open changeset of yours"));
+                    return Err(format!("changeset {id} isn't an open changeset of yours").into());
                 }
                 Some((id, cs.changes as usize))
             }
@@ -33,7 +36,7 @@ pub struct UploadOutcome {
     pub changesets: Vec<u64>,
     pub uploaded: usize,
     pub total: usize,
-    pub error: Option<String>,
+    pub error: Option<Refusal>,
     pub server: String,
 }
 
@@ -43,6 +46,7 @@ impl UploadOutcome {
             Some(e) => {
                 let (n, total) = (self.uploaded, self.total);
                 let list = self.changesets.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                let e = e.why;
                 Err(format!("uploaded {n} of {total} changes (changesets {list}), then stopped ({e})"))
             }
             None => Ok(json!({ "changesets": self.changesets, "uploaded": self.uploaded, "server": self.server })),
@@ -90,7 +94,7 @@ impl Editor {
         self.finish_upload(&up.changesets, &up.results, user);
         let kept = up.unsure.clone().map(crate::config::keep_unsure).transpose();
         let error = up.error.map(|e| match kept {
-            Err(k) => format!("{e} (and it couldn't be noted to stop uploads until checked: {k}; check the changeset before uploading again)"),
+            Err(k) => Refusal { why: format!("{} (and it couldn't be noted to stop uploads until checked: {k}; check the changeset before uploading again)", e.why), ..e },
             Ok(_) => e,
         });
         UploadOutcome { changesets: up.changesets, uploaded: up.results.len(), total, error, server: server.to_string() }

@@ -104,7 +104,7 @@ controlas qué se muestra en el mapa:
   saltos de 45°) o pulsa el botón de mira y haz clic en el mapa hacia
   donde mira el punto.
 
-**Vista → Wireframe** alterna entre la vista solo de geometría y el
+**Vista → Wireframe** (`W`) alterna entre la vista solo de geometría y el
 estilo normal. Al alejar el mapa sobre muchos datos, los elementos
 pequeños dejan de dibujarse para mantener la claridad, y un aviso abajo
 a la izquierda indica qué se ha ocultado: en una ciudad grande, primero
@@ -130,8 +130,8 @@ Abre **Ajustes** con `Ctrl+,` / `⌘,`. La caja sobre sus secciones busca
 un ajuste por su nombre y abre su página:
 
 - **General** (**Ajustes → General**): elige entre tema oscuro o claro,
-  cambia el idioma de la interfaz (**Ayúdanos a traducir Mapache**, bajo
-  la lista de idiomas, explica cómo colaborar) y activa o desactiva el
+  cambia el idioma de la interfaz o
+  [tradúcela](#traducir-mapache) y activa o desactiva el
   aviso azul en la parte superior del mapa que indica qué hace cada clic
   al dibujar, en el modo edificios o al usar herramientas de un módulo.
 - **Teclado y ratón** (**Ajustes → Teclado y ratón**): configura qué
@@ -155,3 +155,37 @@ un ajuste por su nombre y abre su página:
   ahí si mueves o borras el archivo, y vuelve a leer el archivo cada vez
   que lo guardas: edita un estilo y míralo en el mapa. Si añades otra vez
   el mismo archivo, se actualiza su capa.
+
+## Traducir Mapache
+
+Puedes traducir la interfaz de Mapache, o corregirla, en el propio Mapache:
+**Ayuda → Traducir Mapache…** (también en **Ajustes → General**, o búscalo con
+`Ctrl+K` / `⌘K`). Elige el idioma y escribe.
+
+- **Lo que escribes se usa al momento**, así que ves cómo queda y si cabe.
+- **Solo lo que está en pantalla, o estaba hace un momento**, muestra los
+  textos que estás viendo. Abre un menú, un panel o una ventana, o apunta a un
+  botón para ver su ayuda, y vuelve: sus textos son los primeros. En macOS no
+  se lee la barra de menús de arriba de la pantalla, así que busca sus textos.
+  Sin esta opción tienes todos los textos de Mapache, los más cortos primero.
+- **Sin traducir**, **Tuyos** y **Todos** eligen cuáles se muestran. También se
+  puede corregir una traducción que ya está, y la flecha a su lado quita la
+  tuya.
+- `Tab` pasa al texto siguiente y `Mayús+Tab` al anterior.
+- **Deja lo que está entre llaves** (`{name}`, `{n}`) como está: Mapache pone
+  ahí un valor. Un texto con un número tiene un campo para cada forma de tu
+  idioma, con los números que la llevan. Si falta algo, lo dice, y el texto no
+  se usa hasta que está bien.
+
+Tus traducciones se guardan con los ajustes de Mapache, y las actualizaciones
+las dejan como están. **Enviar…** las comparte, para que todo el mundo las tenga
+en una versión posterior: las copia y abre una página de GitHub en tu navegador,
+donde las pegas y la envías. Necesitas una cuenta de GitHub, y lo que envías es
+público. **Guardar en un archivo…** las deja en uno. Si son demasiadas para
+pegarlas, **Enviar…** guarda él mismo el archivo, para que lo arrastres a la
+página.
+
+Los nombres de los preajustes y sus campos vienen de las
+[traducciones del editor iD](https://github.com/openstreetmap/id-tagging-schema),
+no de aquí. Si tu idioma no está en la lista,
+[pídelo](../../../CONTRIBUTING.md#translations).

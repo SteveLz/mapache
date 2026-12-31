@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use mapache_core::{Changes, DataSet, UploadResult};
+use mapache_core::{Changes, DataSet, OsmId, OsmType, Prim, UploadResult};
 
 use crate::osm_auth::{authed_agent, Server};
 use crate::osm_xml::esc;
@@ -54,11 +54,115 @@ fn explain(status: u16, body: &str) -> String {
         401 | 403 => format!("the server refused the sign-in ({status}): sign in again. {body}"),
         409 if body.contains("was closed at") => format!("the changeset was closed on the server (open too long, or full); upload again to use a new one. ({body})"),
         409 => format!("conflict: someone else changed these objects since you downloaded them; resolve the conflicts and upload again. ({body})"),
+        410 => format!("conflict: someone else deleted these objects since you downloaded them; resolve the conflicts and upload again. ({body})"),
         412 => format!("the data refers to objects that are missing or still used elsewhere: {body}"),
         413 if body.to_lowercase().contains("size limit exceeded") => "these edits cover a larger area than the server allows this account in one changeset, small for new accounts and growing in their first month; upload the edits of one place before moving to another".into(),
         429 if !body.contains("downloaded") => "this account has reached the server's limit of changes per hour, low for new accounts and growing in their first week; upload again in an hour".into(),
         _ => format!("the server answered {status}: {body}"),
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Refusal {
+    pub why: String,
+    pub gone: Vec<OsmId>,
+    pub users: Vec<OsmId>,
+}
+
+impl From<String> for Refusal {
+    fn from(why: String) -> Refusal {
+        Refusal { why, ..Default::default() }
+    }
+}
+
+impl From<Refusal> for String {
+    fn from(r: Refusal) -> String {
+        r.why
+    }
+}
+
+impl Refusal {
+    fn read(status: u16, body: &str) -> Refusal {
+        let why = explain(status, body);
+        if status != 412 {
+            return why.into();
+        }
+        if let Some((_, used)) = body.split_once(" requires the ") {
+            let gone = ids_in(used);
+            if !gone.is_empty() {
+                return Refusal::gone(gone);
+            }
+        }
+        if let Some((deleted, by)) = body.split_once(" is still used by ").or_else(|| body.split_once(" is used in ")) {
+            let (deleted, users) = (ids_in(deleted), ids_in(by));
+            if let (Some(deleted), false) = (deleted.last(), users.is_empty()) {
+                let list = listed(&users);
+                return Refusal { why: format!("something deleted here is still used on the server ({deleted}, by {list})"), users, ..Default::default() };
+            }
+        }
+        why.into()
+    }
+
+    fn gone(gone: Vec<OsmId>) -> Refusal {
+        let list = listed(&gone);
+        Refusal { why: format!("your edits use objects that were deleted on the server ({list}); take them out or put others in their place, and upload again"), gone, ..Default::default() }
+    }
+
+    pub fn is_conflict(&self) -> bool {
+        self.why.starts_with("conflict")
+    }
+}
+
+fn listed(ids: &[OsmId]) -> String {
+    const SHOWN: usize = 5;
+    let mut list = ids.iter().take(SHOWN).map(ToString::to_string).collect::<Vec<_>>().join(", ");
+    if ids.len() > SHOWN {
+        list.push('…');
+    }
+    list
+}
+
+fn ids_in(text: &str) -> Vec<OsmId> {
+    let mut kind = None;
+    let mut out = Vec::new();
+    for word in text.split(|c: char| c.is_whitespace() || c == ',').map(|w| w.trim_end_matches('.')) {
+        match word.to_ascii_lowercase().as_str() {
+            "node" | "nodes" => kind = Some(OsmType::Node),
+            "way" | "ways" => kind = Some(OsmType::Way),
+            "relation" | "relations" => kind = Some(OsmType::Relation),
+            w => out.extend(kind.zip(w.parse().ok()).map(|(kind, id)| OsmId { kind, id })),
+        }
+    }
+    out
+}
+
+pub fn check_before(server: &Server, osc: &Prepared) -> Option<Refusal> {
+    let progress = Default::default();
+    let edited: Vec<(OsmId, u32)> = osc.0.iter().filter_map(|e| Some((e.osm_id(), e.version?))).collect();
+    let ids: Vec<OsmId> = edited.iter().map(|(id, _)| *id).collect();
+    let (now, _) = crate::api::download_by_id(server, &ids, &progress).ok()?;
+    let version = |id: OsmId| now.find(id).map(|p| now.meta(p)).filter(|m| !m.is_incomplete()).map(|m| m.version);
+    let changed: Vec<OsmId> = edited.iter().filter(|(id, v)| version(*id).is_some_and(|there| there > *v)).map(|(id, _)| *id).collect();
+    if !changed.is_empty() {
+        let list = listed(&changed);
+        return Some(format!("conflict: someone else changed or deleted {list} since you downloaded them; resolve the conflicts and upload again").into());
+    }
+    let mut used: Vec<OsmId> = Vec::new();
+    for e in &osc.0 {
+        let had: std::collections::HashSet<OsmId> = match now.find(e.osm_id()) {
+            Some(Prim::Way(w)) => now.way(w).nodes.iter().map(|&n| now.osm_id(Prim::Node(n))).collect(),
+            Some(Prim::Relation(r)) => now.relation(r).members.iter().map(|m| now.osm_id(m.prim)).collect(),
+            _ => Default::default(),
+        };
+        used.extend(e.uses().filter(|id| id.id > 0 && !had.contains(id)));
+    }
+    let edited: std::collections::HashSet<OsmId> = ids.into_iter().collect();
+    used.retain(|id| !edited.contains(id));
+    used.sort_unstable();
+    used.dedup();
+    let (there, never) = crate::api::download_by_id(server, &used, &progress).ok()?;
+    let gone: Vec<OsmId> = used.into_iter().filter(|id| never.contains(id) || there.find(*id).is_some_and(|p| there.meta(p).is_deleted())).collect();
+    (!gone.is_empty()).then(|| Refusal::gone(gone))
 }
 
 impl Client<'_> {
@@ -102,19 +206,19 @@ impl Client<'_> {
                 Ok(r) => return Ok(r),
                 Err(e) => e,
             },
-            Ok((status, text)) => return Err(PartError::Failed(explain(status, &text))),
+            Ok((status, text)) => return Err(PartError::Failed(Refusal::read(status, &text))),
             Err(e) => e,
         };
         match self.send("GET", &format!("/changeset/{changeset}/download"), None).and_then(|held| crate::osmchange::recover(&xml, &held, known)) {
             Ok(crate::osmchange::Recovered::Applied(r)) => Ok(r),
-            Ok(crate::osmchange::Recovered::NotApplied) => Err(PartError::Failed(lost)),
+            Ok(crate::osmchange::Recovered::NotApplied) => Err(PartError::Failed(lost.into())),
             _ => Err(PartError::Unsure(format!("it isn't known whether changeset {changeset} took this part, so uploading is stopped until it is checked, or new objects may be created twice ({lost})"))),
         }
     }
 }
 
 enum PartError {
-    Failed(String),
+    Failed(Refusal),
     Unsure(String),
 }
 
@@ -144,7 +248,7 @@ pub const MAX_CHANGESET: usize = 10_000;
 pub struct Uploaded {
     pub changesets: Vec<u64>,
     pub results: Vec<UploadResult>,
-    pub error: Option<String>,
+    pub error: Option<Refusal>,
     pub unsure: Option<Unsure>,
 }
 
@@ -154,9 +258,9 @@ pub struct Target {
     pub keep_open: bool,
 }
 
-pub fn upload(server: &Server, token: &str, ds: &DataSet, changes: &Changes, tags: &Tags, target: Target) -> Result<Uploaded, String> {
+pub fn upload(server: &Server, token: &str, ds: &DataSet, changes: &Changes, tags: &Tags, target: Target) -> Result<Uploaded, Refusal> {
     if changes.is_empty() {
-        return Err("nothing to upload".into());
+        return Err("nothing to upload".to_string().into());
     }
     upload_prepared(server, token, &prepare(ds, changes), tags, target, &mut |_, _| {})
 }
@@ -176,18 +280,18 @@ pub fn prepare(ds: &DataSet, changes: &Changes) -> Prepared {
     Prepared(crate::osmchange::elements(ds, changes))
 }
 
-pub fn upload_prepared(server: &Server, token: &str, osc: &Prepared, tags: &Tags, target: Target, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, String> {
+pub fn upload_prepared(server: &Server, token: &str, osc: &Prepared, tags: &Tags, target: Target, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, Refusal> {
     upload_in_parts(server, token, osc, tags, target, PART, MAX_CHANGESET, progress)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn upload_in_parts(server: &Server, token: &str, osc: &Prepared, tags: &Tags, target: Target, part: usize, max_changeset: usize, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, String> {
+fn upload_in_parts(server: &Server, token: &str, osc: &Prepared, tags: &Tags, target: Target, part: usize, max_changeset: usize, progress: &mut dyn FnMut(usize, usize)) -> Result<Uploaded, Refusal> {
     let c = Client { server, token, agent: authed_agent() };
     let elements = &osc.0;
     let total = elements.len();
     let mut up = Uploaded { changesets: Vec::new(), results: Vec::new(), error: None, unsure: None };
     let mut ids: HashMap<(mapache_core::OsmType, i64), i64> = HashMap::new();
-    let stop = |mut up: Uploaded, e: String| if up.results.is_empty() && up.unsure.is_none() { Err(e) } else { up.error = Some(e); Ok(up) };
+    let stop = |mut up: Uploaded, e: Refusal| if up.results.is_empty() && up.unsure.is_none() { Err(e) } else { up.error = Some(e); Ok(up) };
     let mut start = 0;
     let mut into = target.into;
     while start < total {
@@ -195,7 +299,7 @@ fn upload_in_parts(server: &Server, token: &str, osc: &Prepared, tags: &Tags, ta
             Some((id, used)) if used < max_changeset => (id, max_changeset - used, false),
             _ => match c.send("PUT", "/changeset/create", Some(changeset_xml(tags))).and_then(|t| t.trim().parse().map_err(|_| "the server did not return a changeset id".to_string())) {
                 Ok(id) => (id, max_changeset, true),
-                Err(e) => return stop(up, e),
+                Err(e) => return stop(up, e.into()),
             },
         };
         up.changesets.push(id);
@@ -224,7 +328,7 @@ fn upload_in_parts(server: &Server, token: &str, osc: &Prepared, tags: &Tags, ta
                         PartError::Unsure(e) => {
                             let known = known.iter().map(|&(kind, id)| mapache_core::OsmId { kind, id }.to_string()).collect();
                             up.unsure = Some(Unsure { server: server.web.clone(), changeset: id, sent: xml, known });
-                            e
+                            e.into()
                         }
                     };
                     if created && !target.keep_open {
@@ -361,7 +465,7 @@ pub(crate) mod tests {
         let m = ds2.alloc_node(LatLon::from_degrees(1.0, 2.0));
         ds2.apply_all(vec![ds2.create_edit(Prim::Node(m))]);
         let err = upload(&server, "T", &ds2, &ds2.changes(), &default_tags("x", "", false), Target::default()).unwrap_err();
-        assert!(!err.contains("isn't known"), "{err}");
+        assert!(!err.why.contains("isn't known"), "{err:?}");
     }
 
     #[test]
@@ -375,7 +479,7 @@ pub(crate) mod tests {
         let half = r#"<osmChange version="0.6"><create><node id="901" version="1" lat="1.0000000" lon="2.0000000" changeset="42"/></create></osmChange>"#;
         let (server, h) = fake_api(vec![(200, "42".into()), (0, String::new()), (200, half.into()), (200, String::new())]);
         let up = upload(&server, "T", &ds, &ds.changes(), &default_tags("x", "", false), Target::default()).unwrap();
-        assert!(up.results.is_empty() && up.error.as_deref().is_some_and(|e| e.contains("isn't known")), "{:?}", up.error);
+        assert!(up.results.is_empty() && up.error.as_ref().is_some_and(|e| e.why.contains("isn't known")), "{:?}", up.error);
         let u = up.unsure.expect("kept");
         assert_eq!((u.changeset, u.server.as_str()), (42, server.web.as_str()));
         assert!(u.sent.contains("<create>"));
@@ -395,7 +499,7 @@ pub(crate) mod tests {
         ds.apply_all(vec![ds.create_edit(mapache_core::Prim::Node(n))]);
         let (server, h) = fake_api(vec![(200, "7".into()), (409, "Version mismatch".into()), (200, String::new())]);
         let err = upload(&server, "T", &ds, &ds.changes(), &default_tags("x", "", false), Target::default()).unwrap_err();
-        assert!(err.starts_with("conflict"), "{err}");
+        assert!(err.is_conflict(), "{err:?}");
         assert!(h.join().unwrap()[2].starts_with("PUT /api/0.6/changeset/7/close"));
         assert!(!ds.changes().is_empty(), "local data untouched");
     }
@@ -457,7 +561,7 @@ pub(crate) mod tests {
             (200, String::new()),
         ]);
         let up = upload_in_parts(&server, "T", &prepare(&ds, &ds.changes()), &default_tags("x", "", false), Target::default(), 1, 10, &mut |_, _| {}).unwrap();
-        assert!(up.error.as_deref().is_some_and(|e| e.contains("missing")), "{:?}", up.error);
+        assert!(up.error.as_ref().is_some_and(|e| e.why.contains("missing")), "{:?}", up.error);
         ds.apply_upload(&up.results, "");
         assert_eq!(ds.changes().created.len(), 2, "the other two are still to upload");
         assert!(h.join().unwrap()[3].starts_with("PUT /api/0.6/changeset/5/close"));
@@ -484,6 +588,56 @@ pub(crate) mod tests {
         assert!(reqs[1].starts_with("PUT /api/0.6/changeset/8/close"), "the full one closes");
         assert!(reqs[2].starts_with("PUT /api/0.6/changeset/create"));
         assert_eq!(reqs.len(), 4, "the last one stays open: {reqs:?}");
+    }
+
+    #[test]
+    fn a_refusal_names_the_objects() {
+        let ids = |v: &[OsmId]| v.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let r = Refusal::read(412, "Precondition failed: Way -3 requires the nodes with id in 5,6, which either do not exist, or are not visible.");
+        assert_eq!((ids(&r.gone), r.users.len()), (vec!["n5".to_string(), "n6".into()], 0), "{r:?}");
+        let r = Refusal::read(412, "Relation 9 requires the ways with id in 7, 8, which either do not exist, or are not visible.");
+        assert_eq!(ids(&r.gone), ["w7", "w8"]);
+        let r = Refusal::read(412, "Precondition failed: Node 5 is still used by ways 1,2.");
+        assert_eq!((ids(&r.users), r.gone.len()), (vec!["w1".to_string(), "w2".into()], 0));
+        assert!(r.why.contains("(n5, by w1, w2)"), "{}", r.why);
+        assert_eq!(ids(&Refusal::read(412, "The relation 5 is used in relations 3.").users), ["r3"]);
+        let r = Refusal::read(412, "Something else 5");
+        assert!(r.gone.is_empty() && r.users.is_empty() && r.why.contains("Something else 5"));
+        assert!(Refusal::read(410, "The way with the id 5 has already been deleted").is_conflict());
+        assert!(Refusal::read(400, "Value has more than 255 unicode characters in Way 5").gone.is_empty());
+    }
+
+    fn a_way_with_a_node_more() -> Prepared {
+        use mapache_core::Prim;
+        let xml = r#"<osm version="0.6"><node id="1" version="1" lat="1" lon="1"/><node id="2" version="1" lat="1" lon="1.001"/><node id="3" version="1" lat="1" lon="1.002"/><way id="10" version="4"><nd ref="1"/><nd ref="2"/><tag k="highway" v="path"/></way></osm>"#;
+        let (mut ds, _) = crate::osm_xml::read(xml.as_bytes()).unwrap();
+        let nodes = [1, 2, 3].map(|n| ds.find_node(n).unwrap()).to_vec();
+        let way = ds.find_way(10).unwrap();
+        let flags = ds.meta(Prim::Way(way)).flags | mapache_core::flags::MODIFIED;
+        ds.apply_all(vec![mapache_core::Edit::WayNodes { way, nodes }, mapache_core::Edit::Flags { prim: Prim::Way(way), flags }]);
+        prepare(&ds, &ds.changes())
+    }
+
+    #[test]
+    fn the_server_is_asked_before_a_changeset_is_opened() {
+        let way = |version: u32| (200, format!(r#"<osm><way id="10" version="{version}" visible="true"><nd ref="1"/><nd ref="2"/></way></osm>"#));
+        let node = |visible: bool| (200, if visible { r#"<osm><node id="3" version="1" visible="true" lat="1" lon="1.002"/></osm>"# } else { r#"<osm><node id="3" version="2" visible="false"/></osm>"# }.to_string());
+        let ask = |answers| {
+            let (server, h) = fake_api(answers);
+            let r = check_before(&server, &a_way_with_a_node_more());
+            (r, h.join().unwrap().iter().map(|s| s.lines().next().unwrap().to_string()).collect::<Vec<_>>())
+        };
+        let (r, asked) = ask(vec![way(4), node(true)]);
+        assert_eq!(r, None);
+        assert_eq!(asked, ["GET /api/0.6/ways?ways=10 HTTP/1.1", "GET /api/0.6/nodes?nodes=3 HTTP/1.1"], "not the nodes the way has there");
+        let (r, asked) = ask(vec![way(5)]);
+        assert!(r.is_some_and(|r| r.is_conflict() && r.why.contains("w10")));
+        assert_eq!(asked.len(), 1);
+        for answer in [node(false), (404, String::new())] {
+            let (r, _) = ask(vec![way(4), answer]);
+            assert_eq!(r.unwrap().gone, [OsmId { kind: OsmType::Node, id: 3 }]);
+        }
+        assert_eq!(ask(vec![(500, String::new())]).0, None);
     }
 
     #[test]

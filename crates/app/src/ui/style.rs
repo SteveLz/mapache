@@ -20,7 +20,7 @@ pub fn apply(ctx: &egui::Context) {
     add("jetbrains-mono", include_bytes!("../../assets/fonts/JetBrainsMonoNL-Regular.ttf"));
     fonts.font_data.insert(
         "lucide".to_string(),
-        Arc::new(FontData::from_static(include_bytes!("../../assets/fonts/lucide.ttf")).tweak(egui::FontTweak {
+        Arc::new(FontData::from_static(crate::icons::LUCIDE).tweak(egui::FontTweak {
             scale: 1.1,
             y_offset_factor: 0.08,
             ..Default::default()

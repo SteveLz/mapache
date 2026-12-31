@@ -32,15 +32,20 @@ mod log_ui;
 #[cfg(target_os = "macos")]
 mod macos_open;
 mod map;
+mod kept_queries;
 mod members_list;
 mod menus;
 mod agents_ui;
 mod scripts_ui;
 mod traces_ui;
+mod translate_ui;
 #[cfg(test)]
 mod reference_doc;
+#[cfg(any(target_os = "windows", test))]
+mod key_layout;
 mod keymap;
 mod licenses_ui;
+mod query_complete;
 mod query_help;
 mod notes_ui;
 mod object_menu;
@@ -65,6 +70,7 @@ mod review;
 mod session;
 mod settings_ui;
 mod tag_hints;
+mod tag_rows;
 mod tools_ui;
 mod junction_ui;
 mod connections_ui;
@@ -150,6 +156,7 @@ fn main() -> eframe::Result {
             if std::env::var_os("MAPACHE_SCREENSHOT").is_some() {
                 cc.egui_ctx.all_styles_mut(|s| s.animation_time = 0.0);
             }
+            file_dialog::set_owner(cc);
             let app = App::new(files, cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -292,6 +299,8 @@ struct App {
     menus: Vec<menus::Menu>,
     #[cfg(target_os = "macos")]
     native_menu: menus::native::NativeMenu,
+    recent_menu: Vec<menus::RecentFile>,
+    recent_menu_stale: bool,
     show_about: bool,
     licenses: licenses_ui::Licenses,
     query_help: query_help::QueryHelp,
@@ -333,6 +342,7 @@ struct App {
     object_win: download_object_ui::ObjectWindow,
     reference_address: reference_address_ui::ReferenceAddress,
     replace_win: replace_ui::ReplaceWindow,
+    translate_win: translate_ui::TranslateWindow,
     recent: recent_selections::RecentSelections,
     wiki: wiki_ui::Wiki,
     style_catalog: styles_ui::StyleCatalog,
@@ -366,7 +376,7 @@ struct App {
 }
 
 fn menu_ids(menus: &[menus::Menu]) -> Vec<String> {
-    menus.iter().flat_map(|m| &m.entries).filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.clone()) } else { None }).chain(["app.settings".to_string()]).collect()
+    menus.iter().flat_map(|m| m.ids()).map(str::to_string).chain(["app.settings".to_string()]).collect()
 }
 
 type ToolEntry = (String, String, Option<String>, &'static str);
@@ -441,6 +451,8 @@ impl App {
         let opened_with_files = !files.is_empty();
         let settings = mapache_editor::config::Settings::load();
         i18n::set(i18n::resolve(&settings.language));
+        let mut translate_win = translate_ui::TranslateWindow::default();
+        translate_win.language_set(i18n::own::folder().as_deref());
         let mut editor = Editor::for_user(i18n::current());
         mapache_modules::register(&mut editor, &settings, mapache_modules::chosen(&settings));
         imagery::set_from_modules(&editor.module_imagery());
@@ -512,6 +524,8 @@ impl App {
             menus,
             #[cfg(target_os = "macos")]
             native_menu,
+            recent_menu: Vec::new(),
+            recent_menu_stale: true,
             show_about: false,
             licenses: Default::default(),
             query_help: Default::default(),
@@ -551,6 +565,7 @@ impl App {
             object_win: Default::default(),
             reference_address: Default::default(),
             replace_win: Default::default(),
+            translate_win,
             recent: Default::default(),
             wiki: Default::default(),
             style_catalog: Default::default(),
@@ -934,6 +949,15 @@ impl App {
         r
     }
 
+    fn upload_refused(&mut self, target: Option<u64>, msg: String, refusal: mapache_io::upload::Refusal) {
+        if refusal.is_conflict() {
+            self.check_conflicts_of(target);
+        } else if let Some((uid, generation)) = target.and_then(|uid| self.editor.with_layer(uid, |ed| ed.layer().map(|l| (uid, l.ds.generation())))).flatten() {
+            self.review.refused = Some(review::Refused { layer: uid, generation, msg: msg.trim_start_matches("⚠ ").to_string(), refusal });
+        }
+        self.set_status(msg);
+    }
+
     fn start_upload(&mut self) {
         if self.loading.is_some() || !self.open_queue.is_empty() {
             self.set_status(tr("⚠ Wait for the download or task in progress to finish before uploading").into());
@@ -957,7 +981,10 @@ impl App {
             p["account"] = json!(u);
         }
         match self.editor.plan_upload(&p) {
-            Ok(u) => self.queue_job(Job::Upload(u)),
+            Ok(u) => {
+                self.review.refused = None;
+                self.queue_job(Job::Upload(u));
+            }
             Err(e) => self.set_status(trf("⚠ Can't upload: {why}", &[("why", &i18n::tr_msg(&e))])),
         }
     }
@@ -1601,13 +1628,11 @@ impl App {
                     self.save_settings();
                     match outcome.error {
                         None => self.review.uploaded(),
-                        Some(e) => {
+                        Some(refusal) => {
                             self.handle_events();
-                            let msg = i18n::trnf("⚠ Uploaded {n} change, then the upload stopped ({e}). The rest is still to upload.", "⚠ Uploaded {n} changes, then the upload stopped ({e}). The rest is still to upload.", outcome.uploaded, &[("e", &i18n::tr_msg(&e))]);
-                            if e.starts_with("conflict") {
-                                self.check_conflicts_of(target);
-                            }
-                            self.set_status(msg);
+                            let e = &refusal.why;
+                            let msg = i18n::trnf("⚠ Uploaded {n} change, then the upload stopped ({e}). The rest is still to upload.", "⚠ Uploaded {n} changes, then the upload stopped ({e}). The rest is still to upload.", outcome.uploaded, &[("e", &i18n::tr_msg(e))]);
+                            self.upload_refused(target, msg, refusal);
                         }
                     }
                 } else if let Some(u) = unsure
@@ -1615,6 +1640,10 @@ impl App {
                 {
                     self.set_status(trf("⚠ settings not saved ({e})", &[("e", &e)]));
                 }
+            }
+            Ok(loader::Done::Refused(refusal)) => {
+                let msg = trf("⚠ Can't upload: {why}", &[("why", &i18n::tr_msg(&refusal.why))]);
+                self.upload_refused(target, msg, refusal);
             }
             Ok(loader::Done::Imported(path)) => self.open_file(path),
             Ok(loader::Done::StyleInstalled { id, title, url }) => {
@@ -1645,10 +1674,6 @@ impl App {
                     self.review.open();
                     self.show_right = true;
                 }
-            }
-            Err(e) if e.starts_with("conflict") => {
-                self.warn(e);
-                self.check_conflicts_of(target);
             }
             Err(e) if e == "cancelled" => self.set_status(tr("Cancelled").into()),
             Err(e) => self.warn(e),
@@ -2502,7 +2527,7 @@ impl App {
     }
 
     fn copy_selection(&mut self, ctx: &egui::Context) {
-        if self.copy_tags(ctx) == 0 {
+        if self.copy_tags(ctx, None) == 0 {
             self.tag_clipboard = None;
             ctx.copy_text(String::new());
         }
@@ -2525,8 +2550,9 @@ impl App {
         true
     }
 
-    fn copy_tags(&mut self, ctx: &egui::Context) -> usize {
-        let Ok(v) = self.editor.run_id("data.copy_tags", Value::Null) else { return 0 };
+    fn copy_tags(&mut self, ctx: &egui::Context, keys: Option<Vec<String>>) -> usize {
+        let params = keys.map_or(Value::Null, |k| json!({ "keys": k }));
+        let Ok(v) = self.editor.run_id("data.copy_tags", params) else { return 0 };
         let text = v["text"].as_str().unwrap_or("").to_string();
         if text.is_empty() {
             return 0;
@@ -2740,6 +2766,7 @@ impl App {
                     .add_filter(tr("Reference layers (GeoJSON, KML, KMZ, Shapefile, GPX)"), REFERENCE_EXTS)
                     .pick_file()
                 {
+                    self.remember_file(&p);
                     self.queue_job(Job::Reference(p, Default::default()));
                 }
             }
@@ -2922,6 +2949,7 @@ impl App {
             "app.query_download" => self.query_win.show(),
             "app.download_object" => self.object_win.show(None),
             "app.reference_address" => self.reference_address.show(),
+            "app.translate" => self.translate_win.show(None),
             "app.add_pack" => {
                 if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Packs, rule files and preset files"), &["json", "ttl", "owl", "xml", "mapcss"]).pick_file() {
                     self.install_pack(json!({ "path": p.to_string_lossy() }));
@@ -2938,7 +2966,10 @@ impl App {
             }
             "app.copy_tags" => {
                 let ctx = self.ctx.clone();
-                match self.copy_tags(&ctx) {
+                let marked: Option<Vec<String>> = self.props.marked_tags(&ctx).map(|m| m.keys.iter().cloned().collect());
+                let some = marked.is_some();
+                match self.copy_tags(&ctx, marked) {
+                    0 if some => self.set_status(tr("The marked tags differ from one selected object to another").into()),
                     0 if self.editor.selection().len() == 1 => self.set_status(tr("The selected object has no tags").into()),
                     0 => self.set_status(tr("The selected objects share no tags").into()),
                     n => self.set_status(i18n::trn("{n} tag copied", "{n} tags copied", n)),
@@ -2947,6 +2978,7 @@ impl App {
             "app.paste_tags" => {
                 if let Some(text) = self.tag_clipboard.clone().filter(|_| !self.editor.selection().is_empty()) {
                     self.run(ActionCall::new("edit.paste_tags", json!({ "text": text })));
+                    self.props.close_type_search();
                 }
             }
             "app.paste" => self.paste_objects(true),
@@ -3031,7 +3063,13 @@ impl App {
                 }
             }
             "app.export_journal" => self.script_save.show(),
-            _ => {}
+            menus::CLEAR_RECENT => self.clear_recent_files(),
+            _ => {
+                let recent = id.strip_prefix(menus::OPEN_RECENT).and_then(|i| self.recent_menu.get(i.parse::<usize>().ok()?));
+                if let Some(path) = recent.map(|f| f.path.clone()) {
+                    self.open_file(path);
+                }
+            }
         }
     }
 
@@ -3251,7 +3289,14 @@ impl App {
             return;
         }
         if !busy && field && !self.typed_in_field {
-            let pressed = ctx.input_mut(|i| self.keymap.iter().filter(|(_, id)| id == "edit.undo" || id == "edit.redo").find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
+            let pressed = ctx.input_mut(|i| keymap::take_undo_or_redo(i, &self.keymap));
+            if let Some(id) = pressed {
+                self.dispatch(&id);
+                return;
+            }
+        }
+        if !busy && self.props.in_empty_type_search(focused) {
+            let pressed = ctx.input_mut(|i| keymap::take_paste_tags(i, &self.keymap));
             if let Some(id) = pressed {
                 self.dispatch(&id);
                 return;
@@ -3261,11 +3306,9 @@ impl App {
             return;
         }
         if self.map.is_drawing() {
-            if !cfg!(target_os = "macos") {
-                let undo = ctx.input_mut(|i| self.keymap.iter().filter(|(_, id)| id == "edit.undo" || id == "edit.redo").find(|(k, _)| i.consume_shortcut(k)).map(|(_, id)| id.clone()));
-                if let Some(id) = undo {
-                    self.dispatch(&id);
-                }
+            let pressed = ctx.input_mut(|i| keymap::take_while_drawing(i, &self.keymap, |k| self.view3d.takes_key(k)));
+            if let Some(id) = pressed {
+                self.dispatch(&id);
             }
             return;
         }
@@ -3313,6 +3356,10 @@ impl App {
             if self.under_pointer.close() {
                 return;
             }
+            if self.props.marked_tags(ctx).is_some() {
+                self.props.unmark_tags();
+                return;
+            }
             if self.last_tool.take().is_some() {
                 return;
             }
@@ -3326,6 +3373,12 @@ impl App {
             }
             if self.map.radial_at.take().is_none() && !self.editor.selection().is_empty() {
                 self.run(ActionCall::new("selection.clear", Value::Null));
+            }
+            return;
+        }
+        if self.props.marked_tags(ctx).is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace)) {
+            if let Some(call) = self.props.delete_marked_tags() {
+                self.run(call);
             }
             return;
         }
@@ -3696,7 +3749,23 @@ impl App {
     fn remember_file(&mut self, path: &std::path::Path) {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         mapache_editor::config::remember_file(&mut self.settings.recent_files, &path, cache::now(), &self.editor.server.key());
+        self.recent_menu_stale = true;
         self.save_settings();
+    }
+
+    fn clear_recent_files(&mut self) {
+        let key = self.editor.server.key();
+        self.settings.recent_files.retain(|r| !mapache_editor::config::of_server(&r.server, &key));
+        self.save_settings();
+    }
+
+    fn refresh_recent_menu(&mut self) {
+        let key = self.editor.server.key();
+        let paths: Vec<&std::path::Path> = self.settings.recent_files.iter().filter(|r| mapache_editor::config::of_server(&r.server, &key)).map(|r| r.path.as_path()).collect();
+        if self.recent_menu_stale || !paths.iter().copied().eq(self.recent_menu.iter().map(|f| f.path.as_path())) {
+            self.recent_menu = menus::recent_files(&paths);
+            self.recent_menu_stale = false;
+        }
     }
 
     fn remember_download(&mut self, action: &str, params: &Value) {
@@ -3816,10 +3885,7 @@ impl App {
                     self.settings.recent_files.retain(|r| !(r.path == p && mapache_editor::config::of_server(&r.server, &key)));
                     self.save_settings();
                 }
-                StartOut::ClearRecent => {
-                    self.settings.recent_files.retain(|r| !mapache_editor::config::of_server(&r.server, &key));
-                    self.save_settings();
-                }
+                StartOut::ClearRecent => self.clear_recent_files(),
                 StartOut::Download(d) => {
                     let area = mapache_tools::bbox_param(&d.params, "bbox").ok().flatten();
                     self.run(ActionCall::new(&d.action, d.params));
@@ -3969,6 +4035,15 @@ impl App {
             self.tools_changed();
             self.set_status(trf("{plugin} loaded again", &[("plugin", &loaded.join(", "))]));
         }
+    }
+
+    fn set_language(&mut self, lang: &'static str) {
+        i18n::set(lang);
+        self.translate_win.language_set(i18n::own::folder().as_deref());
+        self.editor.set_language(lang);
+        self.settings.language = lang.to_string();
+        self.tools_changed();
+        self.update_title();
     }
 
     fn tools_changed(&mut self) {
@@ -4384,10 +4459,13 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_os = "windows")]
+        key_layout::correct(&mut raw.events);
         self.tabs.extend(raw.events.extract_if(.., |e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. })));
     }
 
     fn on_exit(&mut self) {
+        self.translate_win.save();
         if !debug::unattended() {
             self.settings.last_work = Some(self.last_work());
             self.save_settings();
@@ -4429,6 +4507,7 @@ impl eframe::App for App {
         if (focused || !self.tag_clipboard_read) && !debug::unattended() {
             self.read_tag_clipboard();
         }
+        self.recent_menu_stale |= focused;
         if self.settings_unsaved && !ctx.input(|i| i.pointer.any_down()) {
             self.settings_unsaved = false;
             self.save_settings();
@@ -4514,6 +4593,7 @@ impl eframe::App for App {
                 Some("review") => self.run_app_command("app.review"),
                 Some("changesets") => self.changesets.open = true,
                 Some("log") => self.log_window.open = true,
+                Some("translate") => self.translate_win.show(std::env::var("MAPACHE_TRANSLATE_SEARCH").ok()),
                 Some("agents") => self.settings_win.show_section("automation"),
                 Some("imagery-offsets") => self.debug.offsets_pending = true,
                 Some("view") => self.outliner.tab = outliner::Tab::View,
@@ -4618,13 +4698,15 @@ impl eframe::App for App {
             let states: rustc_hash::FxHashMap<&str, bool> = self
                 .menus
                 .iter()
-                .flat_map(|m| &m.entries)
-                .filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.as_str()) } else { None })
+                .flat_map(|m| m.ids())
                 .map(|id| (id, self.can_run(id)))
                 .collect();
             self.native_menu.sync_enabled(|id| states.get(id).is_none_or(|on| *on));
             self.native_menu.sync_checked(|id| self.toggle_state(id));
         }
+        self.refresh_recent_menu();
+        #[cfg(target_os = "macos")]
+        self.native_menu.sync_recent(&self.recent_menu);
         ui::escape_on_top(&ctx, !self.palette.open && !self.settings_win.capturing());
         self.handle_keys(&ctx);
         self.update_preview();
@@ -4633,7 +4715,7 @@ impl eframe::App for App {
         let mut menu_click: Option<String> = None;
         let top_panel = egui::Panel::top("top").frame(theme::panel_frame(ui.style()).inner_margin(egui::Margin::symmetric(theme::MARGIN as i8, theme::space::S as i8))).show(ui, |ui| {
             if !cfg!(target_os = "macos") {
-                menu_click = menus::egui_bar(ui, &self.menus, |id| self.can_run(id), |id| self.toggle_state(id));
+                menu_click = menus::egui_bar(ui, &self.menus, &self.recent_menu, |id| self.can_run(id), |id| self.toggle_state(id));
             }
             ui.horizontal(|ui| {
                 let key_tip = keymap::with_key;
@@ -5603,6 +5685,17 @@ impl eframe::App for App {
         if let Some(c) = self.replace_win.ui(&ctx, &mut self.editor) {
             calls.push(c);
         }
+        match self.translate_win.ui(&ctx) {
+            Some(translate_ui::Out::Language(lang)) => {
+                self.set_language(lang);
+                self.save_settings();
+            }
+            Some(translate_ui::Out::Written) => {
+                self.tools_changed();
+                self.update_title();
+            }
+            None => {}
+        }
         let query_server = self.editor.query_server();
         if let Some(run) = self.query_win.ui(&ctx, area, from_rect, &query_server) {
             if from_rect {
@@ -6056,13 +6149,8 @@ impl eframe::App for App {
                     }
                     settings_ui::Out::SetModule(id, on) => self.set_module(id, on),
                     settings_ui::Out::Plugins(out) => self.plugins_out(out),
-                    settings_ui::Out::SetLanguage(lang) => {
-                        i18n::set(lang);
-                        self.editor.set_language(lang);
-                        self.settings.language = lang.to_string();
-                        self.tools_changed();
-                        self.update_title();
-                    }
+                    settings_ui::Out::SetLanguage(lang) => self.set_language(lang),
+                    settings_ui::Out::Translate => self.run_app_command("app.translate"),
                     settings_ui::Out::SetStartWindow(on) => {
                         self.settings.start_window_off = !on;
                         self.save_settings();

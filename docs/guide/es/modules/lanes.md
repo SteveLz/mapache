@@ -64,7 +64,10 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   flechas de giro, marcarlo como carril bus, indicar qué otros vehículos
   pueden usarlo, fijar su anchura o permitir cambios de carril **A la
   izquierda** o **A la derecha**. Haz clic en **Toda la vía** (o de
-  nuevo en el carril) para volver a los campos de la calle completa.
+  nuevo en el carril) para volver a los campos de la calle completa. Si
+  la calle lo indica una sola vez para todos sus carriles (`change=no`, o
+  `change:forward` y `change:backward`), se queda así hasta que cambies
+  un carril: entonces se escribe carril a carril (`change:lanes`).
 - **Calles solo para autobuses**: si las etiquetas de la calle la cierran
   al tráfico general y dejan pasar a los autobuses (`access=no` o
   `motor_vehicle=no` con `bus` o `psv`), o es una `highway=busway`, todos
@@ -80,6 +83,18 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   Etiquetados solo con `bus`, o con `taxi=no`, dicen «BUS». En un tramo
   demasiado corto para las dos palabras, incluso más pequeñas, el mapa
   muestra «BUS».
+- **Flechas de giro solo para algunos vehículos**: donde los autobuses, los
+  taxis o las bicis pueden ir por donde el resto del carril no
+  (`turn:bus:lanes`, `turn:psv:lanes`, `turn:taxi:lanes`,
+  `turn:bicycle:lanes`), una flecha más pequeña detrás de la del carril,
+  cerca del cruce, indica por dónde pueden ir además, con «BUS», «TAXI» o
+  una bici. Si no pueden hacer todos los giros del carril, lleva todos los
+  suyos. También está en el esquema, que lo dice con palabras al pasar el
+  puntero por el carril. Para cambiarlas, haz clic en el carril y elige el
+  vehículo en **Flechas para**: los botones ponen entonces las flechas de
+  ese vehículo, que empiezan siendo las del carril. **Sin flechas propias**
+  le deja otra vez las de los demás. Siguen a su carril cuando añades o
+  quitas carriles.
 - **Carriles bici entre los demás**: `lanes` no cuenta los carriles
   bici, pero las etiquetas que van carril por carril sí (`lanes=3` con
   `turn:lanes=left|through|through|right` y
@@ -204,7 +219,8 @@ El módulo de carriles comprueba:
   los coches (carriles bici o de motos).
 - Sumas de carriles por sentido que no coinciden con `lanes`.
 - Más de 50 carriles: un número así no se lee.
-- Valores desconocidos en flechas de giro.
+- Valores desconocidos en flechas de giro, también en las de solo algunos
+  vehículos (`turn:bus:lanes`).
 - Claves direccionales usadas en vías de sentido único (salvo si tienen
   carriles en contra de su tráfico), o `turn:lanes` sin dirección en vías de doble sentido.
 - Nodos de bordillo desalineados en pasos peatonales (con corrección de

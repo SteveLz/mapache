@@ -96,7 +96,7 @@ fn check_lanes(ds: &DataSet, w: WayIdx, out: &mut Vec<Issue>) {
                 continue;
             };
             let (code, message) = match prefix.as_str() {
-                "turn" => ("ln_turn_count", "Turn arrows for another number of lanes"),
+                q if tags::is_turn(q) => ("ln_turn_count", "Turn arrows for another number of lanes"),
                 "bus" | "psv" => ("ln_bus_count", "Bus lanes said for another number of lanes"),
                 q if tags::is_access(q) => ("ln_access_count", "Access said for another number of lanes"),
                 _ => ("ln_values_count", "Values by lane for another number of lanes"),
@@ -108,7 +108,7 @@ fn check_lanes(ds: &DataSet, w: WayIdx, out: &mut Vec<Issue>) {
             out.push(issue(Severity::Warning, "ln_lanes_differ", "Lane tags that disagree on how many lanes there are", detail, p, None).on_key(key));
         }
     }
-    for (k, v) in ds.tag_pairs(p).filter(|(k, _)| k.starts_with("turn:lanes")) {
+    for (k, v) in ds.tag_pairs(p).filter(|(k, _)| k.split_once(":lanes").is_some_and(|(prefix, _)| tags::is_turn(prefix))) {
         if let Some(bad) = v.split(['|', ';']).map(str::trim).find(|t| !tags::known_turn(t)) {
             out.push(issue(Severity::Warning, "ln_turn_value", "Unknown turn arrow", format!("{k}: {bad}"), p, None).on_key(k));
         }
@@ -169,6 +169,10 @@ mod tests {
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "3"), ("bus:lanes", "yes|designated")]), ["ln_bus_count"]);
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "3"), ("hgv:lanes", "|no")]), ["ln_access_count"]);
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("turn:lanes", "left|up")]), ["ln_turn_value"]);
+        let own = |v| codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("turn:lanes", "through|right"), ("turn:psv:lanes", v)]);
+        assert!(own("through|through;right").is_empty() && own("|through").is_empty());
+        assert_eq!(own("through|up"), ["ln_turn_value"]);
+        assert_eq!(own("through|through|right"), ["ln_turn_count"]);
         assert!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "4"), ("turn:lanes", "reverse;left|slide_left|slide_right;through|merge_to_left;none")]).is_empty());
         assert_eq!(codes(&[("highway", "primary"), ("oneway", "yes"), ("lanes:forward", "2")]), ["ln_oneway_directional"]);
         assert!(codes(&[("highway", "secondary"), ("oneway", "yes"), ("lanes", "4"), ("lanes:forward", "3"), ("lanes:psv:backward", "1"), ("turn:lanes:forward", "left|left;through|through")]).is_empty());

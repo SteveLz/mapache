@@ -1,5 +1,5 @@
 use eframe::egui::{self, Color32, RichText, Vec2};
-use mapache_core::{Changes, DataSet, Prim};
+use mapache_core::{Changes, DataSet, OsmId, Prim};
 use mapache_editor::review::{ChangeItem, ChangeKind, Review};
 use mapache_editor::{ActionCall, Editor};
 use mapache_io::upload_limit::Allowance;
@@ -154,6 +154,50 @@ pub struct ReviewPanel {
     pub upload_into: Option<u64>,
     pub upload_as: Option<String>,
     keep_open: bool,
+    pub refused: Option<Refused>,
+}
+
+pub struct Refused {
+    pub layer: u64,
+    pub generation: u64,
+    pub msg: String,
+    pub refusal: mapache_io::upload::Refusal,
+}
+
+impl Refused {
+    fn stands(&self, l: &mapache_editor::Layer) -> bool {
+        let (r, ds) = (&self.refusal, &l.ds);
+        if self.layer != l.uid {
+            return false;
+        }
+        let there = |id: &OsmId| ds.find(*id).is_some_and(|p| ds.is_live(p));
+        let seen_to = match (r.gone.is_empty(), r.users.is_empty()) {
+            (false, _) => !r.gone.iter().any(there),
+            (_, false) => r.users.iter().all(there),
+            _ => false,
+        };
+        self.generation == ds.generation() || !seen_to
+    }
+
+    fn ui(&self, ui: &mut egui::Ui, l: &mapache_editor::Layer, busy: bool, out: &mut Vec<Out>) {
+        let ids = |ids: &[OsmId]| ids.iter().map(ToString::to_string).collect::<Vec<_>>();
+        crate::ui::alert_card(ui, crate::ui::Status::Error, |ui| {
+            crate::ui::notice_raw(ui, crate::ui::Status::Error, &self.msg);
+            let r = &self.refusal;
+            let here: Vec<OsmId> = r.gone.iter().copied().filter(|id| l.ds.find(*id).is_some_and(|p| l.ds.is_live(p))).collect();
+            if !here.is_empty() && ui.button(icons::with("mouse-pointer-click", tr("Select them"))).clicked() {
+                out.push(Out::Call(ActionCall::new("selection.set", json!({ "ids": ids(&here) }))));
+                out.push(Out::App("view.zoom_selection"));
+                out.push(Out::App("app.review_close"));
+            }
+            if !r.users.is_empty() {
+                let tip = tr("Brings what still uses it into this layer. The issue it leaves here has a button to take the deleted object out");
+                if ui.add_enabled(!busy, egui::Button::new(icons::with("cloud-download", tr("Download what uses it")))).on_hover_text(tip).clicked() {
+                    out.push(Out::Call(ActionCall::new("osm.download_object", json!({ "ids": ids(&r.users), "members": false }))));
+                }
+            }
+        });
+    }
 }
 
 pub enum Out {
@@ -338,6 +382,7 @@ impl ReviewPanel {
     }
 
     pub fn uploaded(&mut self) {
+        self.refused = None;
         self.comment_edited = false;
         self.key = None;
     }
@@ -603,6 +648,10 @@ impl ReviewPanel {
             });
             ui.separator();
             ui.vertical(|ui| {
+                if let Some(r) = self.refused.as_ref().filter(|r| r.stands(l)) {
+                    r.ui(ui, l, acc.busy, &mut out);
+                    ui.add_space(crate::theme::space::M);
+                }
                 if let Some(b) = &acc.blocker {
                     let red = ink(ui, DELETED);
                     let frame = crate::theme::block_frame(ui).stroke(egui::Stroke::new(1.0, red));
@@ -903,6 +952,32 @@ fn task_row(ui: &mut egui::Ui, ds: &mapache_core::DataSet, task: &mapache_editor
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_stands_until_seen_to() {
+        let mut e = Editor::new();
+        e.run_id("file.new", json!({})).unwrap();
+        let node = |e: &mut Editor| {
+            e.run_id("draw.node", json!({ "lat": 0.0, "lon": 0.0, "tags": { "amenity": "bench" } })).unwrap();
+            let l = e.layer().unwrap();
+            l.ds.osm_id(l.selection()[0])
+        };
+        let used = node(&mut e);
+        let l = e.layer().unwrap();
+        let refused = |gone: Vec<OsmId>, users: Vec<OsmId>| Refused { layer: l.uid, generation: l.ds.generation(), msg: String::new(), refusal: mapache_io::upload::Refusal { why: String::new(), gone, users } };
+        let (gone, plain) = (refused(vec![used], Vec::new()), refused(Vec::new(), Vec::new()));
+        let users = refused(Vec::new(), vec!["w5".parse().unwrap()]);
+        let known = refused(Vec::new(), vec![used]);
+        assert!([&gone, &plain, &users, &known].iter().all(|r| r.stands(l)));
+        assert!(!Refused { layer: l.uid + 1, ..refused(Vec::new(), Vec::new()) }.stands(l), "another layer's");
+        node(&mut e);
+        let l = e.layer().unwrap();
+        assert!(gone.stands(l) && plain.stands(l) && users.stands(l));
+        assert!(!known.stands(l), "downloaded");
+        e.run_id("selection.set", json!({ "ids": [used.to_string()] })).unwrap();
+        e.run_id("tool.delete", json!({})).unwrap();
+        assert!(!gone.stands(e.layer().unwrap()), "taken out");
+    }
 
     #[test]
     fn imagery_joins_the_source_once() {

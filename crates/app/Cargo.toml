@@ -66,5 +66,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # as eframe's window has it; the same winit as eframe's.
 winit = { version = "0.30", default-features = false }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+# Which letter a key has on the user's keyboard (`key_layout`).
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
 [dev-dependencies]
 mapache-core = { workspace = true, features = ["testkit"] }

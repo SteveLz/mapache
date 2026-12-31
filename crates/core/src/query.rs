@@ -294,6 +294,11 @@ fn raw_words(s: &str) -> Vec<String> {
     out
 }
 
+pub fn last_word(s: &str) -> Option<&str> {
+    let word = raw_words(s).pop()?;
+    s.ends_with(&word).then(|| &s[s.len() - word.len()..])
+}
+
 fn unquote(s: &str) -> String {
     s.replace('"', "")
 }
@@ -532,7 +537,7 @@ impl Term {
     }
 }
 
-fn written(s: &str) -> String {
+pub fn written(s: &str) -> String {
     if s.is_empty() || s.contains(|c: char| c.is_whitespace() || "\"|=~<>!*".contains(c)) { format!("\"{s}\"") } else { s.to_string() }
 }
 
@@ -932,6 +937,13 @@ out meta;"#
         assert!(got.contains(&Prim::Node(n[0])) && got.contains(&Prim::Way(road)) && got.contains(&Prim::Node(p)));
         assert!(!got.contains(&Prim::Way(other)) && !got.contains(&Prim::Node(n[2])));
         assert_eq!(Query::parse("new").unwrap().run(&ds), [Prim::Node(p)]);
+    }
+
+    #[test]
+    fn the_word_being_written() {
+        for (s, word) in [("", None), ("a ", None), ("a b", Some("b")), ("a -na", Some("-na")), ("name=\"Calle M", Some("name=\"Calle M")), ("name=\"x ", Some("name=\"x ")), ("name=\"x\" ", None), ("a ref~/^A /", Some("ref~/^A /")), ("ñ é", Some("é"))] {
+            assert_eq!(last_word(s), word, "{s:?}");
+        }
     }
 
     #[test]

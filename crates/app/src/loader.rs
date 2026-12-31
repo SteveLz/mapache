@@ -123,6 +123,7 @@ pub enum Done {
     ReferenceFrom { url: String, data: VectorLayer, name: Option<String>, site: Option<String> },
     SignedIn(mapache_editor::Account, Option<mapache_editor::Account>),
     Uploaded { total: usize, sent: mapache_io::upload::Uploaded, server: String, user: String },
+    Refused(mapache_io::upload::Refusal),
     Conflicts(Box<mapache_io::conflicts::Fetched>),
     History(mapache_core::OsmId, Result<Vec<mapache_io::history::Version>, String>),
     JosmRules(usize, usize),
@@ -261,8 +262,10 @@ impl Loading {
         let name = trf("Uploading to {server}", &[("server", &tr(&server.name))]);
         spawn(name, Kind::Upload, ctx, move |progress, _| {
             progress.total.store(u.total as u64, Ordering::Relaxed);
-            let sent = u.send(&mut |done, _| progress.read.store(done as u64, Ordering::Relaxed))?;
-            Ok(Done::Uploaded { total: u.total, sent, server: server.web, user: u.account.user })
+            Ok(match u.send(&mut |done, _| progress.read.store(done as u64, Ordering::Relaxed)) {
+                Ok(sent) => Done::Uploaded { total: u.total, sent, server: server.web, user: u.account.user },
+                Err(refusal) => Done::Refused(refusal),
+            })
         })
     }
 

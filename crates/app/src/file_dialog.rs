@@ -1,10 +1,21 @@
+use std::cell::RefCell;
 use std::path::PathBuf;
+
+thread_local! {
+    static OWNED: RefCell<rfd::FileDialog> = RefCell::new(rfd::FileDialog::new());
+}
+
+pub fn set_owner(window: &eframe::CreationContext) {
+    if cfg!(target_os = "windows") {
+        OWNED.set(rfd::FileDialog::new().set_parent(window));
+    }
+}
 
 pub struct FileDialog(rfd::FileDialog);
 
 impl FileDialog {
     pub fn new() -> Self {
-        FileDialog(rfd::FileDialog::new())
+        FileDialog(OWNED.with_borrow(Clone::clone))
     }
 
     pub fn add_filter(self, name: impl Into<String>, extensions: &[impl ToString]) -> Self {

@@ -143,7 +143,8 @@
       "profile": "https://github.com/pyrog",
       "contributions": [
         "ideas",
-        "bug"
+        "bug",
+        "translation"
       ]
     },
     {
@@ -255,6 +256,33 @@
       "name": "soba-n",
       "avatar_url": "https://avatars.githubusercontent.com/u/288570736?v=4",
       "profile": "https://github.com/soba-n-256",
+      "contributions": [
+        "translation"
+      ]
+    },
+    {
+      "login": "Cengerel",
+      "name": "Amphibious",
+      "avatar_url": "https://avatars.githubusercontent.com/u/98550680?v=4",
+      "profile": "https://github.com/Cengerel",
+      "contributions": [
+        "ideas"
+      ]
+    },
+    {
+      "login": "lordsutch",
+      "name": "Chris Lawrence",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2024917?v=4",
+      "profile": "https://github.com/lordsutch",
+      "contributions": [
+        "ideas"
+      ]
+    },
+    {
+      "login": "schenklklopfer",
+      "name": "schenklklopfer",
+      "avatar_url": "https://avatars.githubusercontent.com/u/6595165?v=4",
+      "profile": "https://github.com/schenklklopfer",
       "contributions": [
         "translation"
       ]

@@ -72,7 +72,7 @@ pub fn no_obj(_: &str, _: &[Val]) -> Option<Val> {
 }
 
 pub const FUNCTIONS: &[&str] = &[
-    "tag", "prop", "has_tag_key", "number_of_tags", "concat", "cond", "any", "coalesce", "max", "min", "mod", "num", "to_float", "to_double", "to_int", "round", "str", "tr", "upper", "lower", "trim", "URL_decode", "regexp_match", "get", "split", "count", "uniq_list", "join_list", "tag_regex", "siunit_length", "eval", "println", "replace", "length", "equal", "not", "boolean", "CRC32_checksum",
+    "tag", "prop", "has_tag_key", "number_of_tags", "concat", "cond", "any", "coalesce", "max", "min", "mod", "num", "to_float", "to_double", "to_int", "round", "str", "tr", "upper", "lower", "trim", "URL_decode", "regexp_match", "get", "split", "count", "uniq_list", "join_list", "tag_regex", "siunit_length", "eval", "println", "replace", "length", "equal", "not", "boolean", "CRC32_checksum", "JOSM_pref",
 ];
 
 const NULLABLE: &[&str] = &["any", "coalesce", "concat", "cond", "tr", "println", "max", "min", "parent_osm_primitives"];
@@ -341,6 +341,7 @@ pub fn eval(e: &Expr, cx: &Ctx) -> Val {
                         v.get(2).cloned().unwrap_or(Val::Null)
                     }
                 }
+                "JOSM_pref" => v.get(1).cloned().unwrap_or(Val::Null),
                 "any" | "coalesce" => v.into_iter().find(|x| !x.is_null()).unwrap_or(Val::Null),
                 "max" => v.iter().filter_map(Val::num).reduce(f64::max).map_or(Val::Null, Val::Num),
                 "min" => v.iter().filter_map(Val::num).reduce(f64::min).map_or(Val::Null, Val::Num),

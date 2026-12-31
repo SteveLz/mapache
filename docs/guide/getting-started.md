@@ -54,7 +54,8 @@ When Mapache launches, the **Start Window** helps you jump right in:
   saved sessions (`.mapache` files that bundle all layers, edits,
   imagery, and view into one file), or re-download a recent area with a
   single click. Each server keeps its own history. While the lists are
-  still empty, **Open…** and **Download Area…** get you started.
+  still empty, **Open…** and **Download Area…** get you started. Recent
+  files and sessions are also in **File → Open Recent**.
 - **What's new and tips**: highlights changes the first time you open a
   new release, shows a quick mapping tip, and reminds you whenever
   uploads are pointed at the development server (or an alternate map).

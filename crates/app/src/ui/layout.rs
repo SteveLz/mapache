@@ -77,6 +77,15 @@ pub fn scroll<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     Scroll::vertical().show(ui, add).inner
 }
 
+pub fn menu_scroll<R>(ui: &mut egui::Ui, room: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let frame = egui::Frame::popup(ui.style()).total_margin().sum().y;
+    let scroll = &mut ui.spacing_mut().scroll;
+    scroll.dormant_handle_opacity = scroll.active_handle_opacity;
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    ui.set_max_height((room - frame - space::S).max(ROW));
+    Scroll::vertical().auto_shrink([true, true]).show(ui, add).inner
+}
+
 pub fn virtual_rows(ui: &mut egui::Ui, row_h: f32, n: usize, row: impl FnMut(&mut egui::Ui, usize)) {
     virtual_rows_to(ui, row_h, n, None, row);
 }
@@ -163,6 +172,8 @@ pub fn table(ui: &mut egui::Ui, id: &str, cols: &[Col], header: &[String], rows:
     }
 }
 
+const TALLER_STEPS: u8 = 3;
+
 pub fn contained<R>(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     if ui.is_sizing_pass() {
         return add(ui);
@@ -175,8 +186,26 @@ pub fn contained<R>(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::U
         let clip = egui::Rect::from_x_y_ranges(room.x_range(), ui.clip_rect().y_range());
         child.set_clip_rect(clip.intersect(ui.clip_rect()));
     }
+    let id_y = id.with("height");
+    let (excess_was, steps, was_y): (f32, u8, f32) = ui.data(|d| d.get_temp(id_y)).unwrap_or_default();
+    if steps == TALLER_STEPS {
+        let clip = egui::Rect::from_x_y_ranges(child.clip_rect().x_range(), room.y_range());
+        child.set_clip_rect(clip.intersect(child.clip_rect()));
+    }
     let r = add(&mut child);
     let used = child.min_rect();
+    let excess = used.max.y - room.max.y;
+    let as_before = excess > 0.5 && (excess - excess_was).abs() < 0.5;
+    let steps_now = match steps {
+        TALLER_STEPS if as_before => TALLER_STEPS,
+        TALLER_STEPS => 0,
+        n if as_before && room.height() > was_y + 0.5 => n + 1,
+        _ => 0,
+    };
+    if steps_now == TALLER_STEPS && steps < TALLER_STEPS && cfg!(debug_assertions) {
+        crate::log::write(&format!("ui: something in {name} wants {excess:.0} more than its height, whatever the height; cut to it"));
+    }
+    ui.data_mut(|d| d.insert_temp(id_y, (excess, steps_now, room.height())));
     let wider = used.max.x > room.max.x + 0.5;
     let caught = !runaway && wider && widened && room.width() > was + 0.5;
     let runaway = runaway || caught;
@@ -184,8 +213,9 @@ pub fn contained<R>(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::U
         crate::log::write(&format!("ui: something in {name} wants {:.0} more than its room, whatever the room; cut to it", used.max.x - room.max.x));
     }
     ui.data_mut(|d| d.insert_temp(id, (wider && !runaway, runaway, room.width())));
+    let bottom = if steps_now == TALLER_STEPS { room.max.y.max(used.min.y) } else { used.max.y };
     let right = if runaway { used.max.x.min(room.max.x).max(used.min.x) } else { used.max.x };
-    ui.advance_cursor_after_rect(egui::Rect::from_min_max(used.min, egui::pos2(right, used.max.y)));
+    ui.advance_cursor_after_rect(egui::Rect::from_min_max(used.min, egui::pos2(right, bottom)));
     r
 }
 
@@ -280,6 +310,52 @@ mod tests {
             window.push(w);
         }
         (panel, window)
+    }
+
+    fn heights(resizable: bool, frames: usize, mut add: impl FnMut(&mut egui::Ui, usize)) -> Vec<f32> {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        (0..frames)
+            .map(|frame| {
+                let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 2000.0))), ..Default::default() };
+                let mut h = 0.0;
+                let mut out = ctx.run_ui(input, |ui| {
+                    let w = crate::ui::window(ui.ctx(), "square", "Tall", egui::Id::unique("tall_window")).default_size([300.0, 300.0]).resizable(resizable);
+                    h = w.show(ui.ctx(), |ui| add(ui, frame)).map_or(0.0, |r| r.response.rect.height());
+                });
+                out.textures_delta.clear();
+                h
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_tall_list_does_not_make_its_window_taller() {
+        let tall = |ui: &mut egui::Ui, _: usize| {
+            let size = egui::vec2(50.0, ui.available_height() + 20.0);
+            ui.allocate_exact_size(size, egui::Sense::hover());
+        };
+        let h = heights(true, 40, tall);
+        assert_eq!(h[10], h[39], "it grew: {h:?}");
+        assert!(h[39] < h[0] + 120.0, "{h:?}");
+    }
+
+    #[test]
+    fn a_window_grows_with_what_it_shows() {
+        for resizable in [true, false] {
+            let block = |ui: &mut egui::Ui, height: f32| {
+                ui.allocate_exact_size(egui::vec2(50.0, height), egui::Sense::hover());
+            };
+            let h = heights(resizable, 30, |ui, f| block(ui, if f < 10 { 100.0 } else { 900.0 }));
+            assert!(h[29] > 900.0, "resizable {resizable}: {h:?}");
+            let h = heights(resizable, 60, |ui, f| block(ui, 100.0 + 7.0 * f.min(50) as f32 + (f.min(50) * f.min(50)) as f32 / 5.0));
+            assert!(h[59] > 950.0, "resizable {resizable}, little by little: {h:?}");
+        }
+        let h = heights(true, 60, |ui, f| {
+            let height = if f < 30 { ui.available_height() + 20.0 } else { 1200.0 };
+            ui.allocate_exact_size(egui::vec2(50.0, height), egui::Sense::hover());
+        });
+        assert!(h[59] > 1200.0, "after being cut: {h:?}");
     }
 
     #[test]

@@ -65,6 +65,26 @@ pub fn row_with(ui: &mut egui::Ui, opts: RowOpts) -> (egui::Rect, egui::Response
     (rect, resp)
 }
 
+pub fn paint_star(ui: &egui::Ui, center: egui::Pos2, color: egui::Color32, solid: bool) {
+    let galley = ui.painter().layout_no_wrap(crate::icons::icon("star"), egui::FontId::proportional(size::ROW_ICON), color);
+    let at = center - galley.size() / 2.0;
+    if solid {
+        const CORNERS: [[f32; 2]; 10] = [[12.0, 2.0], [15.1, 8.3], [22.0, 9.3], [17.0, 14.1], [18.2, 21.0], [12.0, 17.8], [5.8, 21.0], [7.0, 14.1], [2.0, 9.3], [8.9, 8.3]];
+        let ink = galley.mesh_bounds.translate(at.to_vec2());
+        let point = |[x, y]: [f32; 2]| egui::pos2(egui::lerp(ink.x_range(), (x - 1.0) / 22.0), egui::lerp(ink.y_range(), (y - 1.0) / 21.0));
+        let mut fill = egui::Mesh::default();
+        fill.colored_vertex(point([12.0, 12.5]), color);
+        for c in CORNERS {
+            fill.colored_vertex(point(c), color);
+        }
+        for i in 0..10 {
+            fill.add_triangle(0, i + 1, (i + 1) % 10 + 1);
+        }
+        ui.painter().add(egui::Shape::mesh(fill));
+    }
+    ui.painter().galley(at, galley, color);
+}
+
 pub fn row(ui: &mut egui::Ui, h: f32, selected: bool) -> (egui::Rect, egui::Response) {
     row_with(ui, RowOpts::new(h).selected(selected))
 }

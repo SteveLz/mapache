@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+pub const LUCIDE: &[u8] = include_bytes!("../assets/fonts/lucide.ttf");
 const TABLE: &str = include_str!("../assets/fonts/lucide-codepoints.txt");
 
 fn table() -> &'static HashMap<&'static str, char> {
@@ -72,6 +73,50 @@ fn key_symbol(name: &str) -> &str {
 
 pub fn app_icon() -> (Vec<u8>, u32, u32) {
     cut_logo(512)
+}
+
+#[cfg(any(target_os = "macos", test))]
+pub const MENU_IMAGE_PX: u32 = 36;
+
+#[cfg(any(target_os = "macos", test))]
+pub fn menu_images<'a>(names: impl IntoIterator<Item = &'a str>) -> HashMap<&'a str, Vec<u8>> {
+    use eframe::egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, epaint};
+    use epaint::text::{Fonts, TextOptions};
+    const POINTS: f32 = 16.0;
+    const SCALE: f32 = 2.0;
+    let mut font = FontDefinitions::empty();
+    font.font_data.insert("lucide".into(), std::sync::Arc::new(FontData::from_static(LUCIDE)));
+    font.families.insert(FontFamily::Proportional, vec!["lucide".into()]);
+    font.families.insert(FontFamily::Monospace, vec!["lucide".into()]);
+    let options = TextOptions { color_transfer_function: epaint::FontColorTransferFunction::Off, font_hinting: false, subpixel_binning: false, ..Default::default() };
+    let mut fonts = Fonts::new(options, font);
+    let mut view = fonts.with_pixels_per_point(SCALE);
+    let drawn: Vec<_> = names
+        .into_iter()
+        .filter(|n| !icon(n).is_empty())
+        .map(|n| (n, view.layout_no_wrap(icon(n), FontId::proportional(POINTS), Color32::WHITE)))
+        .collect();
+    let atlas = view.image();
+    let side = MENU_IMAGE_PX as usize;
+    drawn
+        .into_iter()
+        .filter_map(|(name, galley)| {
+            let glyph = *galley.rows.first()?.glyphs.first()?;
+            let uv = glyph.uv_rect;
+            let place = |pos: f32, size: f32| ((side as f32 - size * SCALE) / 2.0 + pos * SCALE).round() as i32;
+            let (left, top) = (place(glyph.pos.x + uv.offset.x, galley.size().x), place(glyph.pos.y + uv.offset.y, galley.size().y));
+            let mut px = vec![0; side * side * 4];
+            for y in uv.min[1]..uv.max[1] {
+                for x in uv.min[0]..uv.max[0] {
+                    let (to_x, to_y) = (left + i32::from(x - uv.min[0]), top + i32::from(y - uv.min[1]));
+                    if (0..side as i32).contains(&to_x) && (0..side as i32).contains(&to_y) {
+                        px[(to_y as usize * side + to_x as usize) * 4 + 3] = atlas[(x as usize, y as usize)].a();
+                    }
+                }
+            }
+            Some((name, px))
+        })
+        .collect()
 }
 
 pub fn logo(side: u32) -> eframe::egui::ColorImage {

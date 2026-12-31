@@ -117,12 +117,25 @@ const TAXI: usize = 3;
 const OTHER: &[&str] =
     &["bus", "psv", "vehicle", "motorcar", "motorcycle", "goods", "hov", "foot", "cycleway", "destination", "destination:ref", "maxspeed", "minspeed", "maxweight", "maxheight", "surface"];
 
+pub const TURN_MODES: [&str; 4] = ["psv", "bus", "taxi", "bicycle"];
+
+pub fn is_turn(prefix: &str) -> bool {
+    prefix.strip_prefix("turn").is_some_and(|q| q.is_empty() || q.strip_prefix(':').is_some_and(|m| TURN_MODES.contains(&m)))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModeTurns {
+    pub mode: &'static str,
+    pub turns: Turns,
+    pub also: bool,
+}
+
 fn has_field(prefix: &str, bus_key: &str) -> bool {
     matches!(prefix, "turn" | "width" | "change") || prefix == bus_key || MODES.contains(&prefix)
 }
 
 fn by_lane(prefix: &str) -> bool {
-    matches!(prefix, "turn" | "width" | "change") || MODES.contains(&prefix) || OTHER.contains(&prefix)
+    matches!(prefix, "width" | "change") || is_turn(prefix) || MODES.contains(&prefix) || OTHER.contains(&prefix)
 }
 
 pub fn is_access(prefix: &str) -> bool {
@@ -165,6 +178,44 @@ pub const ACCESS_VALUES: &[&str] = &["yes", "no", "designated", "permissive", "d
 impl Lane {
     pub fn is_bus(&self) -> bool {
         self.bus == "designated"
+    }
+
+    pub fn said_turns(&self, mode: &str) -> Option<Turns> {
+        self.other.get(&format!("turn:{mode}")).map(|v| turns(v)).filter(|t| !t.is_empty())
+    }
+
+    pub fn usual_turns(&self, mode: &str) -> Turns {
+        let psv = if matches!(mode, "bus" | "taxi") { self.said_turns("psv") } else { None };
+        psv.unwrap_or_else(|| self.turns.clone())
+    }
+
+    pub fn set_vehicle_turns(&mut self, mode: &str, own: &[String]) {
+        let usual = self.usual_turns(mode);
+        let same = own.len() == usual.len() && own.iter().all(|t| usual.contains(t));
+        let key = format!("turn:{mode}");
+        if own.is_empty() || same {
+            self.other.remove(&key);
+        } else {
+            self.other.insert(key, own.join(";"));
+        }
+    }
+
+    pub fn mode_turns(&self) -> Vec<ModeTurns> {
+        let mut out: Vec<ModeTurns> = Vec::new();
+        for mode in TURN_MODES {
+            let Some(said) = self.said_turns(mode) else { continue };
+            let more: Turns = said.iter().filter(|t| !self.turns.contains(t)).cloned().collect();
+            let also = !self.turns.is_empty() && self.turns.iter().all(|t| said.contains(t));
+            if also && more.is_empty() {
+                continue;
+            }
+            let own = ModeTurns { mode, turns: if also { more } else { said }, also };
+            let as_psv = mode != "bicycle" && out.iter().any(|o| o.mode == "psv" && (&o.turns, o.also) == (&own.turns, own.also));
+            if !as_psv {
+                out.push(own);
+            }
+        }
+        out
     }
 }
 
@@ -367,6 +418,7 @@ pub struct Lanes {
     pub reversible: bool,
     pub embedded_rails: bool,
     pub divider: Option<String>,
+    pub change: [&'static str; 2],
     pub markings: Option<bool>,
     pub other_keys: Vec<String>,
     pub sum_off: i32,
@@ -462,6 +514,22 @@ impl Lanes {
     }
     pub fn dir_mut(&mut self, d: &str) -> &mut Vec<Lane> {
         if d == "backward" { &mut self.backward } else { &mut self.forward }
+    }
+    fn way_change(&self, d: &str) -> &'static str {
+        self.change[usize::from(d == "backward")]
+    }
+    pub fn change_of<'a>(&self, d: &str, lane: &'a Lane) -> &'a str {
+        if lane.change.is_empty() { self.way_change(d) } else { &lane.change }
+    }
+    fn changes_differ(&self, d: &str) -> bool {
+        let or_yes = |v: &'static str| if v.is_empty() { "yes" } else { v };
+        self.dir(d).iter().any(|l| !l.change.is_empty() && l.change != or_yes(self.way_change(d)))
+    }
+    fn join_changes(&self, d: &str) -> Option<String> {
+        if !self.way_change(d).is_empty() && !self.changes_differ(d) {
+            return None;
+        }
+        join_by(self.dir(d), |l| self.change_of(d, l), "yes")
     }
     pub fn has_contraflow(&self) -> bool {
         self.oneway != 0 && !self.dir(if self.oneway > 0 { "backward" } else { "forward" }).is_empty()
@@ -732,8 +800,10 @@ pub fn join_widths(lanes: &[Lane]) -> Option<String> {
     join_by(lanes, |l| &l.width, "")
 }
 
-pub fn join_changes(lanes: &[Lane]) -> Option<String> {
-    join_by(lanes, |l| &l.change, "yes")
+fn read_way_changes(ds: &DataSet, p: Prim) -> [&'static str; 2] {
+    let said = |key: &str| ds.tag(p, key).and_then(|v| CHANGES.iter().copied().find(|c| *c == v));
+    let plain = said("change");
+    ["change:forward", "change:backward"].map(|k| said(k).or(plain).filter(|v| *v != "yes").unwrap_or(""))
 }
 
 pub fn join_access(lanes: &[Lane], m: usize) -> Option<String> {
@@ -892,6 +962,7 @@ fn read_road(ds: &DataSet, w: WayIdx) -> Lanes {
         embedded_rails,
         markings,
         divider: ds.tag(p, "divider").map(str::to_string),
+        change: read_way_changes(ds, p),
         ..Default::default()
     };
     if oneway != 0 && !contraflow(ds, w) {
@@ -1009,7 +1080,15 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
                 put(&format!("{mode}:lanes"), join_access(lanes, m));
             }
             put("width:lanes", join_widths(lanes));
-            put("change:lanes", join_changes(lanes));
+            let dir = if l.oneway > 0 { "forward" } else { "backward" };
+            put("change:lanes", l.join_changes(dir));
+            if l.changes_differ(dir) {
+                put("change", None);
+                put(&format!("change:{dir}"), None);
+            }
+            if !plain_count {
+                put(if l.oneway > 0 { "change:backward" } else { "change:forward" }, None);
+            }
             for (k, v) in others(lanes) {
                 put(&format!("{k}:lanes"), v);
             }
@@ -1042,8 +1121,19 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
             }
             put("width:lanes:forward", join_widths(&l.forward));
             put("width:lanes:backward", join_widths(&l.backward));
-            put("change:lanes:forward", join_changes(&l.forward));
-            put("change:lanes:backward", join_changes(&l.backward));
+            let differ = [l.changes_differ("forward"), l.changes_differ("backward")];
+            for (d, differs) in ["forward", "backward"].into_iter().zip(differ) {
+                put(&format!("change:lanes:{d}"), l.join_changes(d));
+                let whole = l.way_change(d);
+                if differs {
+                    put(&format!("change:{d}"), None);
+                } else if differ.contains(&true) && !whole.is_empty() && !l.dir(d).is_empty() {
+                    put(&format!("change:{d}"), Some(whole.to_string()));
+                }
+            }
+            if differ.contains(&true) {
+                put("change", None);
+            }
             for (dir, lanes) in [("forward", &l.forward), ("backward", &l.backward)] {
                 for (k, v) in others(lanes) {
                     put(&format!("{k}:lanes:{dir}"), v);
@@ -1098,6 +1188,44 @@ mod tests {
 
     fn turns_in(l: &[Lane]) -> Vec<Turns> {
         turns_of(l)
+    }
+
+    #[test]
+    fn a_vehicles_own_arrows() {
+        let of = |lane: &str, modes: &[(&str, &str)]| {
+            let mut tags = vec![("highway", "primary"), ("oneway", "yes"), ("lanes", "1"), ("turn:lanes", lane)];
+            tags.extend(modes);
+            let (ds, w) = road(&tags);
+            read(&ds, w).forward[0].mode_turns().into_iter().map(|m| (m.mode, m.turns.join(";"), m.also)).collect::<Vec<_>>()
+        };
+        let one = |mode, turns: &str, also| vec![(mode, turns.to_string(), also)];
+        assert_eq!(of("right", &[("turn:bus:lanes", "through;right")]), one("bus", "through", true), "what it has besides the lane's");
+        assert_eq!(of("left;through", &[("turn:bicycle:lanes", "through")]), one("bicycle", "through", false), "can't turn left: all of its own");
+        assert_eq!(of("none", &[("turn:taxi:lanes", "left")]), one("taxi", "left", false));
+        for same in ["right", "none", ""] {
+            assert!(of("right", &[("turn:bus:lanes", same)]).is_empty(), "{same:?} says nothing else");
+        }
+        assert_eq!(of("right", &[("turn:psv:lanes", "through;right"), ("turn:bus:lanes", "right;through"), ("turn:taxi:lanes", "right;left")]), [("psv", "through".to_string(), true), ("taxi", "left".to_string(), true)]);
+        assert!(of("right", &[("turn:hgv:lanes", "through")]).is_empty());
+    }
+
+    #[test]
+    fn a_vehicles_arrows_go_with_their_lanes() {
+        let (ds, w) = road(&[
+            ("highway", "secondary"),
+            ("lanes", "4"),
+            ("lanes:backward", "2"),
+            ("lanes:forward", "2"),
+            ("psv:lanes:backward", "yes|designated"),
+            ("turn:lanes:forward", "through|right"),
+            ("turn:psv:lanes:forward", "through|through;right"),
+            ("vehicle:lanes:backward", "yes|no"),
+        ]);
+        let mut l = read(&ds, w);
+        assert!(l.backward.iter().chain(&l.forward[..1]).all(|x| x.mode_turns().is_empty()));
+        assert_eq!(l.forward[1].mode_turns(), [ModeTurns { mode: "psv", turns: vec!["through".into()], also: true }]);
+        l.forward.insert(0, Lane::default());
+        assert!(write(&ds, w, &l).contains(&("turn:psv:lanes:forward".to_string(), Some("|through|through;right".to_string()))));
     }
 
     #[test]

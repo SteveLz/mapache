@@ -20,6 +20,14 @@ msgstr " (la activa tiene datos de un archivo que no dice de qué servidor son, 
 msgid " (the active one has data from {0})"
 msgstr " (la activa tiene datos de {0})"
 
+#: crates/editor/src/actions.rs
+msgid " (the active one has objects that aren't on {0} as in its file, which may be from another server)"
+msgstr " (la activa tiene objetos que no están en {0} como en su archivo, que puede ser de otro servidor)"
+
+#: crates/editor/src/actions.rs
+msgid " (the active one's file couldn't be checked against {0}, {e})"
+msgstr " (no se pudo comprobar el archivo de la activa con {0}, {e})"
+
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid " · from {file}"
 msgstr " · de {file}"
@@ -154,7 +162,7 @@ msgstr "Un clic en un objeto lo añade y en un miembro lo saca"
 msgid "A closed sidewalk can't be split by facades"
 msgstr "Una acera cerrada no se puede dividir por fachadas"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A closed way"
 msgstr "Una vía cerrada"
 
@@ -210,7 +218,7 @@ msgstr "Un carril que gira repite su flecha a lo largo de la calle, repartida po
 msgid "A large area, so the query may take long or time out. Count first to see how much it brings."
 msgstr "Es una zona grande, así que la consulta puede tardar mucho o agotar el tiempo. Cuenta primero para ver cuántos elementos devolvería."
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A member of a relation"
 msgstr "Miembro de una relación"
 
@@ -238,7 +246,7 @@ msgstr "No se puede añadir una versión nueva: {why}"
 msgid "A node in that many ways"
 msgstr "Un nodo en esa cantidad de vías"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A node of a way"
 msgstr "Un nodo de una vía"
 
@@ -698,7 +706,7 @@ msgstr "Añadir esta clave y luego escribir su valor"
 msgid "Add this tag"
 msgstr "Añadir esta etiqueta"
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Add to favorites"
 msgstr "Añadir a favoritos"
 
@@ -874,6 +882,10 @@ msgstr "Todo lo mío"
 msgid "All terms must match"
 msgstr "Deben cumplirse todos los términos"
 
+#: crates/app/src/translate_ui.rs
+msgid "All texts"
+msgstr "Todos"
+
 #: crates/app/src/props.rs
 msgid "All the members in the opposite order (stops and platforms stay in front, roles as they are)"
 msgstr "Todos los miembros en orden inverso (las paradas y andenes siguen delante y los roles no cambian)"
@@ -1040,7 +1052,7 @@ msgstr "Otro conjunto tiene este nombre"
 msgid "Another type"
 msgstr "Otro tipo"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Another value, or no value"
 msgstr "Otro valor, o ninguno"
 
@@ -1125,6 +1137,10 @@ msgstr "Argumentos"
 #: crates/app/src/outliner.rs
 msgid "Arrows along a selected one-way street show where traffic goes; along other ways (not streets), the way's direction."
 msgstr "Flechas a lo largo de una calle de sentido único seleccionada indican hacia dónde va el tráfico; en otras vías (no calles), el sentido de la vía."
+
+#: crates/app/src/lanes_ui.rs
+msgid "Arrows for"
+msgstr "Flechas para"
 
 #: crates/mod-lanes/src/tools.rs
 msgid "Arrows go on lanes forward or backward"
@@ -1284,6 +1300,10 @@ msgstr "Volver a las reglas y gravedades del pack"
 msgid "Back to the packs' settings"
 msgstr "Volver a lo que dicen los packs"
 
+#: crates/app/src/translate_ui.rs
+msgid "Back to the text Mapache has"
+msgstr "Volver al texto que trae Mapache"
+
 #: crates/app/src/lanes_ui.rs
 msgid "Back to what belongs to the whole path"
 msgstr "Volver a lo que es de toda la vía ciclista"
@@ -1376,6 +1396,10 @@ msgstr "Carril bici segregado a la izquierda"
 msgid "Bike track on the right"
 msgstr "Carril bici segregado a la derecha"
 
+#: crates/app/src/lanes_ui.rs
+msgid "Bikes"
+msgstr "Bicis"
+
 #: crates/app/src/imagery.rs
 msgid "Bing Maps key"
 msgstr "Clave de Bing Maps"
@@ -1447,6 +1471,10 @@ msgstr "Ladrillo"
 #: crates/mod-sidewalks/src/shift.rs
 msgid "Bring a sidewalk drawn as its own way to the same distance from the street beside it all along, that of its nearest point. Crossings and footways joined to it slide along (params: way)"
 msgstr "Coloca una acera trazada como vía propia a la misma distancia de la calle contigua en todo su recorrido (la de su punto más cercano). Los pasos peatonales y senderos unidos se deslizan con ella (parámetros: way)"
+
+#: crates/app/src/review.rs
+msgid "Brings what still uses it into this layer. The issue it leaves here has a button to take the deleted object out"
+msgstr "Trae a esta capa lo que todavía lo usa. El problema que deja aquí tiene un botón para quitar el objeto borrado"
 
 #: crates/validator/src/lib.rs
 msgid "Broken turn restriction"
@@ -1550,6 +1578,10 @@ msgstr "Los carriles bus van en el sentido de la vía o en sentido contrario"
 msgid "Bus lanes said for another number of lanes"
 msgstr "Carriles bus indicados para otro número de carriles"
 
+#: crates/app/src/lanes_ui.rs
+msgid "Buses"
+msgstr "Autobuses"
+
 #: crates/app/src/review.rs
 msgid "Busy"
 msgstr "Ocupado"
@@ -1578,7 +1610,7 @@ msgstr "No se puede subir. El motivo está encima de los cambios"
 msgid "Can't upload: {why}."
 msgstr "No se puede subir: {why}."
 
-#: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/reference_address_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/ui/chrome.rs
+#: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/plugins_ui.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/reference_address_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/translate_ui.rs crates/app/src/ui/chrome.rs
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -1798,6 +1830,10 @@ msgstr "Elegir una versión en un conflicto"
 msgid "Choose a type…"
 msgstr "Elegir tipo…"
 
+#: crates/app/src/translate_ui.rs
+msgid "Choose the language to translate into. Mapache is shown in it, with your texts as you write them."
+msgstr "Elige el idioma al que traducir. Mapache se muestra en él, con tus textos según los escribes."
+
 #: crates/app/src/tools_ui.rs
 msgid "Choose tools…"
 msgstr "Elegir herramientas…"
@@ -1821,6 +1857,10 @@ msgstr "Arcilla"
 #: crates/app/src/outliner.rs crates/app/src/start_ui.rs crates/app/src/ui/inputs.rs
 msgid "Clear"
 msgstr "Quitar"
+
+#: crates/app/src/menus.rs
+msgid "Clear Recent Files"
+msgstr "Vaciar archivos recientes"
 
 #: crates/app/src/plugin_lists.rs
 msgid "Clear the list"
@@ -1982,7 +2022,7 @@ msgstr "Clic: lo que dice la wiki de OSM"
 msgid "Click: {what}"
 msgstr "Clic: {what}"
 
-#: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/outliner.rs crates/app/src/replace_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/ui/chrome.rs
+#: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/outliner.rs crates/app/src/replace_ui.rs crates/app/src/review.rs crates/app/src/scripts_ui.rs crates/app/src/translate_ui.rs crates/app/src/ui/chrome.rs
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2222,6 +2262,10 @@ msgstr "Convertir en datos: {ways} vías, {points} puntos"
 msgid "Copied"
 msgstr "Copiado"
 
+#: crates/app/src/translate_ui.rs
+msgid "Copied. Paste them in the page that has opened. Yours stay in use here until an update brings them."
+msgstr "Copiadas. Pégalas en la página que se ha abierto. Aquí se siguen usando las tuyas hasta que una actualización las traiga."
+
 #: crates/editor/src/actions.rs
 msgid "Copied: {a}"
 msgstr "Copiado: {a}"
@@ -2266,6 +2310,10 @@ msgstr "Copiar una propiedad de sus puntos a las vías cercanas (el valor más c
 msgid "Copy a way at a distance to its side (a negative one for the other side)"
 msgstr "Copia una vía a un lado, a la distancia indicada (negativa para el otro lado)"
 
+#: crates/app/src/translate_ui.rs
+msgid "Copy and open GitHub"
+msgstr "Copiar y abrir GitHub"
+
 #: crates/app/src/props.rs
 msgid "Copy coordinates"
 msgstr "Copiar las coordenadas"
@@ -2285,6 +2333,10 @@ msgstr "Copiar objetos (⌘C en el mapa)"
 #: crates/app/src/props.rs
 msgid "Copy tags"
 msgstr "Copiar etiquetas"
+
+#: crates/app/src/props.rs
+msgid "Copy the marked tags"
+msgstr "Copiar las etiquetas marcadas"
 
 #: crates/editor/src/actions.rs
 msgid "Copy the selected objects (ways with their nodes, relations with their members) to paste them in any layer"
@@ -2394,7 +2446,7 @@ msgstr "Crear vía de acera lo usa"
 msgid "Create sidewalk ways"
 msgstr "Crear vías de acera"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Created here, not uploaded yet"
 msgstr "Creado aquí, aún sin subir"
 
@@ -2533,6 +2585,10 @@ msgstr "Eliminar"
 #: crates/app/src/props.rs
 msgid "Delete tag"
 msgstr "Eliminar etiqueta"
+
+#: crates/app/src/props.rs
+msgid "Delete the marked tags"
+msgstr "Eliminar las etiquetas marcadas"
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Delete the selected autosaves for good"
@@ -2877,6 +2933,10 @@ msgstr "Descargar la wiki para usarla sin conexión"
 msgid "Download visible area"
 msgstr "Descargar área visible"
 
+#: crates/app/src/review.rs
+msgid "Download what uses it"
+msgstr "Descargar lo que lo usa"
+
 #: crates/app/src/props.rs
 msgid "Download what you see"
 msgstr "Descargar lo que se ve"
@@ -3220,7 +3280,7 @@ msgstr "Edición → Selección anterior"
 msgid "Edited"
 msgstr "Editado"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Edited here (new, changed, or a way whose nodes moved)"
 msgstr "Editado aquí (nuevo, cambiado, o una vía cuyos nodos se movieron)"
 
@@ -3256,7 +3316,7 @@ msgstr "Relieve: Terrain Tiles (AWS Open Data) · SRTM, GMTED2010, 3DEP: U.S. Ge
 msgid "Empty the ignore list ({n} kept)"
 msgstr "Vaciar la lista de ignorados ({n} guardados)"
 
-#: crates/app/src/start_ui.rs
+#: crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "Empty the list (the files stay)"
 msgstr "Vaciar la lista (los archivos no se borran)"
 
@@ -3295,6 +3355,14 @@ msgstr "Se cierran todas las capas (datos, referencia, fotos y notas) y el mapa 
 #: crates/app/src/outliner.rs
 msgid "Every public trace on OpenStreetMap in the view, together as one reference layer"
 msgstr "Todas las trazas públicas de OpenStreetMap en la vista, juntas en una capa de referencia"
+
+#: crates/app/src/translate_ui.rs
+msgid "Every text is translated"
+msgstr "Todos los textos están traducidos"
+
+#: crates/app/src/translate_ui.rs
+msgid "Every text on screen is translated"
+msgstr "Todos los textos en pantalla están traducidos"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Everyone"
@@ -3418,7 +3486,7 @@ msgstr "Más lejos"
 msgid "Farther than an offset can be ({n} m)"
 msgstr "Más lejos de lo que puede llegar un desfase ({n} m)"
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Favorites"
 msgstr "Favoritos"
 
@@ -3707,6 +3775,10 @@ msgstr "Para quien lo está escribiendo. Los cambios en la carpeta desde la que 
 #: crates/app/src/imagery.rs
 msgid "For {name}, within 10 km of the map's middle, from the Imagery Offset Database (offsets.textual.ru, as JOSM's plugin)"
 msgstr "Para {name}, a menos de 10 km del centro del mapa, de la Imagery Offset Database (offsets.textual.ru, como el plugin de JOSM)"
+
+#: crates/app/src/translate_ui.rs
+msgid "For {numbers}"
+msgstr "Para {numbers}"
 
 #: crates/mod-turns/src/tools.rs
 msgid "Forbid a turn"
@@ -4170,8 +4242,8 @@ msgid "How good the loaded data is, from the issues counted, how complete object
 msgstr "Mide la calidad de los datos cargados según los problemas detectados, la completitud de los objetos respecto a las clases de los packs de ontología, su antigüedad y cuántos editores los modificaron. Solo lectura; la completitud necesita el módulo de ontologías"
 
 #: crates/mod-lanes/src/tools.rs
-msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
-msgstr "Cuántos carriles tiene una calle en cada sentido, las flechas de giro, carriles bus y acceso de cada carril, sus carriles bici y estacionamiento (parámetros: way, direction: forward, backward o both_ways, key: count, total (una calle aún sin mapear), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy o tidy, lane: índice desde la izquierda según se conduce, mode: para access, side: left o right (both para parking), value)"
+msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, and for turns (psv, bus, taxi or bicycle: the arrows of those vehicles only), side: left or right (both for parking), value)"
+msgstr "Cuántos carriles tiene una calle en cada sentido, las flechas de giro, carriles bus y acceso de cada carril, sus carriles bici y estacionamiento (parámetros: way, direction: forward, backward o both_ways, key: count, total (una calle aún sin mapear), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy o tidy, lane: índice desde la izquierda según se conduce, mode: para access, y para turns (psv, bus, taxi o bicycle: las flechas solo de esos vehículos), side: left o right (both para parking), value)"
 
 #: crates/app/src/download_object_ui.rs
 msgid ""
@@ -4216,8 +4288,8 @@ msgid "How opaque the cells are. Lower it to see the map under them"
 msgstr "Opacidad de las celdas. Redúcela para ver el mapa debajo"
 
 #: crates/app/src/settings_ui.rs
-msgid "How to translate it, in the contributing guide"
-msgstr "Cómo traducir Mapache, en la guía para colaborar"
+msgid "How to ask for it, in the contributing guide"
+msgstr "Cómo pedirlo, en la guía para colaborar"
 
 #: crates/app/src/review.rs
 msgid "I looked, upload anyway"
@@ -4491,6 +4563,10 @@ msgstr "Está en OWL + SHACL o JSON Schema, que convierte el módulo Ontologías
 #: crates/app/src/plugin_lists.rs
 msgid "It isn't in the data you have open."
 msgstr "No está en los datos que tienes abiertos."
+
+#: crates/app/src/translate_ui.rs
+msgid "It isn't used until every form is written"
+msgstr "No se usa hasta que estén escritas todas las formas"
 
 #: crates/app/src/review.rs
 msgid "It keeps its own comment and tags; the fields above are for new changesets."
@@ -4776,6 +4852,10 @@ msgstr "Mantener recta la línea central"
 msgid "Keep the hours past midnight"
 msgstr "Conservar las horas tras la medianoche"
 
+#: crates/app/src/translate_ui.rs
+msgid "Keep the symbols of keys: on Windows and Linux they are shown as Ctrl, Alt and Shift"
+msgstr "Deja los símbolos de las teclas: en Windows y Linux se muestran como Ctrl, Alt y Mayús"
+
 #: crates/app/src/main.rs
 msgid "Keep zooming"
 msgstr "Seguir con zoom"
@@ -4812,7 +4892,7 @@ msgstr "Claves: no es una expresión regular válida ({why})"
 msgid "Kind"
 msgstr "Tipo"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Lacks the key"
 msgstr "No tiene la clave"
 
@@ -5163,6 +5243,10 @@ msgstr "Buscar una versión nueva"
 msgid "Look for these places in the area chosen above"
 msgstr "Buscar estos lugares en el área elegida arriba"
 
+#: crates/app/src/translate_ui.rs
+msgid "Look in all of Mapache"
+msgstr "Buscar en todo Mapache"
+
 #: crates/app/src/main.rs
 msgid "Looking for geotagged photos…"
 msgstr "Buscando fotos con posición GPS…"
@@ -5491,7 +5575,7 @@ msgstr "¿Fusionar de todos modos?"
 msgid "Merge building parts"
 msgstr "Unir partes de edificio"
 
-#: crates/tools/src/edit/merge.rs
+#: crates/app/src/outliner.rs crates/tools/src/edit/merge.rs
 msgid "Merge into"
 msgstr "Fusionar con"
 
@@ -5511,6 +5595,11 @@ msgstr "Fusionar capas"
 msgid "Merge left"
 msgstr "Incorporarse a la izquierda"
 
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Merge left"
+msgstr "Incorporarse izquierda"
+
 #: crates/tools/src/topology/ways.rs
 msgid "Merge nodes"
 msgstr "Fusionar nodos"
@@ -5522,6 +5611,11 @@ msgstr "Unir partes"
 #: crates/app/src/lanes_ui.rs
 msgid "Merge right"
 msgstr "Incorporarse a la derecha"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Merge right"
+msgstr "Incorporarse derecha"
 
 #: crates/editor/src/lib.rs
 msgid "Merge server changes"
@@ -6002,6 +6096,10 @@ msgstr "Todavía no hay cuentas. Añade la tuya abajo y luego inicia sesión."
 msgid "No arrows"
 msgstr "Sin flechas"
 
+#: crates/app/src/lanes_ui.rs
+msgid "No arrows of their own"
+msgstr "Sin flechas propias"
+
 #: crates/mod-brands/src/tools.rs
 msgid "No brand with the id {id}"
 msgstr "No hay ninguna marca con el id {id}"
@@ -6296,7 +6394,7 @@ msgstr "No existe esa selección"
 msgid "No such selection, or none of its objects are left"
 msgstr "No existe esa selección, o ya no queda ninguno de sus objetos"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "No tags at all"
 msgstr "Sin ninguna etiqueta"
 
@@ -6311,6 +6409,14 @@ msgstr "No hay etiquetas copiadas. Copia las de un objeto, o líneas clave=valor
 #: crates/app/src/props.rs
 msgid "No tags to copy"
 msgstr "No hay etiquetas que copiar"
+
+#: crates/app/src/translate_ui.rs
+msgid "No text has that"
+msgstr "Ningún texto contiene eso"
+
+#: crates/app/src/translate_ui.rs
+msgid "No text on screen has that"
+msgstr "Ningún texto en pantalla contiene eso"
 
 #: crates/app/src/tools_ui.rs
 msgid "No tool is named so"
@@ -6367,6 +6473,10 @@ msgstr "Ninguna"
 #: crates/app/src/brands_ui.rs
 msgid "None by that name here"
 msgstr "Ninguna con ese nombre aquí"
+
+#: crates/app/src/translate_ui.rs
+msgid "None can be sent yet"
+msgstr "Todavía no se puede enviar ninguna"
 
 #: crates/app/src/analysis_ui.rs
 msgid "None found."
@@ -6456,7 +6566,7 @@ msgstr "No en este mapa"
 msgid "Not signed in"
 msgstr "Sin sesión iniciada"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Not so (also -in:relation…)"
 msgstr "Lo contrario (también -in:relation…)"
 
@@ -6638,7 +6748,7 @@ msgstr "Notas OSM"
 msgid "Object history"
 msgstr "Historial del objeto"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Object type (node, way, relation)"
 msgstr "Tipo de objeto (node, way, relation)"
 
@@ -6853,6 +6963,10 @@ msgstr "Solo recto"
 msgid "Only the keys and values you type are sent; names, addresses and other free text never are. Without it, suggestions come from the loaded data and the presets."
 msgstr "Solo se envían las claves y los valores que escribes; nunca nombres, direcciones ni texto libre. Sin esta opción, las sugerencias salen de los datos cargados y de los preajustes."
 
+#: crates/app/src/translate_ui.rs
+msgid "Only what is on screen, or was just before"
+msgstr "Solo lo que está en pantalla, o estaba hace un momento"
+
 #: crates/app/src/analysis_ui.rs
 msgid "Only what lies inside this area (a boundary, a multipolygon, a closed way). Select one to choose it"
 msgstr "Solo lo que está dentro de esta área (un límite, un multipolígono, una vía cerrada). Selecciona una para elegirla"
@@ -6936,6 +7050,10 @@ msgid "Open"
 msgstr "Abiertas"
 
 #: crates/app/src/menus.rs
+msgid "Open Recent"
+msgstr "Abrir recientes"
+
+#: crates/app/src/menus.rs
 msgid "Open Reference Layer from an Address…"
 msgstr "Abrir capa de referencia desde una dirección…"
 
@@ -6950,6 +7068,10 @@ msgstr "Abrir sesión…"
 #: crates/app/src/props.rs
 msgid "Open a file"
 msgstr "Abrir un archivo"
+
+#: crates/app/src/translate_ui.rs
+msgid "Open a menu, a panel or a window, or point at a button for its tip, and come back here: its texts are listed first. The list stays as it is while the pointer is over this window."
+msgstr "Abre un menú, un panel o una ventana, o apunta a un botón para ver su ayuda, y vuelve aquí: sus textos salen los primeros. La lista se queda como está mientras el puntero está sobre esta ventana."
 
 #: crates/editor/src/actions.rs
 msgid "Open a note"
@@ -7794,7 +7916,7 @@ msgctxt "GPS trace"
 msgid "Public"
 msgstr "Pública"
 
-#: crates/mod-transit/src/lib.rs
+#: crates/app/src/lanes_ui.rs crates/mod-transit/src/lib.rs
 msgid "Public transport"
 msgstr "Transporte público"
 
@@ -7936,7 +8058,7 @@ msgstr "Recibiendo · {mb} MB"
 msgid "Receiving · {mb} MB from {host}"
 msgstr "Recibiendo · {mb} MB de {host}"
 
-#: crates/app/src/props.rs crates/app/src/start_ui.rs crates/app/src/ui/forms.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs crates/app/src/start_ui.rs crates/app/src/ui/forms.rs
 msgid "Recent"
 msgstr "Recientes"
 
@@ -8082,7 +8204,7 @@ msgstr "Quitar objetos eliminados"
 msgid "Remove divider"
 msgstr "Quitar divider"
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Remove from favorites"
 msgstr "Quitar de favoritos"
 
@@ -8775,9 +8897,17 @@ msgstr "Guardar pasos como macro"
 msgid "Save Steps as Macro…"
 msgstr "Guardar pasos como macro…"
 
+#: crates/app/src/translate_ui.rs
+msgid "Save and open GitHub"
+msgstr "Guardar y abrir GitHub"
+
 #: crates/app/src/query_ui.rs
 msgid "Save as"
 msgstr "Guardar como"
+
+#: crates/app/src/translate_ui.rs
+msgid "Save as a file…"
+msgstr "Guardar en un archivo…"
 
 #: crates/app/src/palette.rs
 msgid "Save as…"
@@ -8809,13 +8939,17 @@ msgid_plural "Save {n} actions…"
 msgstr[0] "Guardar {n} acción…"
 msgstr[1] "Guardar {n} acciones…"
 
-#: crates/app/src/query_ui.rs
+#: crates/app/src/query_ui.rs crates/app/src/translate_ui.rs
 msgid "Saved"
 msgstr "Guardadas"
 
 #: crates/editor/src/actions.rs
 msgid "Saved to {0}"
 msgstr "Guardado en {0}"
+
+#: crates/app/src/translate_ui.rs
+msgid "Saved. Drag the file into the page that has opened. Yours stay in use here until an update brings them."
+msgstr "Guardadas. Arrastra el archivo a la página que se ha abierto. Aquí se siguen usando las tuyas hasta que una actualización las traiga."
 
 #: crates/app/src/leave_ui.rs
 msgid "Save…"
@@ -8882,6 +9016,10 @@ msgstr "Buscar por etiquetas"
 #: crates/app/src/settings_ui.rs
 msgid "Search commands or keys"
 msgstr "Buscar comandos o teclas"
+
+#: crates/app/src/translate_ui.rs
+msgid "Search in English or translated"
+msgstr "Buscar en inglés o traducido"
 
 #: crates/app/src/palette.rs
 msgid "Search places for “{q}”"
@@ -9217,7 +9355,7 @@ msgid_plural "Select the {n} connected pieces"
 msgstr[0] "Seleccionar el tramo conectado"
 msgstr[1] "Seleccionar los {n} tramos conectados"
 
-#: crates/app/src/analysis_ui.rs crates/app/src/props.rs crates/app/src/settings_ui.rs
+#: crates/app/src/analysis_ui.rs crates/app/src/props.rs crates/app/src/review.rs crates/app/src/settings_ui.rs
 msgid "Select them"
 msgstr "Seleccionarlos"
 
@@ -9289,6 +9427,14 @@ msgstr "Elemento seleccionado"
 msgid "Selection"
 msgstr "Selección"
 
+#: crates/app/src/translate_ui.rs
+msgid "Send your translations"
+msgstr "Envía tus traducciones"
+
+#: crates/app/src/translate_ui.rs
+msgid "Send your translations, so that everyone has them"
+msgstr "Envía tus traducciones para que las tenga todo el mundo"
+
 #: crates/app/src/review.rs
 msgid "Send {n} change to {server}"
 msgid_plural "Send {n} changes to {server}"
@@ -9302,6 +9448,10 @@ msgstr "Enviando cambios"
 #: crates/app/src/loader.rs
 msgid "Sending changes · {done} of {total}"
 msgstr "Enviando cambios · {done} de {total}"
+
+#: crates/app/src/translate_ui.rs
+msgid "Send…"
+msgstr "Enviar…"
 
 #: crates/app/src/review.rs
 msgid "Sent in {parts} parts of up to 1000 changes. If one fails, the ones before it stay uploaded."
@@ -9539,16 +9689,36 @@ msgid "Sharp left"
 msgstr "Giro cerrado a la izquierda"
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Sharp left"
+msgstr "Giro cerrado izquierda"
+
+#: crates/app/src/lanes_ui.rs
 msgid "Sharp right"
 msgstr "Giro cerrado a la derecha"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Sharp right"
+msgstr "Giro cerrado derecha"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Shift left"
 msgstr "Desplazarse a la izquierda"
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Shift left"
+msgstr "Desplazarse izquierda"
+
+#: crates/app/src/lanes_ui.rs
 msgid "Shift right"
 msgstr "Desplazarse a la derecha"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Shift right"
+msgstr "Desplazarse derecha"
 
 #: crates/app/src/imagery.rs
 msgid "Shift this imagery {e} m east, {n} m north"
@@ -9721,6 +9891,12 @@ msgstr "Mostrar dónde están sus ediciones"
 #: crates/app/src/remote.rs
 msgid "Show {name} from {url}, read only"
 msgstr "Mostrar {name} desde {url}, de solo lectura"
+
+#: crates/app/src/translate_ui.rs
+msgid "Show {n} more"
+msgid_plural "Show {n} more"
+msgstr[0] "Mostrar {n} más"
+msgstr[1] "Mostrar {n} más"
 
 #: crates/app/src/props.rs
 msgid "Show {n} more field"
@@ -9939,8 +10115,18 @@ msgid "Slight left"
 msgstr "Ligeramente a la izquierda"
 
 #: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Slight left"
+msgstr "Ligeramente izquierda"
+
+#: crates/app/src/lanes_ui.rs
 msgid "Slight right"
 msgstr "Ligeramente a la derecha"
+
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "Slight right"
+msgstr "Ligeramente derecha"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Snap"
@@ -10489,6 +10675,10 @@ msgstr "Quitarlo de la lista"
 msgid "Take out of this way (the other ways keep the node)"
 msgstr "Sacar de esta vía (las otras vías conservan el nodo)"
 
+#: crates/app/src/translate_ui.rs
+msgid "Take out your text"
+msgstr "Quitar tu texto"
+
 #: crates/tools/src/edit/delete.rs
 msgid "Take the deleted objects out of the selected ways and relations that still list them"
 msgstr "Quita los objetos eliminados de las vías y relaciones seleccionadas que aún los incluyen"
@@ -10714,6 +10904,10 @@ msgstr "El dibujo no es la realidad"
 msgid "The feature types offered when tagging, from the packs turned on in Settings → Packs. A JOSM presets file (.xml, like those on the JOSM wiki) is added there, as a pack."
 msgstr "Los tipos de objeto que se ofrecen al etiquetar, de los packs activados en Ajustes → Packs. Un archivo de preajustes de JOSM (.xml, como los de su wiki) se añade ahí, como pack."
 
+#: crates/app/src/translate_ui.rs
+msgid "The file couldn't be saved: {e}"
+msgstr "No se ha podido guardar el archivo: {e}"
+
 #: crates/app/src/analysis_ui.rs
 msgid "The grid (CSV)"
 msgstr "La cuadrícula (CSV)"
@@ -10785,6 +10979,14 @@ msgstr "Las imágenes del mapa"
 #: crates/app/src/view3d.rs
 msgid "The map's top imagery under the 3D view, in place of the Ground and Water layers"
 msgstr "La capa de imágenes superior del mapa bajo la vista 3D, en lugar de las capas Suelo y Agua"
+
+#: crates/app/src/main.rs crates/app/src/props.rs
+msgid "The marked tags differ from one selected object to another"
+msgstr "Las etiquetas marcadas varían de un objeto seleccionado a otro"
+
+#: crates/app/src/translate_ui.rs
+msgid "The menu bar at the top of the screen isn't read: search for its texts in the whole list."
+msgstr "La barra de menús de arriba de la pantalla no se lee: busca sus textos en la lista completa."
 
 #: crates/app/src/settings_ui.rs
 msgid "The newest catalog, from Mapache's repository"
@@ -11130,9 +11332,17 @@ msgstr "Luego haz clic en el mapa donde debe ir la nota"
 msgid "Then {cmd} + scrolling zooms. You can change it in Settings → Keyboard and mouse."
 msgstr "Así {cmd} + desplazamiento hace zoom. Puedes cambiarlo en Ajustes → Teclado y ratón."
 
+#: crates/app/src/translate_ui.rs
+msgid "There are none on screen"
+msgstr "No hay ninguno en pantalla"
+
 #: crates/plugins/src/messages.rs
 msgid "There is another plugin at its address now ({id})"
 msgstr "En su dirección hay ahora otro complemento ({id})"
+
+#: crates/app/src/translate_ui.rs
+msgid "There is no config folder"
+msgstr "No hay carpeta de configuración"
 
 #: crates/app/src/log_ui.rs
 msgid "There is no config folder for the log"
@@ -11173,6 +11383,14 @@ msgstr "Estos días tienen horarios distintos, así que un cambio los deja todos
 #: crates/app/src/hours_ui.rs
 msgid "These hours say more than weeks can show (school holidays, sunrise, comments…). Edit them as text in the tags, or start a new week to replace them."
 msgstr "Este horario dice más de lo que las semanas pueden mostrar (vacaciones escolares, amanecer, comentarios…). Edítalo como texto en las etiquetas, o empieza una semana nueva para reemplazarlo."
+
+#: crates/app/src/translate_ui.rs
+msgid "They are copied and a page of GitHub opens in your browser. Paste them there and send it. You need a GitHub account, and what you send is public."
+msgstr "Se copian y se abre una página de GitHub en tu navegador. Pégalas ahí y envíala. Necesitas una cuenta de GitHub, y lo que envías es público."
+
+#: crates/app/src/translate_ui.rs
+msgid "They are too many to paste, so they are saved in a file and a page of GitHub opens in your browser. Drag the file into it and send it. You need a GitHub account, and what you send is public."
+msgstr "Son demasiadas para pegarlas, así que se guardan en un archivo y se abre una página de GitHub en tu navegador. Arrastra el archivo a ella y envíala. Necesitas una cuenta de GitHub, y lo que envías es público."
 
 #: crates/editor/src/actions.rs
 msgid "They can't move further that way"
@@ -11261,6 +11479,10 @@ msgid "This layer is not saved or uploaded ({names})."
 msgid_plural "These layers are not saved or uploaded ({names})."
 msgstr[0] "Esta capa no está guardada ni subida ({names})."
 msgstr[1] "Estas capas no están guardadas ni subidas ({names})."
+
+#: crates/app/src/outliner.rs
+msgid "This layer's data and edits join that one, and this one goes"
+msgstr "Los datos y ediciones de esta capa pasan a esa, y esta desaparece"
 
 #: crates/editor/src/actions.rs
 msgid "This layer's data came from a file, not from a server"
@@ -11459,6 +11681,18 @@ msgstr "Transformación"
 msgid "Transition"
 msgstr "Transición"
 
+#: crates/app/src/translate_ui.rs
+msgid "Translate Mapache"
+msgstr "Traducir Mapache"
+
+#: crates/app/src/menus.rs crates/app/src/settings_ui.rs
+msgid "Translate Mapache…"
+msgstr "Traducir Mapache…"
+
+#: crates/app/src/translate_ui.rs
+msgid "Translate into"
+msgstr "Traducir a"
+
 #: crates/app/src/poi.rs
 msgid "Transport"
 msgstr "Transporte"
@@ -11647,6 +11881,11 @@ msgstr "Escribe qué buscar y aquí aparecerá lo que cambiaría."
 msgid "U-turn"
 msgstr "Cambio de sentido"
 
+#: crates/app/src/lanes_ui.rs
+msgctxt "turn button"
+msgid "U-turn"
+msgstr "Cambio sentido"
+
 #: crates/validator/src/lib.rs
 msgid "Unclosed area"
 msgstr "Área sin cerrar"
@@ -11750,6 +11989,10 @@ msgstr "Vía sin etiquetas"
 #: crates/app/src/main.rs
 msgid "Untitled"
 msgstr "Sin título"
+
+#: crates/app/src/translate_ui.rs
+msgid "Untranslated"
+msgstr "Sin traducir"
 
 #: crates/app/src/props.rs
 msgid "Untyped"
@@ -12435,6 +12678,10 @@ msgstr "Escribir como"
 msgid "Write it the usual way"
 msgstr "Escribirlo de la forma habitual"
 
+#: crates/app/src/settings_ui.rs
+msgid "Write or correct the texts of the interface, and see them at once"
+msgstr "Escribe o corrige los textos de la interfaz y velos al momento"
+
 #: crates/app/src/main.rs
 msgid "Write the note; Move pin to put it elsewhere"
 msgstr "Escribe la nota; usa «Mover marcador» para colocarla en otro sitio"
@@ -12442,6 +12689,10 @@ msgstr "Escribe la nota; usa «Mover marcador» para colocarla en otro sitio"
 #: crates/app/src/view3d.rs
 msgid "Write what the view shows as glTF (.glb) or OBJ, around where it looks and as far as it reaches, with its layers and terrain"
 msgstr "Exporta lo que muestra la vista a glTF (.glb) u OBJ, alrededor de donde mira y hasta donde llega, con sus capas y su relieve"
+
+#: crates/app/src/translate_ui.rs
+msgid "Write {names} as it is in English: Mapache puts a value there"
+msgstr "Escribe {names} como está en inglés: Mapache pone ahí un valor"
 
 #: crates/packs/src/checks.rs
 msgid "Write {v}"
@@ -12471,6 +12722,10 @@ msgstr "Sí"
 #: crates/app/src/traces_ui.rs
 msgid "You have no GPS traces on this server."
 msgstr "No tienes trazas GPS en este servidor."
+
+#: crates/app/src/translate_ui.rs
+msgid "You haven't written any yet"
+msgstr "Todavía no has escrito ninguno"
 
 #: crates/app/src/menus.rs
 msgid "Your Changesets"
@@ -12502,6 +12757,10 @@ msgid_plural "Your edits affect {n} routes: {names}"
 msgstr[0] "Tus ediciones afectan a {n} ruta: {names}"
 msgstr[1] "Tus ediciones afectan a {n} rutas: {names}"
 
+#: crates/app/src/settings_ui.rs
+msgid "Your language isn't here?"
+msgstr "¿No está tu idioma?"
+
 #: crates/app/src/review.rs
 msgid "Your own edits come after the agent's, so undo yours first ({undo})"
 msgstr "Tus propias ediciones son posteriores a las del agente, así que deshaz las tuyas primero ({undo})"
@@ -12522,9 +12781,21 @@ msgstr "Tus fotos…"
 msgid "Your sets of imagery layers"
 msgstr "Tus conjuntos de capas de imágenes"
 
+#: crates/app/src/translate_ui.rs
+msgid "Your texts are kept on this computer, with Mapache's settings, and an update leaves them as they are. The names of presets and their fields aren't here: they come from the iD editor's translations."
+msgstr "Tus textos se guardan en este ordenador, con los ajustes de Mapache, y una actualización los deja como están. Los nombres de los preajustes y sus campos no están aquí: vienen de las traducciones del editor iD."
+
 #: crates/app/src/outliner.rs
 msgid "Your traces on OpenStreetMap, to open one as a reference layer"
 msgstr "Tus trazas en OpenStreetMap, para abrir una como capa de referencia"
+
+#: crates/app/src/translate_ui.rs
+msgid "Your translations couldn't be read, so none can be written until that file is mended or moved: {e}"
+msgstr "No se han podido leer tus traducciones, así que no se puede escribir ninguna hasta que ese archivo se arregle o se mueva: {e}"
+
+#: crates/app/src/translate_ui.rs
+msgid "Your translations couldn't be saved: {e}"
+msgstr "No se han podido guardar tus traducciones: {e}"
 
 #: crates/app/src/settings_ui.rs
 msgid "Your uploads will change openstreetmap.org, the map everyone uses, under your account."
@@ -12533,6 +12804,10 @@ msgstr "Los cambios que subas con tu cuenta modificarán openstreetmap.org, el m
 #: crates/app/src/settings_ui.rs
 msgid "Your uploads will change {server}, a map other people use too, under your account."
 msgstr "Los cambios que subas con tu cuenta modificarán {server}, un mapa que también usan otras personas."
+
+#: crates/app/src/translate_ui.rs
+msgid "Yours"
+msgstr "Tuyos"
 
 #: crates/app/src/tips.rs
 msgid "Z, then drag a rectangle, zooms to it; F frames the selection and Home all the data."
@@ -12917,8 +13192,16 @@ msgid "concrete plates"
 msgstr "losas de hormigón"
 
 #: crates/io/src/upload.rs
+msgid "conflict: someone else changed or deleted {list} since you downloaded them; resolve the conflicts and upload again"
+msgstr "conflicto: otra persona ha cambiado o borrado {list} desde que lo descargaste; resuelve los conflictos y vuelve a subir"
+
+#: crates/io/src/upload.rs
 msgid "conflict: someone else changed these objects since you downloaded them; resolve the conflicts and upload again. ({body})"
 msgstr "conflicto: otra persona cambió estos objetos después de que los descargaras; resuelve los conflictos y vuelve a subir. ({body})"
+
+#: crates/io/src/upload.rs
+msgid "conflict: someone else deleted these objects since you downloaded them; resolve the conflicts and upload again. ({body})"
+msgstr "conflicto: otra persona ha borrado estos objetos desde que los descargaste; resuelve los conflictos y vuelve a subir. ({body})"
 
 #: crates/mod-lanes/src/connectivity.rs
 msgid "connectivity is empty"
@@ -13450,6 +13733,10 @@ msgstr "varios"
 #: crates/app/src/props.rs
 msgid "mixed roles"
 msgstr "roles distintos"
+
+#: crates/mod-lanes/src/tools.rs
+msgid "mode must be psv, bus, taxi or bicycle, not {mode}"
+msgstr "mode debe ser psv, bus, taxi o bicycle, no {mode}"
 
 #: crates/app/src/props.rs
 msgid "modified"
@@ -13991,6 +14278,10 @@ msgstr "inicia sesión en OpenStreetMap primero"
 msgid "some of the nodes of {id} weren't downloaded"
 msgstr "algunos de los nodos de {id} no se descargaron"
 
+#: crates/io/src/upload.rs
+msgid "something deleted here is still used on the server ({deleted}, by {list})"
+msgstr "algo que has borrado aquí se sigue usando en el servidor ({deleted}, en {list})"
+
 #: crates/mod-turns/src/tools.rs
 msgid "state must be no, only or allowed, not {state}"
 msgstr "state debe ser no, only o allowed, no {state}"
@@ -14128,6 +14419,10 @@ msgstr "las capas tienen datos de dos servidores ({0} y {1})"
 #: crates/editor/src/actions.rs
 msgid "the layers hold data from {0} and from a file that doesn't say its server"
 msgstr "las capas tienen datos de {0} y de un archivo que no indica de qué servidor viene"
+
+#: crates/editor/src/actions.rs
+msgid "the layers hold data from {0} and from a file that doesn't say its server, so check the file's layer first, from its menu in Layers"
+msgstr "las capas tienen datos de {0} y de un archivo que no dice de qué servidor son, así que comprueba primero la capa del archivo, desde su menú en Capas"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "the member with role outline needs building=*"
@@ -14543,6 +14838,10 @@ msgstr "rol incorrecto"
 msgid "yes or no"
 msgstr "yes o no"
 
+#: crates/io/src/upload.rs
+msgid "your edits use objects that were deleted on the server ({list}); take them out or put others in their place, and upload again"
+msgstr "tus ediciones usan objetos que se han borrado en el servidor ({list}); quítalos o pon otros en su lugar, y vuelve a subir"
+
 #: crates/mod-analysis/src/grid.rs
 msgid "zoom is 15, 16 or 17"
 msgstr "el zoom debe ser 15, 16 o 17"
@@ -14662,6 +14961,10 @@ msgstr "{detail} · {0}"
 #: crates/validator/src/lib.rs
 msgid "{dist} m from {0} without joining it"
 msgstr "a {dist} m de {0} sin unirse"
+
+#: crates/app/src/translate_ui.rs
+msgid "{done} of {total} texts · {percent} %"
+msgstr "{done} de {total} textos · {percent} %"
 
 #: crates/app/src/shapes_ui.rs
 msgid "{d} m apart · Δx {x} m · Δy {y} m"
@@ -15016,9 +15319,17 @@ msgstr "{meters} m entre {one} y {two}, que antes se unían"
 msgid "{msg} · from {source} in {secs} s"
 msgstr "{msg} · de {source} en {secs} s"
 
+#: crates/editor/src/actions.rs
+msgid "{msg}. The file's data is also from {0}, so the layer can be uploaded there"
+msgstr "{msg}. Los datos del archivo coinciden con {0}, así que la capa se puede subir allí"
+
 #: crates/app/src/lanes_ui.rs
 msgid "{m} m"
 msgstr "{m} m"
+
+#: crates/app/src/translate_ui.rs
+msgid "{names} isn't in the English text"
+msgstr "{names} no está en el texto en inglés"
 
 #: crates/app/src/settings_ui.rs
 msgid "{name} (copy)"
@@ -15382,6 +15693,12 @@ msgid_plural "{n} inner rings"
 msgstr[0] "{n} anillo interior"
 msgstr[1] "{n} anillos interiores"
 
+#: crates/app/src/translate_ui.rs
+msgid "{n} isn't finished or has something wrong, so it stays here"
+msgid_plural "{n} aren't finished or have something wrong, so they stay here"
+msgstr[0] "{n} no está terminado o tiene algo mal, así que se queda aquí"
+msgstr[1] "{n} no están terminados o tienen algo mal, así que se quedan aquí"
+
 #: crates/app/src/replace_ui.rs crates/editor/src/actions.rs
 msgid "{n} key not renamed because the object already has the new key with another value"
 msgid_plural "{n} keys not renamed because the objects already have the new key with another value"
@@ -15411,6 +15728,12 @@ msgid "{n} level below ground"
 msgid_plural "{n} levels below ground"
 msgstr[0] "{n} planta bajo tierra"
 msgstr[1] "{n} plantas bajo tierra"
+
+#: crates/app/src/props.rs
+msgid "{n} marked"
+msgid_plural "{n} marked"
+msgstr[0] "{n} marcada"
+msgstr[1] "{n} marcadas"
 
 #: crates/app/src/props.rs
 msgid "{n} member"
@@ -15768,6 +16091,18 @@ msgid_plural "{n} tags in {objects}"
 msgstr[0] "{n} etiqueta en {objects}"
 msgstr[1] "{n} etiquetas en {objects}"
 
+#: crates/app/src/translate_ui.rs
+msgid "{n} text in {language}, for Mapache to have in its next versions."
+msgid_plural "{n} texts in {language}, for Mapache to have in its next versions."
+msgstr[0] "{n} texto en {language}, para que Mapache lo tenga en sus próximas versiones."
+msgstr[1] "{n} textos en {language}, para que Mapache los tenga en sus próximas versiones."
+
+#: crates/app/src/translate_ui.rs
+msgid "{n} text written by you"
+msgid_plural "{n} texts written by you"
+msgstr[0] "{n} texto escrito por ti"
+msgstr[1] "{n} textos escritos por ti"
+
 #: crates/app/src/analysis_ui.rs
 msgid "{n} to check"
 msgid_plural "{n} to check"
@@ -15966,7 +16301,7 @@ msgstr "{pack}: {said}"
 msgid "{palette} opens the command palette, with every command, preset and tag by name. Type a place to go there."
 msgstr "{palette} abre la paleta de comandos, con todos los comandos, preajustes y etiquetas por su nombre. Escribe un lugar para ir allí."
 
-#: crates/app/src/main.rs crates/app/src/start_ui.rs
+#: crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/start_ui.rs
 msgid "{path} isn't there any more"
 msgstr "{path} ya no está"
 
@@ -16137,6 +16472,14 @@ msgstr "{what}: un tramo de {0} a {1} minutos"
 #: crates/mod-hours/src/tools.rs
 msgid "{what}: {e}"
 msgstr "{what}: {e}"
+
+#: crates/app/src/lanes_ui.rs
+msgid "{who} also: {turns}"
+msgstr "{who} también: {turns}"
+
+#: crates/app/src/lanes_ui.rs
+msgid "{who}: {turns}"
+msgstr "{who}: {turns}"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "{wrong}={v} should use the key {right}"

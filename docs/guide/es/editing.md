@@ -36,7 +36,15 @@ conectadas de verdad (compartiendo nodos), no solo tocándose.
   una consulta de etiquetas (`?-name`, `?maxspeed>100`): muestra cuántos
   objetos la cumplen y permite seleccionarlos, ocultarlos, atenuarlos o
   mostrar solo esos, o descargarlos con Overpass. **Edición > Buscar**
-  (`Ctrl+F` / `⌘F`) la abre con el `?` ya escrito.
+  (`Ctrl+F` / `⌘F`) la abre con el `?` ya escrito y muestra las últimas
+  consultas que has usado y tus favoritas (haz clic en la estrella de una
+  consulta para añadirla). Elige una con las flechas e `Intro` para
+  escribirla, cámbiala si quieres y pulsa `Intro` otra vez para seleccionar
+  lo que cumpla: `Ctrl+F`, `Intro`, `Intro` repite la última.
+  Mientras escribes, propone cómo terminar la palabra: las claves y los
+  valores de los datos que tienes cargados, los más usados primero, y
+  palabras como `untagged`. `Tab` escribe la primera propuesta, o la que
+  hayas elegido con las flechas.
 
 ### Consultas de etiquetas
 
@@ -228,7 +236,8 @@ ambos editores. Consulta la referencia completa en
   rectángulo y pulsa `Intro`. En la barra superior eliges el servidor
   (el de desarrollo por defecto, u OpenStreetMap) y **Relaciones
   completas**. Lo descargado se integra en la capa activa sin pisar tus
-  ediciones, y las zonas sin descargar se ven rayadas. También puedes
+  ediciones (en una nueva si los datos de la activa son de otro
+  servidor), y las zonas sin descargar se ven rayadas. También puedes
   usar **Archivo → Descargar área visible (`Alt+D`)** para descargar lo
   que ves en pantalla directamente.
 - **Descargar con una consulta** (menú **Archivo** o **Capas → Añadir**):
@@ -285,13 +294,15 @@ ambos editores. Consulta la referencia completa en
 - **Sesiones y capas**: **Archivo → Guardar sesión…** guarda todas las
   capas abiertas, ediciones, imágenes y la vista en un único archivo
   `.mapache`. Cada capa de datos solo puede subirse al servidor del que
-  procede; haz clic derecho en una capa → **Fusionar con la capa
-  activa** para combinar dos capas. Una capa de un archivo que no dice
+  procede. Para combinar dos capas, haz clic derecho en la activa →
+  **Fusionar con**, o en otra → **Fusionar con la capa activa**. Una capa de un archivo que no dice
   de qué servidor es (un extracto, un archivo de otro editor) muestra un
   signo de interrogación: haz clic derecho en ella → **Comprobarlo con**
   para ver si sus objetos son de ese servidor, aunque hayan cambiado allí
-  después, y así poder subirla allí y que las descargas vayan a ella. Un
-  archivo sin versiones (de Overpass sin metadatos) no se puede
+  después, y así poder subirla allí y que las descargas vayan a ella.
+  Al descargar en ella se hace la misma comprobación con el servidor del
+  que descargas; si no es de ese servidor, lo descargado va a una capa
+  nueva. Un archivo sin versiones (de Overpass sin metadatos) no se puede
   comprobar.
 
 ### Copiar, pegar y edición masiva de etiquetas
@@ -377,8 +388,8 @@ ambos editores. Consulta la referencia completa en
   contorno sin sus etiquetas, conservando así su historial en OSM.
 
 Todas están disponibles en la columna de herramientas, el menú radial,
-el menú **Herramientas** y la paleta de comandos (`Ctrl+K` / `⌘K`). Las
-que tienen opciones ajustables se aplican al instante con los últimos
+el menú **Herramientas** (un submenú por sección) y la paleta de comandos
+(`Ctrl+K` / `⌘K`). Las que tienen opciones ajustables se aplican al instante con los últimos
 valores usados; junto a la columna de herramientas aparece un panel con
 el nombre de la herramienta para ajustar sus parámetros y ver el
 resultado en vivo.

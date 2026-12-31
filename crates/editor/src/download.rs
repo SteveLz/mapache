@@ -28,18 +28,59 @@ pub struct NotThere {
 }
 
 pub enum Fetched {
-    Data { ds: DataSet, name: String, new_layer: bool, server: Server, source: String, millis: u64, select: Option<Vec<OsmId>>, query: Option<(String, BBox)>, by_id: Option<NotThere> },
+    Data { ds: DataSet, name: String, new_layer: bool, server: Server, source: String, millis: u64, select: Option<Vec<OsmId>>, query: Option<(String, BBox)>, by_id: Option<NotThere>, check: Option<Box<LayerCheck>> },
     Update { ds: DataSet, gone: Vec<OsmId> },
     Areas { ds: DataSet, areas: Vec<BBox> },
     Referrers(DataSet),
     Members { rels: Vec<OsmId>, ds: DataSet, gone: usize },
-    ServerMatch { ds: DataSet, gone: Vec<OsmId>, ids: Vec<OsmId>, then: Box<mapache_io::api::Versions>, sample: Vec<(OsmId, u32)>, server: Server },
+    ServerMatch(ServerAnswer),
+}
+
+pub struct ServerAnswer {
+    pub ds: DataSet,
+    pub gone: Vec<OsmId>,
+    pub ids: Vec<OsmId>,
+    pub then: Box<mapache_io::api::Versions>,
+    pub sample: Vec<(OsmId, u32)>,
+    pub server: Server,
+}
+
+impl ServerAnswer {
+    fn ask(server: Server, ids: Vec<OsmId>, sample: Vec<(OsmId, u32)>, progress: &Arc<Progress>) -> Result<ServerAnswer, String> {
+        let then = Box::new(if sample.is_empty() { Default::default() } else { mapache_io::api::download_versions(&server, &sample)? });
+        let ids = if then.absent.is_empty() { ids } else { Vec::new() };
+        let (ds, gone) = if ids.is_empty() { (DataSet::new(), Vec::new()) } else { mapache_io::api::download_latest(&server, &ids, progress)? };
+        Ok(ServerAnswer { ds, gone, ids, then, sample, server })
+    }
+}
+
+pub struct LayerCheck {
+    pub layer: u64,
+    pub answer: Result<ServerAnswer, String>,
+}
+
+struct Compared {
+    checked: usize,
+    differ: Vec<String>,
+}
+
+impl Compared {
+    fn matches(&self) -> bool {
+        self.checked > 0 && self.differ.is_empty()
+    }
+}
+
+pub(crate) enum FileCheck {
+    Matched,
+    Differs,
+    Hidden,
+    Failed(String),
 }
 
 impl Fetched {
     pub fn data(&self) -> &DataSet {
         match self {
-            Fetched::Data { ds, .. } | Fetched::Update { ds, .. } | Fetched::Areas { ds, .. } | Fetched::Members { ds, .. } | Fetched::ServerMatch { ds, .. } => ds,
+            Fetched::Data { ds, .. } | Fetched::Update { ds, .. } | Fetched::Areas { ds, .. } | Fetched::Members { ds, .. } | Fetched::ServerMatch(ServerAnswer { ds, .. }) => ds,
             Fetched::Referrers(ds) => ds,
         }
     }
@@ -168,12 +209,14 @@ pub fn can_check(ds: &DataSet) -> bool {
     any(Box::new(ds.node_indices().map(Prim::Node))) || any(Box::new(ds.way_indices().map(Prim::Way))) || any(Box::new(ds.relation_indices().map(Prim::Relation))) || !to_match(ds).is_empty()
 }
 
+pub fn checkable(l: &crate::Layer) -> bool {
+    l.server().is_none() && !l.ds.upload_never && can_check(&l.ds)
+}
+
 impl Editor {
-    fn apply_server_match(&mut self, theirs: &DataSet, gone: &[OsmId], ids: &[OsmId], then: &mapache_io::api::Versions, sample: &[(OsmId, u32)], server: &Server) -> Value {
-        let Some(l) = self.layer_mut() else { return Value::Null };
-        if l.server().is_some() {
-            return json!({ "matched": false });
-        }
+    fn compare_with_server(&mut self, answer: &ServerAnswer) -> Option<Compared> {
+        let ServerAnswer { ds: theirs, gone, ids, then, sample, server } = answer;
+        let l = self.layer_mut().filter(|l| l.server().is_none())?;
         let mut differ: Vec<String> = ids
             .iter()
             .filter(|&&id| {
@@ -203,12 +246,26 @@ impl Editor {
         let mut seen = std::collections::HashSet::new();
         differ.retain(|id| seen.insert(id.clone()));
         let checked = ids.iter().chain(shown_sample.iter().map(|(id, _)| id)).collect::<std::collections::HashSet<_>>().len();
+        let compared = Compared { checked, differ };
+        if compared.matches() {
+            l.ds.server = Some(server.web.clone());
+        }
+        Some(compared)
+    }
+
+    fn apply_server_match(&mut self, answer: &ServerAnswer) -> Value {
+        if self.layer().is_none() {
+            return Value::Null;
+        }
+        let server = &answer.server;
+        let Some(compared) = self.compare_with_server(answer) else { return json!({ "matched": false }) };
+        let matches = compared.matches();
+        let Compared { checked, differ } = compared;
         if checked == 0 {
             self.emit(Event::Message(format!("⚠ {} hides every object checked, so it can't say whether this layer's data is its", crate::server_label(&server.web))));
             return json!({ "matched": false, "checked": 0 });
         }
-        if differ.is_empty() {
-            l.ds.server = Some(server.web.clone());
+        if matches {
             self.emit(Event::Message(format!("This layer's data is {}'s, so it can be uploaded there", crate::server_label(&server.web))));
             self.emit(Event::LayersChanged);
             return json!({ "matched": true, "checked": checked, "server": server.web });
@@ -219,8 +276,41 @@ impl Editor {
         json!({ "matched": false, "checked": checked, "differ": differ })
     }
 
+    fn apply_layer_check(&mut self, check: LayerCheck) -> Option<FileCheck> {
+        if self.layer().is_none_or(|l| l.uid != check.layer) {
+            return None;
+        }
+        let answer = match check.answer {
+            Ok(answer) => answer,
+            Err(e) => return Some(FileCheck::Failed(e)),
+        };
+        let compared = self.compare_with_server(&answer)?;
+        Some(match compared {
+            c if c.matches() => FileCheck::Matched,
+            c if c.checked == 0 => FileCheck::Hidden,
+            _ => FileCheck::Differs,
+        })
+    }
+
     pub fn plan_download(&self, id: &str, p: &Value) -> Option<Result<Download, String>> {
-        DOWNLOADS.contains(&id).then(|| self.plan(id, p))
+        DOWNLOADS.contains(&id).then(|| self.plan(id, p).map(|d| self.with_layer_check(d)))
+    }
+
+    fn with_layer_check(&self, mut d: Download) -> Download {
+        let brings_data = matches!(d.call.action.as_str(), "osm.download" | "osm.download_query" | "osm.download_polygon" | "osm.download_along" | "osm.download_object");
+        let new_layer = d.call.params.get("new_layer").and_then(Value::as_bool).unwrap_or(false);
+        let Some(l) = self.layer().filter(|l| brings_data && !new_layer && checkable(l)) else { return d };
+        let (layer, (ids, sample), server, work) = (l.uid, to_check(&l.ds), d.server.clone(), d.work);
+        d.work = Box::new(move |progress| {
+            let mut fetched = work(progress)?;
+            if let Fetched::Data { check, .. } = &mut fetched {
+                let answer = ServerAnswer::ask(server, ids, sample, progress);
+                progress.check()?;
+                *check = Some(Box::new(LayerCheck { layer, answer }));
+            }
+            Ok(fetched)
+        });
+        d
     }
 
     fn plan(&self, id: &str, p: &Value) -> Result<Download, String> {
@@ -240,7 +330,7 @@ impl Editor {
                         mapache_io::api::complete_relations(&s, &mut ds, overpass, progress)?;
                     }
                     let name = crate::download_name(&ds, &bbox);
-                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(source, progress), millis: millis(t), select: None, query: None, by_id: None })
+                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(source, progress), millis: millis(t), select: None, query: None, by_id: None, check: None })
                 }))
             }
             "osm.download_query" => {
@@ -261,7 +351,7 @@ impl Editor {
                         return Err("Nothing matches the query in this area".into());
                     }
                     let select = Some(matched(&ds, &query));
-                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(mapache_io::api::Source::Overpass, progress), millis: millis(t), select, query: Some((query, bbox)), by_id: None })
+                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(mapache_io::api::Source::Overpass, progress), millis: millis(t), select, query: Some((query, bbox)), by_id: None, check: None })
                 }))
             }
             "osm.download_polygon" | "osm.download_along" => {
@@ -293,7 +383,7 @@ impl Editor {
                     let t = Instant::now();
                     let refs: Vec<&[LatLon]> = shapes.iter().map(|l| l.as_slice()).collect();
                     let (ds, _, source) = if along { mapache_io::api::download_along(&s, &refs, width, progress)? } else { mapache_io::api::download_inside(&s, &refs, progress)? };
-                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(source, progress), millis: millis(t), select: None, query: None, by_id: None })
+                    Ok(Fetched::Data { ds, name, new_layer, server: s, source: source_name(source, progress), millis: millis(t), select: None, query: None, by_id: None, check: None })
                 }))
             }
             "osm.update" | "osm.download_referrers" => {
@@ -323,13 +413,8 @@ impl Editor {
                     });
                 }
                 let server = self.server_param(p)?;
-                let (s, list) = (server.clone(), ids.clone());
-                plan(json!({ "server": server.key() }), String::new(), ids.len() + sample.len(), server, Box::new(move |progress| {
-                    let then = Box::new(if sample.is_empty() { Default::default() } else { mapache_io::api::download_versions(&s, &sample)? });
-                    let list = if then.absent.is_empty() { list } else { Vec::new() };
-                    let (ds, gone) = if list.is_empty() { (DataSet::new(), Vec::new()) } else { mapache_io::api::download_latest(&s, &list, progress)? };
-                    Ok(Fetched::ServerMatch { ds, gone, ids: list, then, sample, server: s })
-                }))
+                let s = server.clone();
+                plan(json!({ "server": server.key() }), String::new(), ids.len() + sample.len(), server, Box::new(move |progress| ServerAnswer::ask(s, ids, sample, progress).map(Fetched::ServerMatch)))
             }
             "osm.update_areas" => {
                 let (areas, queries) = self.update_sources()?;
@@ -368,7 +453,7 @@ impl Editor {
                     let t = Instant::now();
                     let got = mapache_io::api::download_objects(&s, &list, members, levels, referrers, progress)?;
                     let by_id = NotThere { deleted: got.deleted, missing: got.missing };
-                    Ok(Fetched::Data { ds: got.ds, name, new_layer, server: s, source: "OSM API".into(), millis: millis(t), select: Some(list), query: None, by_id: Some(by_id) })
+                    Ok(Fetched::Data { ds: got.ds, name, new_layer, server: s, source: "OSM API".into(), millis: millis(t), select: Some(list), query: None, by_id: Some(by_id), check: None })
                 }))
             }
             "relation.download_members" => {
@@ -390,12 +475,13 @@ impl Editor {
 
     pub fn apply_download(&mut self, f: Fetched) -> Applied {
         let value = match f {
-            Fetched::Data { ds, name, new_layer, server, source, millis, select, query, by_id } => {
+            Fetched::Data { ds, name, new_layer, server, source, millis, select, query, by_id, check } => {
                 let asked = select.as_ref().map_or(0, Vec::len);
                 let not_there = |id: &OsmId| by_id.as_ref().is_some_and(|b| b.missing.contains(id) || b.deleted.iter().any(|(d, _)| d == id));
                 let came: Vec<OsmId> = select.iter().flatten().copied().filter(|id| !not_there(id)).collect();
                 let none_came = by_id.is_some() && came.is_empty();
-                let mut r = if none_came { json!({}) } else { self.add_downloaded(ds, &name, new_layer, &server) };
+                let check = check.filter(|_| !none_came).and_then(|c| self.apply_layer_check(*c));
+                let mut r = if none_came { json!({}) } else { self.add_checked(ds, &name, new_layer, &server, check) };
                 if let (Some(q), Some(l)) = (query, self.layer_mut())
                     && !l.queries.contains(&q)
                 {
@@ -432,7 +518,7 @@ impl Editor {
                 r
             }
             Fetched::Update { ds, gone } => self.apply_update(ds, &gone),
-            Fetched::ServerMatch { ds, gone, ids, then, sample, server } => self.apply_server_match(&ds, &gone, &ids, &then, &sample, &server),
+            Fetched::ServerMatch(answer) => self.apply_server_match(&answer),
             Fetched::Areas { ds, areas } => {
                 let (r, absent) = self.apply_area_update(ds, &areas);
                 let then = (!absent.is_empty()).then(|| {
@@ -484,8 +570,8 @@ mod tests {
 
     fn check(e: &mut Editor, now: &str, gone: &[&str], then: &str, absent: &[&str], hidden: &[&str]) -> Value {
         let (wanted, sample) = to_check(&e.layer().unwrap().ds);
-        let then = mapache_io::api::Versions { ds: data(then), absent: ids(absent), hidden: ids(hidden), unasked: Vec::new() };
-        e.apply_server_match(&data(now), &ids(gone), &wanted, &then, &sample, &Server::live())
+        let then = Box::new(mapache_io::api::Versions { ds: data(then), absent: ids(absent), hidden: ids(hidden), unasked: Vec::new() });
+        e.apply_server_match(&ServerAnswer { ds: data(now), gone: ids(gone), ids: wanted, then, sample, server: Server::live() })
     }
 
     fn file_layer(xml: &str) -> Editor {
@@ -553,6 +639,84 @@ mod tests {
         assert!(!said(r#"<osm><node id="7" version="2" lat="1" lon="1"/></osm>"#, true).contains("check it against"), "never uploaded");
     }
 
+    fn stand_in(answers: Vec<(&'static str, u16, &'static str)>) -> (Server, Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{BufRead, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = Server::by_web(&format!("http://{}", l.local_addr().unwrap()));
+        let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let mut s = s.unwrap();
+                let lines: Vec<String> = std::io::BufReader::new(s.try_clone().unwrap()).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
+                let path = lines.first().and_then(|l| l.split(' ').nth(1)).unwrap_or_default().trim_start_matches("/api/0.6/").to_string();
+                let (status, body) = answers.iter().find(|(p, ..)| path.starts_with(p)).map_or((404, ""), |&(_, status, body)| (status, body));
+                seen.lock().unwrap().push(path);
+                let _ = write!(s, "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (server, asked)
+    }
+
+    fn download_over_a_file(answers: Vec<(&'static str, u16, &'static str)>, params: Value) -> (Editor, Value, String, Vec<String>) {
+        let (server, asked) = stand_in(answers);
+        let mut e = file_layer(r#"<osm><node id="7" version="2" lat="1" lon="1"/></osm>"#);
+        (e.server, e.download_server) = (server.clone(), server);
+        e.take_events();
+        let mut p = json!({ "bbox": [0.0, 0.0, 0.001, 0.001] });
+        p.as_object_mut().unwrap().extend(params.as_object().unwrap().clone());
+        let r = e.run_id("osm.download", p).unwrap();
+        let said = e.take_events().into_iter().filter_map(|ev| if let Event::Message(m) = ev { Some(m) } else { None }).next_back().unwrap();
+        let asked = asked.lock().unwrap().clone();
+        (e, r, said, asked)
+    }
+
+    const AREA: (&str, u16, &str) = ("map?", 200, r#"<osm><node id="99" version="1" lat="0" lon="0"/></osm>"#);
+
+    #[test]
+    fn a_download_goes_into_a_files_layer_that_is_its_servers() {
+        let same = r#"<osm><node id="7" version="2" lat="1" lon="1"/></osm>"#;
+        let (e, r, said, asked) = download_over_a_file(vec![AREA, ("nodes?nodes=7v2", 200, same)], json!({}));
+        assert_eq!((r["merged"].clone(), e.layers().len()), (json!(true), 1), "{said}");
+        let l = e.layer().unwrap();
+        assert!(l.ds.find_node(7).is_some() && l.ds.find_node(99).is_some());
+        assert_eq!(l.server(), Some(e.server.web.as_str()));
+        assert!(said.contains("can be uploaded there"), "what it changes is said: {said}");
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        let (e, _, said, asked) = download_over_a_file(vec![AREA, ("nodes?nodes=7v2", 200, same)], json!({ "new_layer": true }));
+        assert_eq!((e.layers().len(), e.layers()[0].server(), asked.len()), (2, None, 1), "{said}");
+    }
+
+    #[test]
+    fn a_download_stays_apart_from_a_file_that_isnt_its_servers() {
+        let elsewhere = r#"<osm><node id="7" version="2" lat="50" lon="50"/></osm>"#;
+        for (answer, why) in [
+            (("nodes?nodes=7v2", 200, elsewhere), "may be from another server"),
+            (("nodes?nodes=7v2", 404, ""), "may be from another server"),
+            (("nodes?nodes=7v2", 403, ""), "doesn't say its server"),
+            (("nodes?nodes=7v2", 400, ""), "couldn't be checked"),
+        ] {
+            let (e, r, said, _) = download_over_a_file(vec![AREA, answer], json!({}));
+            assert_eq!((r["merged"].clone(), e.layers().len()), (json!(false), 2), "{said}");
+            assert_eq!(e.layers()[0].server(), None);
+            assert!(e.layers()[0].ds.find_node(99).is_none());
+            assert!(said.contains(why), "{why}: {said}");
+        }
+    }
+
+    #[test]
+    fn a_check_is_only_for_the_layer_it_was_asked_for() {
+        let (server, _) = stand_in(vec![AREA, ("nodes?nodes=7v2", 200, r#"<osm><node id="7" version="2" lat="1" lon="1"/></osm>"#)]);
+        let mut e = file_layer(r#"<osm><node id="7" version="2" lat="1" lon="1"/></osm>"#);
+        (e.server, e.download_server) = (server.clone(), server);
+        let d = e.plan_download("osm.download", &json!({ "bbox": [0.0, 0.0, 0.001, 0.001] })).unwrap().unwrap();
+        let fetched = (d.work)(&Progress::new(0)).unwrap();
+        e.run_id("file.new", json!({})).unwrap();
+        assert_eq!(e.apply_download(fetched).value["merged"], json!(true));
+        assert_eq!(e.layers()[0].server(), None);
+        assert!(e.layers()[1].ds.find_node(99).is_some());
+    }
+
     #[test]
     fn a_sample_is_spread_and_capped() {
         let nodes: String = (1..=500).map(|i| format!(r#"<node id="{i}" version="1" lat="0" lon="0"/>"#)).collect();
@@ -613,7 +777,7 @@ mod tests {
         let mut ds = DataSet::new();
         ds.load_node(Meta { id: 7, version: 1, ..Default::default() }, Tags::default(), LatLon::from_degrees(1.0, 1.0));
         ds.finish_load();
-        let fetched = Fetched::Data { ds, name: "n7".into(), new_layer: false, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(vec!["n7".parse().unwrap()]), query: None, by_id: None };
+        let fetched = Fetched::Data { ds, name: "n7".into(), new_layer: false, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(vec!["n7".parse().unwrap()]), query: None, by_id: None, check: None };
         let a = e.apply_download(fetched);
         assert!(a.then.is_none());
         assert_eq!(a.value["source"], "OSM API");
@@ -629,7 +793,7 @@ mod tests {
         ds.finish_load();
         let ids: Vec<OsmId> = ["n7", "w1", "w9"].iter().map(|s| s.parse().unwrap()).collect();
         let by_id = NotThere { deleted: vec![(ids[1], 3)], missing: vec![ids[2]] };
-        let fetched = Fetched::Data { ds, name: "n7".into(), new_layer: false, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(ids.clone()), query: None, by_id: Some(by_id) };
+        let fetched = Fetched::Data { ds, name: "n7".into(), new_layer: false, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(ids.clone()), query: None, by_id: Some(by_id), check: None };
         let a = e.apply_download(fetched);
         assert_eq!(a.value["downloaded"], json!(["n7"]));
         assert_eq!(a.value["deleted"], json!([{ "id": "w1", "version": 3 }]));
@@ -639,7 +803,7 @@ mod tests {
 
         let layers = e.layers().len();
         let by_id = NotThere { deleted: vec![(ids[1], 3)], missing: vec![ids[2]] };
-        let fetched = Fetched::Data { ds: DataSet::new(), name: "w1".into(), new_layer: true, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(ids[1..].to_vec()), query: None, by_id: Some(by_id) };
+        let fetched = Fetched::Data { ds: DataSet::new(), name: "w1".into(), new_layer: true, server: Server::dev(), source: "OSM API".into(), millis: 5, select: Some(ids[1..].to_vec()), query: None, by_id: Some(by_id), check: None };
         let a = e.apply_download(fetched);
         assert_eq!((a.value["downloaded"].clone(), e.layers().len()), (json!([]), layers), "no new layer for nothing");
         let l = e.layer().unwrap();
@@ -665,7 +829,7 @@ mod tests {
 
         let mut e = Editor::new();
         let area = BBox::from_degrees(0.9, 0.9, 1.1, 1.1);
-        let fetched = Fetched::Data { ds, name: "q".into(), new_layer: false, server: Server::live(), source: "overpass.example.org".into(), millis: 5, select: Some(vec![cafe]), query: Some(("amenity=cafe".into(), area)), by_id: None };
+        let fetched = Fetched::Data { ds, name: "q".into(), new_layer: false, server: Server::live(), source: "overpass.example.org".into(), millis: 5, select: Some(vec![cafe]), query: Some(("amenity=cafe".into(), area)), by_id: None, check: None };
         e.apply_download(fetched);
         assert_eq!(e.update_sources().unwrap(), (Vec::new(), vec![("amenity=cafe".to_string(), area)]), "no areas, but the query");
     }

@@ -468,6 +468,7 @@ fn prop_names(src: &str) -> rustc_hash::FxHashSet<String> {
 
 fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mut FxHashMap<String, String>, dynamic: &mut Vec<(String, mapache_mapcss::eval::Expr)>, custom: &rustc_hash::FxHashSet<String>) {
     for (name, raw) in declarations(body) {
+        let raw = pref_default(&raw).map_or(raw.clone(), str::to_string);
         if name == "set" {
             sets.extend(raw.split(',').map(|c| c.trim().trim_start_matches('.').to_string()).filter(|c| !c.is_empty()));
         } else if name.starts_with("set ") || name.starts_with("set.") {
@@ -490,6 +491,11 @@ fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mu
             }
         }
     }
+}
+
+fn pref_default(raw: &str) -> Option<&str> {
+    let args = raw.trim().strip_prefix("JOSM_pref(")?.strip_suffix(')')?;
+    Some(args.split_once(',')?.1.trim())
 }
 
 fn set_prop(name: &str, raw: &str, props: &mut Props, extra: &mut FxHashMap<String, String>) -> bool {
@@ -1013,6 +1019,50 @@ mod tests {
         assert!(!s.same_drawing(None, Some(15)));
         let band = Style::parse("area[landuse] { fill-color: #00ff00; fill-extent: 10; fill-extent-threshold: 0.5; }").unwrap();
         assert!(!band.same_drawing(Some(12), Some(13)));
+    }
+
+    fn square(ds: &mut DataSet, side: f64) -> Prim {
+        let d = side / 111_319.49;
+        let mut nodes: Vec<_> = [(0.0, 0.0), (0.0, d), (d, d), (d, 0.0)].iter().map(|&(lat, lon)| ds.alloc_node(mapache_core::LatLon::from_degrees(lat, lon))).collect();
+        nodes.push(nodes[0]);
+        let way = ds.alloc_way();
+        let tags = ds.make_tags([("landuse", "forest")]);
+        ds.apply_all(vec![ds.create_edit(Prim::Way(way)), mapache_core::Edit::WayNodes { way, nodes }, mapache_core::Edit::Tags { prim: Prim::Way(way), tags }]);
+        Prim::Way(way)
+    }
+
+    fn filled_at(s: &Style, ds: &DataSet, p: Prim) -> Vec<u8> {
+        [12, 14, 16, 18, 20].into_iter().filter(|&z| s.way_at(ds, p, Some(z)).unwrap().fill.is_some()).collect()
+    }
+
+    #[test]
+    fn a_preference_of_josm_is_its_default() {
+        let s = Style::parse(
+            r#"
+            area[landuse] { fill-color: #00ff00; fill-extent: 15; }
+            area|z-13[landuse] { fill-extent-threshold: 1.0; }
+            area[landuse]:closed2 { fill-extent: 25; fill-extent-threshold: JOSM_pref("draw.area.extent_threshold", 0.5); }
+            way[landuse] { color: JOSM_pref("mine", #ff0000); width: eval(JOSM_pref("wide", 3) + 1); }
+            "#,
+        )
+        .unwrap();
+        let mut ds = DataSet::new();
+        let [small, medium, large] = [20.0, 100.0, 1000.0].map(|side| square(&mut ds, side));
+        assert_eq!(filled_at(&s, &ds, small), [12, 14, 16, 18, 20]);
+        assert_eq!(filled_at(&s, &ds, medium), [12, 14, 16, 18]);
+        assert_eq!(filled_at(&s, &ds, large), [12, 14]);
+        let look = s.way_at(&ds, large, Some(18)).unwrap();
+        assert_eq!((look.color, look.width), (rgb(0xff0000), 4.0));
+    }
+
+    #[test]
+    fn mapache_s_own_large_areas_are_filled_whole_from_afar() {
+        let s = Style::parse(include_str!("../../../styles/mapache/mapache.mapcss")).unwrap();
+        let mut ds = DataSet::new();
+        let [small, medium, large] = [20.0, 100.0, 1000.0].map(|side| square(&mut ds, side));
+        assert_eq!(filled_at(&s, &ds, small), [12, 14, 16, 18]);
+        assert_eq!(filled_at(&s, &ds, medium), [12, 14, 16]);
+        assert_eq!(filled_at(&s, &ds, large), [12]);
     }
 
     #[test]

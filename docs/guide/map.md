@@ -92,7 +92,7 @@ the map:
   `⇧` for 45° steps) or click the crosshair button and then click on the
   map where the point faces.
 
-**View → Wireframe** toggles bare geometry view on and off. When zoomed
+**View → Wireframe** (`W`) toggles bare geometry view on and off. When zoomed
 out over a lot of data, small features are hidden for clarity, with a
 note at the bottom left listing what is omitted: in a big city,
 buildings first, then footpaths, then minor streets. A town, a long
@@ -116,8 +116,8 @@ Open **Settings** with `Ctrl+,` / `⌘,`. The box over its sections finds a
 setting by name and opens its page:
 
 - **General** (**Settings → General**): switch between dark and light
-  themes, change the interface language (**Help us translate Mapache**
-  under the language list explains how to contribute), and toggle the
+  themes, change the interface language or
+  [translate it](#translating-mapache), and toggle the
   blue hint banner at the top of the map that explains what each click
   does during drawing, building mode, or module tools.
 - **Keyboard and mouse** (**Settings → Keyboard and mouse**): configure
@@ -140,3 +140,37 @@ setting by name and opens its page:
   images. Mapache keeps a copy, so the layer stays if you move or delete
   the file, and reads the file again each time you save it: edit a style
   and see it on the map. Adding the same file again updates its layer.
+
+## Translating Mapache
+
+You can translate Mapache's interface, or correct it, in Mapache itself:
+**Help → Translate Mapache…** (also in **Settings → General**, or search for
+it with `Ctrl+K` / `⌘K`). Choose the language, and write.
+
+- **What you write is used at once**, so you see how it looks and whether it
+  fits.
+- **Only what is on screen, or was just before**, lists the texts you are
+  looking at. Open a menu, a panel or a window, or point at a button for its
+  tip, and come back: its texts are the first ones. On macOS the menu bar at
+  the top of the screen isn't read, so search for its texts. Without this
+  option you have all of Mapache's texts, the shortest first.
+- **Untranslated**, **Yours** and **All texts** choose which are listed. A
+  translation that is there already can be corrected too, and the arrow beside
+  it takes yours out.
+- `Tab` goes to the next text and `Shift+Tab` to the one before.
+- **Keep what is in braces** (`{name}`, `{n}`) as it is: Mapache puts a value
+  there. A text with a number has a field for each form your language has, with
+  the numbers that take it. If something is missing, it says so, and the text
+  isn't used until it is right.
+
+Your translations are kept with Mapache's settings, and updates leave them as
+they are. **Send…** shares them, so that everyone has them in a later version:
+it copies them and opens a page of GitHub in your browser, where you paste them
+and send it. You need a GitHub account, and what you send is public. **Save as
+a file…** keeps them in one instead. With a lot of texts, too many to paste,
+**Send…** saves the file itself, for you to drag into the page.
+
+The names of presets and their fields come from the
+[iD editor's translations](https://github.com/openstreetmap/id-tagging-schema),
+not from here. If your language isn't in the list,
+[ask for it](../../CONTRIBUTING.md#translations).

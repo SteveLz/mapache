@@ -40,7 +40,10 @@ comunidad.
   mueve con fluidez al desplazarte y hacer zoom.
 - **Tema oscuro o claro, en tu idioma.** Elige el tema que prefieras,
   o deja que siga el de tu equipo, y usa la interfaz en español, inglés
-  o portugués de Brasil (alemán y japonés en camino).
+  o portugués de Brasil (alemán, japonés y francés en
+  camino). Puedes
+  [traducirla al tuyo](docs/guide/es/map.md#traducir-mapache) en el propio
+  Mapache y enviar tus traducciones desde ahí.
 
   ![El tema claro](docs/images/light.webp)
 
@@ -83,10 +86,7 @@ comunidad.
   lanzar desde la línea de comandos (mapache-cli) o desde tus propias macros.
 - **Amplíalo con complementos (experimental).** Añade herramientas,
   comprobaciones de los datos o listas de un sitio web, hechas por ti o por
-  otras personas en JavaScript o Rust. Funcionan con límites: un complemento no
-  puede abrir tus archivos ni subir cambios, y lo que edita se puede deshacer.
-  [Escribe uno](plugins/README.md) (en inglés) o [mira cómo añadir
-  uno](https://oxcar.github.io/mapache/guide/es/plugins).
+  otras personas. [Qué pueden hacer](#complementos).
 - **Mapea codo con codo con un agente de IA.** Mapache tiene un servidor MCP.
   En cuanto conectes tu propio agente de IA, ve lo mismo que tú: el mapa,
   tu selección y sus problemas. Pregúntale por qué la ruta de autobús
@@ -119,6 +119,41 @@ comunidad.
 > dudas, pregunta antes. Consulta también las [buenas
 > prácticas](https://wiki.openstreetmap.org/wiki/ES:Good_practice).
 
+## Complementos
+
+¿Hay algo que te gustaría que hiciera Mapache? Un complemento lo añade, sin
+cambiar el código de Mapache. Puede traer:
+
+- **Herramientas**, que dibujan o editan a partir de lo que seleccionas: árboles
+  a la misma distancia a lo largo de una línea, una fila de plazas de
+  aparcamiento, un polígono o una estrella alrededor de un punto.
+- **Comprobaciones**, que miran tus ediciones mientras mapeas y añaden avisos a
+  la pestaña Problemas, con una corrección si la hay: una dirección cuya calle no
+  se llama como ninguna de las cercanas, con el nombre más parecido.
+- **Acciones**, que preguntan a un sitio web por la zona que ves en la pantalla y
+  listan lo que encuentra, marcado en el mapa: por ejemplo, los problemas que
+  Osmose conoce ahí.
+
+![Una herramienta de un complemento: su panel, los árboles que ha añadido y su paso en la pestaña Historial](docs/guide/es/images/plugin-tool.jpg)
+
+**Tú tienes el control.** Un complemento no puede abrir tus archivos ni subir
+cambios, y puedes deshacer lo que edita. Solo se conecta a los sitios web que
+indica antes de que lo añadas, y esos sitios nunca reciben los datos que tienes
+abiertos. Nadie lo ha revisado, así que añade solo complementos de gente de
+confianza.
+
+**Añade uno** en **Ajustes → Complementos**, desde su dirección o su carpeta:
+[cómo añadir y usar complementos](https://oxcar.github.io/mapache/guide/es/plugins).
+Mapache no trae ninguno.
+
+**Escribe el tuyo** en un solo archivo de JavaScript, sin instalar nada, o en
+Rust. [Escribir un complemento](plugins/README.md) (en inglés) explica cómo, con
+cinco ejemplos para empezar: todos los de arriba.
+
+Los complementos son experimentales, y lo que pueden hacer sigue creciendo. Si
+al tuyo le falta algo, [abre un issue](https://github.com/oxcar/mapache/issues) y
+cuenta qué te gustaría hacer.
+
 ## Descarga
 
 Descarga Mapache para macOS, Windows o Linux desde su
@@ -134,7 +169,7 @@ encontrarás los primeros pasos.
   y la automatización, e incluye una referencia de todas las acciones y
   herramientas MCP.
 - [Escribir un complemento](plugins/README.md) (en inglés) explica qué puede
-  hacer uno, con tres ejemplos comentados y una
+  hacer uno, con cinco ejemplos comentados y una
   [referencia](plugins/REFERENCE.md) de cada campo y cada límite.
 - [Escribir un paquete](packs/README.md) (en inglés) explica cómo añadir
   preajustes, campos y reglas sin programar.
@@ -171,7 +206,7 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/SlavenDj"><img src="https://avatars.githubusercontent.com/u/53652906?v=4?s=80" width="80px;" alt="SlavenDj"/><br /><sub><b>SlavenDj</b></sub></a><br /><a href="#ideas-SlavenDj" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Zkir"><img src="https://avatars.githubusercontent.com/u/874906?v=4?s=80" width="80px;" alt="Kirill B. aka Zkir"/><br /><sub><b>Kirill B. aka Zkir</b></sub></a><br /><a href="#ideas-Zkir" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3AZkir" title="Bug reports">🪲</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/arpadgabor"><img src="https://avatars.githubusercontent.com/u/9270494?v=4?s=80" width="80px;" alt="Arpad Gabor"/><br /><sub><b>Arpad Gabor</b></sub></a><br /><a href="#ideas-arpadgabor" title="Ideas, Planning, & Feedback">💡</a></td>
-      <td align="center" valign="top" width="16.67%"><a href="https://github.com/pyrog"><img src="https://avatars.githubusercontent.com/u/2158081?v=4?s=80" width="80px;" alt="Yves Pratter"/><br /><sub><b>Yves Pratter</b></sub></a><br /><a href="#ideas-pyrog" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Apyrog" title="Bug reports">🪲</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/pyrog"><img src="https://avatars.githubusercontent.com/u/2158081?v=4?s=80" width="80px;" alt="Yves Pratter"/><br /><sub><b>Yves Pratter</b></sub></a><br /><a href="#ideas-pyrog" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Apyrog" title="Bug reports">🪲</a> <a href="#translation-pyrog" title="Translation">🌐</a></td>
     </tr>
     <tr>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/mistenman"><img src="https://avatars.githubusercontent.com/u/22960424?v=4?s=80" width="80px;" alt="Mikael S."/><br /><sub><b>Mikael S.</b></sub></a><br /><a href="#ideas-mistenman" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/issues?q=author%3Amistenman" title="Bug reports">🪲</a></td>
@@ -188,6 +223,11 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Hungtof"><img src="https://avatars.githubusercontent.com/u/370360852?v=4?s=80" width="80px;" alt="Hungtof"/><br /><sub><b>Hungtof</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3AHungtof" title="Bug reports">🪲</a> <a href="#translation-Hungtof" title="Translation">🌐</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/SteveLz"><img src="https://avatars.githubusercontent.com/u/16166770?v=4?s=80" width="80px;" alt="SteveLz"/><br /><sub><b>SteveLz</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3ASteveLz" title="Bug reports">🪲</a> <a href="#ideas-SteveLz" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/soba-n-256"><img src="https://avatars.githubusercontent.com/u/288570736?v=4?s=80" width="80px;" alt="soba-n"/><br /><sub><b>soba-n</b></sub></a><br /><a href="#translation-soba-n-256" title="Translation">🌐</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/Cengerel"><img src="https://avatars.githubusercontent.com/u/98550680?v=4?s=80" width="80px;" alt="Amphibious"/><br /><sub><b>Amphibious</b></sub></a><br /><a href="#ideas-Cengerel" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/lordsutch"><img src="https://avatars.githubusercontent.com/u/2024917?v=4?s=80" width="80px;" alt="Chris Lawrence"/><br /><sub><b>Chris Lawrence</b></sub></a><br /><a href="#ideas-lordsutch" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/schenklklopfer"><img src="https://avatars.githubusercontent.com/u/6595165?v=4?s=80" width="80px;" alt="schenklklopfer"/><br /><sub><b>schenklklopfer</b></sub></a><br /><a href="#translation-schenklklopfer" title="Translation">🌐</a></td>
     </tr>
   </tbody>
 </table>
