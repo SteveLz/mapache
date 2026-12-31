@@ -418,7 +418,7 @@ msgstr ""
 #: crates/app/src/main.rs
 msgid "A web page or another program on this computer asks Mapache to:"
 msgstr "Une page web ou un autre programme sur cet ordinateur demande à Mapache de :"
-
+0
 #: crates/app/src/menus.rs
 msgid "AI Agents"
 msgstr "Agents IA"
@@ -1250,11 +1250,11 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs
 msgid "Automation"
-msgstr ""
+msgstr "Automatisation"
 
 #: crates/app/src/menus.rs
 msgid "Automation Guide"
-msgstr ""
+msgstr "Guide d'automatisation"
 
 #: crates/app/src/palette.rs
 msgid "Automation guide (on the web)"
@@ -1860,7 +1860,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Clear Recent Files"
-msgstr ""
+msgstr "Effacer les fichiers récents"
 
 #: crates/app/src/plugin_lists.rs
 msgid "Clear the list"
@@ -7037,7 +7037,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs
 msgid "Open Recent"
-msgstr ""
+msgstr "Ouvrir un élément récent"
 
 #: crates/app/src/menus.rs
 msgid "Open Reference Layer from an Address…"
@@ -8874,7 +8874,7 @@ msgstr "Enregistrer sous…"
 
 #: crates/app/src/leave_ui.rs crates/app/src/menus.rs
 msgid "Save Session…"
-msgstr ""
+msgstr "Enregistrer la session…"
 
 #: crates/app/src/scripts_ui.rs
 msgid "Save Steps as Macro"
@@ -11675,7 +11675,7 @@ msgstr ""
 
 #: crates/app/src/menus.rs crates/app/src/settings_ui.rs
 msgid "Translate Mapache…"
-msgstr ""
+msgstr "Traduire Mapache…"
 
 #: crates/app/src/translate_ui.rs
 msgid "Translate into"
