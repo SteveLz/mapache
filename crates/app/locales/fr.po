@@ -520,11 +520,11 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Add a node"
-msgstr ""
+msgstr "Ajouter un nœud"
 
 #: crates/app/src/remote.rs
 msgid "Add a node with {tags}"
-msgstr ""
+msgstr "Ajouter un nœud avec {tags}"
 
 #: crates/app/src/shapes_ui.rs
 msgid "Add a rectangle"
@@ -565,8 +565,8 @@ msgstr ""
 #: crates/app/src/remote.rs
 msgid "Add a way of {n} point"
 msgid_plural "Add a way of {n} points"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Ajouter un chemin de {n} point"
+msgstr[1] "Ajouter un chemin de {n} points"
 
 #: crates/app/src/settings_ui.rs
 msgid "Add account"
@@ -674,7 +674,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Add the imagery {name} from {url}"
-msgstr ""
+msgstr "Ajouter l'imagerie {name} depuis {url}"
 
 #: crates/app/src/props.rs
 msgid "Add the other {n} selected object"
@@ -692,7 +692,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Add the tags {tags} to {objects}"
-msgstr ""
+msgstr "Ajouter les attributs {tags} à {objects}"
 
 #: crates/app/src/hours_ui.rs
 msgid "Add these hours"
@@ -7075,7 +7075,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Open data from {url}"
-msgstr ""
+msgstr "Ouvrir des données depuis {url}"
 
 #: crates/editor/src/actions.rs
 msgid "Open file"
@@ -7159,7 +7159,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Open the file {path}"
-msgstr ""
+msgstr "Ouvrir le fichier {path}"
 
 #: crates/app/src/start_ui.rs
 msgid "Open the files again and download the same areas again (fresh data), with the imagery and the view; edits left unsaved are offered above"
@@ -9880,7 +9880,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "Show {name} from {url}, read only"
-msgstr ""
+msgstr "Afficher {name} depuis {url}, en lecture seule"
 
 #: crates/app/src/translate_ui.rs
 msgid "Show {n} more"
@@ -16429,7 +16429,7 @@ msgstr ""
 
 #: crates/app/src/remote.rs
 msgid "{way} with {tags}"
-msgstr ""
+msgstr "{way} avec {tags}"
 
 #: crates/validator/src/lib.rs
 msgid "{what} still lists {list}, which are deleted"
