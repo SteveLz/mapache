@@ -35,6 +35,7 @@ pub struct Lane {
     pub no_cars: bool,
     pub cycle: bool,
     pub bus_conditional: bool,
+    pub with_taxis: bool,
     pub conditional: bool,
     pub hov: bool,
     pub taxi: bool,
@@ -111,6 +112,7 @@ impl Lane {
 }
 
 pub const MODES: [&str; 5] = ["access", "motor_vehicle", "hgv", "taxi", "bicycle"];
+const TAXI: usize = 3;
 
 const OTHER: &[&str] =
     &["bus", "psv", "vehicle", "motorcar", "motorcycle", "goods", "hov", "foot", "cycleway", "destination", "destination:ref", "maxspeed", "minspeed", "maxweight", "maxheight", "surface"];
@@ -316,9 +318,25 @@ pub type CycleOneway = Option<i8>;
 pub use mapache_core::highway::oneway;
 
 pub fn contraflow(ds: &DataSet, w: WayIdx) -> bool {
-    let ow = oneway(ds, w);
-    let other = if ow > 0 { "lanes:backward" } else { "lanes:forward" };
-    ow != 0 && count(ds, Prim::Way(w), other).is_some_and(|n| n > 0)
+    let p = Prim::Way(w);
+    let (along, other) = match oneway(ds, w) {
+        0 => return false,
+        1 => ("forward", "backward"),
+        _ => ("backward", "forward"),
+    };
+    if let Some(n) = count(ds, p, &format!("lanes:{other}")) {
+        return n > 0;
+    }
+    opposing_bus_lanes(ds, p, other).is_some_and(|buses| {
+        let rest = count(ds, p, "lanes").map(|total| total.saturating_sub(buses)).or_else(|| count(ds, p, &format!("lanes:{along}")));
+        rest.is_some_and(|n| n > 0)
+    })
+}
+
+fn opposing_bus_lanes(ds: &DataSet, p: Prim, other: &str) -> Option<usize> {
+    let bk = bus_key(ds, p);
+    let named = || ds.tag(p, &format!("{bk}:lanes:{other}")).map(|v| v.split('|').filter(|x| x.trim() == "designated").count());
+    count(ds, p, &format!("lanes:{bk}:{other}")).or_else(named).filter(|n| *n > 0)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -331,6 +349,8 @@ pub struct Lanes {
     pub tagged: bool,
     pub split_guessed: bool,
     pub bus_key: &'static str,
+    pub bus_road: bool,
+    pub bus_road_taxis: bool,
     pub cycle: [Option<String>; 2],
     pub cycle_oneway: [CycleOneway; 2],
     pub parking: [Parking; 2],
@@ -425,7 +445,8 @@ pub fn write_placement(ds: &DataSet, w: WayIdx, l: &Lanes, placement: Option<Pla
             0 => "middle_of",
             _ => "right_of",
         };
-        let (k, at, n) = match l.oneway {
+        let one_way = if l.has_contraflow() { 0 } else { l.oneway };
+        let (k, at, n) = match one_way {
             0 => (if pl.dir == "backward" { 2 } else { 1 }, pl.at, pl.lane + 1),
             1 => (0, pl.at, pl.lane + 1),
             _ => (0, -pl.at, l.backward.len().saturating_sub(pl.lane)),
@@ -441,6 +462,15 @@ impl Lanes {
     }
     pub fn dir_mut(&mut self, d: &str) -> &mut Vec<Lane> {
         if d == "backward" { &mut self.backward } else { &mut self.forward }
+    }
+    pub fn has_contraflow(&self) -> bool {
+        self.oneway != 0 && !self.dir(if self.oneway > 0 { "backward" } else { "forward" }).is_empty()
+    }
+    pub fn is_bus_lane(&self, l: &Lane) -> bool {
+        l.is_bus() || (self.bus_road && !l.no_cars && !l.closed_gore)
+    }
+    pub fn is_bus_taxi_lane(&self, l: &Lane) -> bool {
+        if l.is_bus() || l.bus_conditional { l.with_taxis } else { self.is_bus_lane(l) && self.bus_road_taxis && l.access[TAXI] != "no" }
     }
     pub fn total(&self) -> usize {
         self.forward.len() + self.backward.len() + self.both_ways as usize
@@ -489,13 +519,13 @@ impl Lanes {
         if self.both_ways == 0 {
             return None;
         }
-        let (f, b, c) = (if self.oneway >= 0 { self.forward.len() } else { 0 }, if self.oneway <= 0 { self.backward.len() } else { 0 }, self.both_ways as usize);
+        let (f, b, c) = (self.forward.len(), self.backward.len(), self.both_ways as usize);
         let k = if self.left_hand { f } else { b };
         Some(k as f32 + c as f32 / 2.0 - (f + b + c) as f32 / 2.0)
     }
 
     pub fn lane_x(&self, dir: &str, i: usize) -> f32 {
-        let (f, b, c) = (if self.oneway >= 0 { self.forward.len() } else { 0 }, if self.oneway <= 0 { self.backward.len() } else { 0 }, self.both_ways as usize);
+        let (f, b, c) = (self.forward.len(), self.backward.len(), self.both_ways as usize);
         let total = (f + b + c) as f32;
         let k = match (dir, self.left_hand) {
             ("forward", false) => b + c + i,
@@ -522,8 +552,10 @@ pub fn join(lanes: &[Turns]) -> Option<String> {
     Some(lanes.iter().map(|l| if l.is_empty() { "none".to_string() } else { l.join(";") }).collect::<Vec<_>>().join("|"))
 }
 
+pub(crate) const MOST: usize = 50;
+
 pub(crate) fn count(ds: &DataSet, p: Prim, key: &str) -> Option<usize> {
-    ds.tag(p, key).and_then(|v| v.trim().parse().ok())
+    ds.tag(p, key).and_then(|v| v.trim().parse().ok()).filter(|n| *n <= MOST)
 }
 
 struct Said<'a> {
@@ -536,7 +568,8 @@ struct Said<'a> {
 
 impl<'a> Said<'a> {
     fn new(ds: &'a DataSet, p: Prim, dirs: &[&str], bus_key: &'static str) -> Said<'a> {
-        let keys = lane_keys(ds, p, dirs);
+        let mut keys = lane_keys(ds, p, dirs);
+        keys.retain(|(_, k)| ds.tag(p, k).is_none_or(|v| lanes_in(v) <= MOST));
         let n = keys.iter().filter(|(q, _)| by_lane(q)).map(|(_, k)| lanes_in(ds.tag(p, k).unwrap_or(""))).max().unwrap_or(0);
         let mut said = Said { ds, p, bus_key, keys, lanes: vec![Lane::default(); n] };
         said.fill(|_, v, _| v == n);
@@ -611,6 +644,43 @@ impl<'a> Said<'a> {
 fn bus_key(ds: &DataSet, p: Prim) -> &'static str {
     let has = |k: &str| ds.tag_pairs(p).any(|(key, _)| key.starts_with(&format!("{k}:lanes")) || key.starts_with(&format!("lanes:{k}")));
     if !has("bus") && has("psv") { "psv" } else { "bus" }
+}
+
+fn is_bus_road(ds: &DataSet, p: Prim) -> bool {
+    const GENERAL: [&str; 4] = ["motorcar", "motor_vehicle", "vehicle", "access"];
+    if ds.tag_pairs(p).any(|(k, _)| ["bus:lanes", "psv:lanes", "lanes:bus", "lanes:psv"].iter().any(|q| k.starts_with(q))) {
+        return false;
+    }
+    let buses = ds.tag(p, "bus").or_else(|| ds.tag(p, "psv"));
+    if ds.tag(p, "highway") == Some("busway") {
+        return buses != Some("no");
+    }
+    let closed = GENERAL.iter().find_map(|k| ds.tag(p, k)) == Some("no");
+    let at_times = GENERAL.iter().any(|k| ds.tag(p, &format!("{k}:conditional")).is_some());
+    closed && !at_times && matches!(buses, Some("yes" | "designated" | "official" | "permissive"))
+}
+
+fn lets_in(v: &str) -> bool {
+    matches!(v, "yes" | "designated" | "official" | "permissive" | "only")
+}
+
+fn mark_taxis(ds: &DataSet, p: Prim, l: &mut Lanes) {
+    let road = ds.tag(p, "taxi");
+    if road == Some("no") {
+        return;
+    }
+    l.bus_road_taxis = l.bus_road && road.or_else(|| ds.tag(p, "psv")).is_some_and(lets_in);
+    let one_way = l.oneway != 0 && !l.has_contraflow();
+    let psv = l.bus_key == "psv";
+    for dir in ["forward", "backward"] {
+        let of = |k: &str| if one_way { count(ds, p, k) } else { count(ds, p, &format!("{k}:{dir}")) };
+        let counted = of("lanes:taxi").is_some_and(|n| n > 0 && Some(n) == of("lanes:bus"));
+        for x in l.dir_mut(dir).iter_mut().filter(|x| x.is_bus() || x.bus_conditional) {
+            let said = x.access[TAXI].as_str();
+            let by_psv = psv || x.with_taxis || x.other.get("psv").is_some_and(|v| v == "designated");
+            x.with_taxis = said != "no" && (lets_in(said) || by_psv || counted);
+        }
+    }
 }
 
 fn contraflow_side(oneway: i8, left_hand: bool) -> Option<usize> {
@@ -756,6 +826,7 @@ fn apply_conditionals(ds: &DataSet, p: Prim, dirs: &[&str], lanes: &mut [Lane]) 
                     if is_bus_key {
                         if matches!(slot, "designated" | "only") {
                             lane.bus_conditional = true;
+                            lane.with_taxis |= prefix == "psv";
                             lane.conditional = true;
                         }
                     } else if !slot.is_empty() && slot != "none" && slot != "yes" {
@@ -770,7 +841,7 @@ fn apply_conditionals(ds: &DataSet, p: Prim, dirs: &[&str], lanes: &mut [Lane]) 
 pub fn read(ds: &DataSet, w: WayIdx) -> Lanes {
     let mut l = read_road(ds, w);
     if crate::is_cycle_path(ds, w) {
-        l.cycle_path = true;
+        (l.cycle_path, l.bus_road) = (true, false);
         (l.cycle, l.shoulder, l.parking) = Default::default();
         l.tagged |= l.forward.iter().chain(&l.backward).any(|x| *x != Lane::default());
         for x in l.forward.iter_mut().chain(&mut l.backward) {
@@ -778,6 +849,8 @@ pub fn read(ds: &DataSet, w: WayIdx) -> Lanes {
             x.uncounted &= !x.no_cars;
             (x.no_cars, x.closed_gore) = (false, false);
         }
+    } else {
+        mark_taxis(ds, Prim::Way(w), &mut l);
     }
     l
 }
@@ -803,6 +876,7 @@ fn read_road(ds: &DataSet, w: WayIdx) -> Lanes {
     let mut l = Lanes {
         oneway,
         bus_key: bk,
+        bus_road: is_bus_road(ds, p),
         cycle: cycle.clone(),
         cycle_oneway: read_cycle_oneway(ds, p, oneway, lh),
         parking: read_parking(ds, p),
@@ -833,8 +907,9 @@ fn read_road(ds: &DataSet, w: WayIdx) -> Lanes {
     }
     let mut both = count(ds, p, "lanes:both_ways").unwrap_or(0);
     let (said_f, said_b) = (Said::new(ds, p, &["forward"], bk), Said::new(ds, p, &["backward"], bk));
-    let mut f = count(ds, p, "lanes:forward").or(said_f.count());
-    let mut b = count(ds, p, "lanes:backward").or(said_b.count());
+    let opposing = |sign: i8, d: &str| if oneway == sign { opposing_bus_lanes(ds, p, d) } else { None };
+    let mut f = count(ds, p, "lanes:forward").or(said_f.count()).or_else(|| opposing(-1, "forward"));
+    let mut b = count(ds, p, "lanes:backward").or(said_b.count()).or_else(|| opposing(1, "backward"));
     match (f, b, total) {
         (None, None, Some(1)) if both == 0 => {
             (f, b) = (Some(0), Some(0));
@@ -863,7 +938,8 @@ fn read_road(ds: &DataSet, w: WayIdx) -> Lanes {
     l.both_ways = both as u32;
     l.sum_off = total.map_or(0, |t| t as i32 - l.counted() as i32);
     l.centre_turns = ds.tag(p, "turn:lanes:both_ways").map(str::to_string);
-    l.placement = read_placement(ds, p, oneway, (l.forward.len(), l.backward.len()));
+    let lanes = (l.forward.len(), l.backward.len());
+    l.placement = read_placement(ds, p, 0, lanes).or_else(|| read_placement(ds, p, oneway, lanes));
     l
 }
 
@@ -925,6 +1001,7 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
         if l.oneway != 0 && other.is_empty() {
             let lanes = if l.oneway > 0 { &l.forward } else { &l.backward };
             count_of(format!("lanes:{bk}"), buses(lanes));
+            count_of(format!("lanes:{bk}:{}", if l.oneway > 0 { "backward" } else { "forward" }), 0);
             put("lanes", Some(counted(lanes)).filter(|n| *n > 0).map(|n| n.to_string()));
             put("turn:lanes", join(&turns_of(lanes)));
             put(&format!("{bk}:lanes"), join_bus(lanes));
@@ -1053,6 +1130,28 @@ mod tests {
     }
 
     #[test]
+    fn a_bus_lane_against_a_one_way_road_says_its_lanes() {
+        let lanes = |oneway: &str, tags: &[(&str, &str)]| {
+            let (ds, w) = crate::test_road(&[&[("highway", "primary"), ("oneway", oneway)], tags].concat());
+            let l = read(&ds, w);
+            assert_eq!(l.has_contraflow(), contraflow(&ds, w), "{tags:?}");
+            (l.forward.len(), l.backward.len(), l.forward.iter().chain(&l.backward).filter(|x| x.is_bus()).count())
+        };
+        let (total, forward) = (("lanes", "4"), ("lanes:forward", "3"));
+        let (count, named) = (("lanes:psv:backward", "1"), ("psv:lanes:backward", "designated"));
+        for tags in [&[total, forward, ("lanes:backward", "1"), named][..], &[total, forward, count, named], &[total, count], &[total, named], &[forward, count], &[total, ("lanes:bus:backward", "1")]] {
+            assert_eq!(lanes("yes", tags), (3, 1, 1), "{tags:?}");
+        }
+        assert_eq!(lanes("-1", &[total, ("lanes:psv:forward", "1")]), (1, 3, 1));
+        assert_eq!(lanes("yes", &[total, forward]), (4, 0, 0));
+        assert_eq!(lanes("yes", &[total, count, ("lanes:backward", "0")]), (4, 0, 0));
+        assert_eq!(lanes("yes", &[total, ("psv:lanes:backward", "yes")]), (4, 0, 0));
+        assert_eq!(lanes("yes", &[("lanes", "1"), count]).1, 0);
+        assert_eq!(lanes("yes", &[count]).1, 0);
+        assert_eq!(lanes("no", &[total, count]), (2, 2, 1));
+    }
+
+    #[test]
     fn total_alone_is_halved() {
         let (ds, w) = road(&[("highway", "residential"), ("lanes", "3")]);
         let l = read(&ds, w);
@@ -1100,6 +1199,77 @@ mod tests {
     }
 
     #[test]
+    fn bus_lanes_taxis_may_use() {
+        let taxis = |tags: &[(&str, &str)]| {
+            let (ds, w) = road(&[&[("highway", "primary")], tags].concat());
+            let l = read(&ds, w);
+            assert!(write(&ds, w, &l).iter().all(|(k, _)| !k.contains("taxi")), "{tags:?}");
+            l.forward.iter().chain(&l.backward).map(|x| l.is_bus_taxi_lane(x)).collect::<Vec<_>>()
+        };
+        let one_way = |tags: &[(&str, &str)]| taxis(&[&[("oneway", "yes"), ("lanes", "2")], tags].concat());
+        assert_eq!(one_way(&[("lanes:psv", "1"), ("psv:lanes", "yes|designated")]), [false, true]);
+        assert_eq!(one_way(&[("lanes:psv", "1")]), [false, true]);
+        assert_eq!(one_way(&[("bus:lanes", "yes|designated")]), [false; 2]);
+        assert_eq!(one_way(&[("bus:lanes", "yes|designated"), ("taxi", "yes")]), [false; 2], "the road, not its bus lane");
+        assert_eq!(one_way(&[("bus:lanes", "yes|designated"), ("taxi:lanes", "yes|yes")]), [false, true]);
+        assert_eq!(one_way(&[("bus:lanes", "yes|designated"), ("psv:lanes", "yes|designated")]), [false, true]);
+        assert_eq!(one_way(&[("lanes:bus", "1"), ("lanes:taxi", "1")]), [false, true]);
+        assert_eq!(one_way(&[("lanes:bus", "2"), ("lanes:taxi", "1")]), [false; 2]);
+        assert_eq!(one_way(&[("psv:lanes", "yes|designated"), ("taxi", "no")]), [false; 2]);
+        assert_eq!(one_way(&[("psv:lanes", "yes|designated"), ("taxi:lanes", "yes|no")]), [false; 2]);
+        assert_eq!(one_way(&[("psv:lanes:conditional", "yes|designated @ (07:00-20:00)")]), [false, true]);
+        assert_eq!(one_way(&[("bus:lanes:conditional", "yes|designated @ (07:00-20:00)")]), [false; 2]);
+        let both = [("lanes", "4"), ("lanes:bus:forward", "1"), ("lanes:bus:backward", "1"), ("lanes:taxi:forward", "1")];
+        assert_eq!(taxis(&both), [false, true, false, false]);
+        let whole = |tags: &[(&str, &str)]| one_way(&[&[("access", "no")], tags].concat())[0];
+        assert!(whole(&[("psv", "designated")]) && whole(&[("bus", "yes"), ("taxi", "yes")]) && whole(&[("bus", "yes"), ("psv", "yes")]));
+        assert!(!whole(&[("bus", "designated")]) && !whole(&[("psv", "designated"), ("taxi", "no")]));
+        assert!(!whole(&[("psv", "designated"), ("taxi:lanes", "no|no")]));
+    }
+
+    #[test]
+    fn a_road_only_for_buses() {
+        let buses = |tags: &[(&str, &str)]| {
+            let of = |more: &[(&str, &str)]| {
+                let (ds, w) = road(&[&[("highway", "primary")], more, tags].concat());
+                let l = read(&ds, w);
+                assert!(l.forward.iter().chain(&l.backward).all(|x| !x.is_bus()) && write(&ds, w, &l).iter().all(|(k, _)| !k.contains("bus") && !k.contains("psv")), "not said of its lanes: {tags:?}");
+                let all: Vec<bool> = l.forward.iter().chain(&l.backward).map(|x| l.is_bus_lane(x)).collect();
+                assert!(all.iter().all(|b| *b == all[0]), "all or none: {tags:?}");
+                all[0]
+            };
+            let one = of(&[("oneway", "yes"), ("lanes", "1")]);
+            assert_eq!(one, of(&[("lanes", "2")]), "two-way: {tags:?}");
+            one
+        };
+        assert!(buses(&[("access", "no"), ("psv", "designated")]));
+        assert!(buses(&[("access", "no"), ("bus", "designated")]));
+        assert!(buses(&[("motor_vehicle", "no"), ("bus", "yes")]));
+        assert!(buses(&[("access", "yes"), ("vehicle", "no"), ("psv", "yes")]));
+        assert!(!buses(&[("psv", "designated")]));
+        assert!(!buses(&[("access", "no")]));
+        assert!(!buses(&[("access", "no"), ("psv", "yes"), ("bus", "no")]));
+        assert!(!buses(&[("access", "no"), ("motor_vehicle", "destination"), ("bus", "yes")]));
+        assert!(!buses(&[("access", "no"), ("access:conditional", "yes @ (20:00-07:00)"), ("psv", "designated")]));
+        let busway = |more: &[(&str, &str)]| {
+            let (ds, w) = road(&[&[("highway", "busway"), ("oneway", "yes"), ("lanes", "1")], more].concat());
+            read(&ds, w).bus_road
+        };
+        assert!(busway(&[]) && busway(&[("access", "no"), ("bus", "yes")]) && !busway(&[("bus", "no")]));
+        let rank = |more: &[(&str, &str)]| {
+            let (ds, w) = road(&[&[("highway", "primary"), ("lanes", "2")], more].concat());
+            crate::connectivity::rank(&ds, w)
+        };
+        assert_eq!(rank(&[("access", "no"), ("psv", "designated")]), rank(&[]));
+        let (ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("access", "no"), ("psv", "designated"), ("psv:lanes", "yes|designated")]);
+        let l = read(&ds, w);
+        assert_eq!(l.forward.iter().map(|x| l.is_bus_lane(x)).collect::<Vec<_>>(), [false, true]);
+        let (ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "1"), ("access", "no"), ("bus", "yes"), ("bicycle:lanes", "yes|designated"), ("vehicle:lanes", "|no")]);
+        let l = read(&ds, w);
+        assert_eq!(l.forward.iter().map(|x| (l.is_bus_lane(x), x.cycle)).collect::<Vec<_>>(), [(true, false), (false, true)]);
+    }
+
+    #[test]
     fn bus_lanes() {
         let (ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "3"), ("bus:lanes", "yes|yes|designated")]);
         let l = read(&ds, w);
@@ -1122,6 +1292,16 @@ mod tests {
         assert_eq!((l.lane_x("backward", 0), l.lane_x("forward", 0), l.lane_x("forward", 1)), (-1.5, 0.5, 1.5));
         let l = Lanes { left_hand: true, ..l };
         assert_eq!((l.lane_x("forward", 0), l.lane_x("forward", 1), l.lane_x("backward", 0)), (-1.5, -0.5, 1.5));
+        for oneway in [1, -1] {
+            for left_hand in [false, true] {
+                let l = Lanes { oneway, left_hand, ..l.clone() };
+                let two_way = Lanes { oneway: 0, ..l.clone() };
+                for (dir, i) in [("forward", 0), ("forward", 1), ("backward", 0)] {
+                    assert_eq!(l.lane_x(dir, i), two_way.lane_x(dir, i), "{oneway} {left_hand} {dir} {i}");
+                }
+                assert_eq!(l.centre_x(), two_way.centre_x());
+            }
+        }
     }
 
     #[test]
@@ -1321,8 +1501,10 @@ mod tests {
 
     #[test]
     fn by_direction_on_a_one_way_road_kept_when_it_says_something_else() {
-        let (ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("lanes:forward", "1"), ("bus:lanes:backward", "designated")]);
-        assert!(write(&ds, w, &read(&ds, w)).is_empty());
+        for oneway in ["yes", "no"] {
+            let (ds, w) = road(&[("highway", "primary"), ("oneway", oneway), ("lanes", "2"), ("lanes:forward", "1"), ("bus:lanes:backward", "designated")]);
+            assert_eq!(write(&ds, w, &read(&ds, w)), written(&[("lanes:backward", Some("1"))]), "{oneway}");
+        }
         let (ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("lanes:forward", "2")]);
         assert_eq!(write(&ds, w, &read(&ds, w)), written(&[("lanes:forward", None)]));
     }

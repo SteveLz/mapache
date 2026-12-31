@@ -7,10 +7,10 @@ of your choice, with filters to hide clutter while you work.
 
 ## Background imagery
 
-**Layers → Add** offers OpenStreetMap Carto, Esri World Imagery, and
-**Imagery for this area…** (aerial photos and maps covering the map
-center, ranked best first). You can stack multiple imagery layers, each
-with its own opacity.
+The **+** of **Imagery**, in **Layers**, opens **Add imagery**:
+OpenStreetMap Carto and Esri World Imagery first, then the aerial photos
+and maps covering the map center, ranked best first. The tabs filter them
+by kind. You can stack multiple imagery layers, each with its own opacity.
 
 - **Order**: hover over an imagery layer and use its up and down arrows
   to reorder it. To flip between two layers (such as older and newer
@@ -24,7 +24,9 @@ with its own opacity.
   (or the **View** tab), and adjust **Strength** in the **View** tab
   (10 to 90%, default 60%).
 - **Offset**: when an imagery layer doesn't line up with GPS traces or
-  existing data, click it to open its offset, up to 1000 m each way.
+  existing data, click it to open its offset, up to 100 km each way.
+  The meters are those on the ground where the offset was set, and the
+  imagery stays shifted as much wherever you go on the map.
   Click the move button and drag the imagery on the map (your data stays
   put, and the right button still moves the map): `Enter` keeps it
   there, `Esc` puts it back. Or type the meters. The bookmark button
@@ -36,8 +38,18 @@ with its own opacity.
 - **API keys**: Mapbox Satellite, Thunderforest, Bing Maps Aerial, and
   Azure Maps require your own key, configured in **Settings → Services →
   Imagery keys**.
-- **From an address…**: add custom imagery (such as a drone orthophoto
-  or municipal map) from a tile or WMS URL.
+- **Custom**: this tab of **Add imagery** keeps your own imagery (such as
+  a drone orthophoto or municipal map). Add it from a tile or WMS URL with
+  **From an address…**.
+- **Sets**: if you map in several places, keep the imagery of each under a
+  name. The bookmark button of **Imagery** saves the layers shown now, with
+  their order, opacity and offset, and which are hidden. Click a set to use
+  it in place of the imagery shown; point at it to update, rename or delete
+  it.
+- **Background at start** (**Settings → Map**): what Mapache opens with, one
+  source or one of your sets. **Use the layers shown now** keeps the imagery
+  in **Layers** as a set and opens with it. Imagery of one country leaves
+  the rest of the world empty, so keep a world map under it.
 - **Overzoom**: when you zoom in closer than an imagery layer provides
   tiles for, Mapache enlarges the closest available zoom level.
 
@@ -89,6 +101,13 @@ route or a few objects in
 zoom level. Points remain visible in sparse areas so quiet neighborhoods
 don't look empty.
 
+Zoomed in, the Dark and Light styles draw a bridge over what it crosses,
+with an edge along each side, and a tunnel faded and dashed. A bridge
+drawn with its lanes has a shadow instead of the edge. Retaining walls,
+city walls, kerbs, cliffs, earth banks, embankments and weirs have ticks on
+their low side, the right of the way's direction: if they are on the wrong
+side, reverse the way.
+
 ![The View tab: what the map shows, icons by kind, levels and quick filters](images/map-view-tab.jpg)
 
 ## Styles and settings
@@ -108,9 +127,16 @@ setting by name and opens its page:
 - **Services** (**Settings → Services**): manage your OSM accounts,
   Overpass instance, and imagery API keys.
 - **Map style and point icons** (**Settings → Map**): pick the base map
-  style (Dark, Light, Wireframe, or a custom MapCSS file), choose the
-  default startup imagery, and configure **Point icons** to override or
+  style (Dark, Light, Wireframe, or a MapCSS file of yours with
+  **Replace with a file…**, which changes the whole style), choose the
+  **Background at start**, and configure **Point icons** to override or
   hide icons for specific point queries.
 - **JOSM map paint styles** (**Settings → Map → Get JOSM styles…**):
   install JOSM map paint styles on top of the active style; toggle and
   reorder them under **Style layers**.
+- **Your own styles** (**Settings → Map → Add a style file…**): draw a
+  style of yours over the active one, as another of the **Style
+  layers**. Pick a `.mapcss` file, or a `.zip` with the style and its
+  images. Mapache keeps a copy, so the layer stays if you move or delete
+  the file, and reads the file again each time you save it: edit a style
+  and see it on the map. Adding the same file again updates its layer.

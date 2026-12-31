@@ -39,18 +39,41 @@ The interface strings live in [`crates/app/locales/`](crates/app/locales/),
 one file per language: `es.po` (Spanish, complete), `pt-BR.po`
 (Brazilian Portuguese), plus `de.po` (German),
 `fr.po` (French) and `it.po` (Italian), which are partial and in
-progress, and `ja.po` (Japanese), `zh-CN.po` (Simplified Chinese),
-`zh-TW.po` and `zh-HK.po` (Traditional Chinese, Taiwan and Hong Kong),
-ready to translate.
+progress, and `ja.po` (Japanese), `ru.po` (Russian), `zh-CN.po`
+(Simplified Chinese), `zh-TW.po` and `zh-HK.po` (Traditional Chinese,
+Taiwan and Hong Kong), ready to translate.
 `mapache.pot` is the template containing every English string.
 
 - Translate with [Poedit](https://poedit.net) or any text editor: each
   `msgid` is the English text, its `msgstr` the translation.
 - Keep what is in braces as it is (`{name}`, `{n}`): Mapache fills it in.
 - A text you aren't sure about can stay empty: the English one shows.
-- For a language that isn't there yet, open an issue and it will be added.
+- For a language that isn't there yet, open an issue and it will be added:
+  you get its file, with every text ready to translate. A part of it is
+  welcome too, and you can attach the file to the issue.
 
 A pull request with the translated file is welcome.
+
+## Plugins
+
+You can add to Mapache without changing its code, and without waiting for
+anyone: a **plugin** brings tools, checks of the data, or lists from a website.
+It can be a single JavaScript file, or be written in Rust.
+
+- [Writing a Mapache plugin](plugins/README.md) says what one can do and where
+  it shows, and explains three examples. The [reference](plugins/REFERENCE.md)
+  has every field and limit.
+- **It lives in your own repository**, under your name. No pull request is
+  needed, and plugins aren't added to this one.
+- **Plugins are experimental**, and what they can do is still being decided. If
+  something you need is missing, open an issue and say what you want to make:
+  that helps more than the name of a function.
+- **If one closes or freezes Mapache**, or changes something it shouldn't, that
+  is a bug of Mapache, not only of the plugin. Please open an issue, with the
+  plugin if you can share it.
+
+For presets, form fields, or rules about tags you don't need a plugin: write a
+[pack](packs/README.md), with no code.
 
 ## Pull requests
 

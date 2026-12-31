@@ -29,6 +29,55 @@ struct Shown {
     geometries: Vec<mapache_presets::Geometry>,
 }
 
+struct ExtraFields {
+    of: (u64, PresetRef),
+    up: Vec<FieldId>,
+    listed: Vec<FieldId>,
+    raised: Option<(Vec<FieldId>, std::time::Instant)>,
+}
+
+type FieldId = (String, Vec<String>);
+
+fn field_id(f: &mapache_presets::Field) -> FieldId {
+    (f.key.clone(), f.keys.clone())
+}
+
+fn has_field(ids: &[FieldId], f: &mapache_presets::Field) -> bool {
+    ids.iter().any(|(key, keys)| *key == f.key && *keys == f.keys)
+}
+
+impl ExtraFields {
+    fn new(of: (u64, PresetRef)) -> ExtraFields {
+        ExtraFields { of, up: Vec::new(), listed: Vec::new(), raised: None }
+    }
+
+    fn place<'a>(&mut self, more: Vec<(&'a mapache_presets::Field, bool)>, open: bool) -> (Vec<&'a mapache_presets::Field>, Vec<&'a mapache_presets::Field>) {
+        let listed = std::mem::take(&mut self.listed);
+        let mut raised = Vec::new();
+        for (f, _) in more.iter().filter(|(_, used)| *used) {
+            let was_listed = has_field(&listed, f);
+            if has_field(&self.up, f) || (open && was_listed) {
+                continue;
+            }
+            if was_listed {
+                raised.push(field_id(f));
+            }
+            self.up.push(field_id(f));
+        }
+        if !raised.is_empty() {
+            self.raised = Some((raised, std::time::Instant::now()));
+        }
+        more.into_iter().map(|(f, _)| f).partition(|f| has_field(&self.up, f))
+    }
+}
+
+const FLASH: f32 = 0.9;
+
+fn flash_fill(ui: &egui::Ui, strength: f32, t: f32) -> Color32 {
+    let k = (1.0 - t / FLASH).max(0.0);
+    crate::ui::indicator(ui).gamma_multiply(strength * k * k)
+}
+
 #[derive(Default)]
 pub struct Props {
     pub tags_copied: bool,
@@ -77,7 +126,11 @@ pub struct Props {
     suggest: Option<(String, egui::Rect, egui::Id)>,
     suggest_sel: Option<usize>,
     tab_to: Option<usize>,
+    boxes: Vec<egui::Id>,
+    sides: Option<(SelKey, FxHashMap<String, [Side; 2]>)>,
+    extra_fields: Option<ExtraFields>,
     counts: Option<(u64, FxHashMap<String, Vec<(String, usize)>>)>,
+    selected_values: Option<(SelKey, FxHashMap<String, std::rc::Rc<Vec<(String, usize)>>>)>,
     pub favorites: Vec<String>,
     pub recent: Vec<String>,
     pub prefs_changed: bool,
@@ -153,6 +206,16 @@ fn common_tags(ds: &DataSet, sel: &[Prim]) -> BTreeMap<String, Option<String>> {
         }
     }
     seen.into_iter().map(|(k, (v, n))| (ds.str(k).to_string(), v.filter(|_| n == sel.len()).map(|v| ds.str(v).to_string()))).collect()
+}
+
+fn values_of(ds: &DataSet, sel: &[Prim], key: &str) -> Vec<(String, usize)> {
+    let mut counts: FxHashMap<&str, usize> = FxHashMap::default();
+    for v in sel.iter().filter_map(|&p| ds.tag(p, key)) {
+        *counts.entry(v).or_default() += 1;
+    }
+    let mut v: Vec<(String, usize)> = counts.into_iter().map(|(v, n)| (v.to_string(), n)).collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    v
 }
 
 fn text_edit(tags: &BTreeMap<String, Option<String>>, parsed: &[(String, String)]) -> Result<(Map<String, Value>, Vec<(String, String)>), String> {
@@ -306,9 +369,24 @@ fn set_tags(changes: Map<String, Value>) -> Option<ActionCall> {
 }
 
 impl Props {
-    fn suggestions(&mut self, ctx: &egui::Context, editor: &Editor, ds: &DataSet, key: Option<&str>, typed: &str) -> Vec<Suggestion> {
+    fn suggestions(&mut self, ctx: &egui::Context, editor: &Editor, ds: &DataSet, key: Option<&str>, typed: &str, mixed: bool) -> Vec<Suggestion> {
         const MAX: usize = 10;
+        const SELECTED: usize = 100;
         const LOCAL: usize = 5;
+        let t = typed.trim().to_lowercase();
+        let q = crate::i18n::Search::new(typed);
+        let wanted = |s: &str| s.to_lowercase() != t && q.finds(s);
+        let mut out: Vec<Suggestion> = Vec::new();
+        if let (true, Some(k), Some(l)) = (mixed, key, editor.layer()) {
+            let total = l.selection().len();
+            for (v, n) in self.values_selected(l, k).iter().filter(|(v, _)| wanted(v)).take(SELECTED) {
+                out.push(Suggestion { text: v.clone(), count: Some(trf("{n} of {total}", &[("n", n), ("total", &total)])), about: None });
+            }
+            if t.is_empty() {
+                return out;
+            }
+        }
+        let own = out.len();
         let generation = ds.generation();
         if self.counts.as_ref().is_none_or(|(g, _)| *g != generation) {
             self.counts = Some((generation, FxHashMap::default()));
@@ -326,18 +404,18 @@ impl Props {
             Some(k) => self.hints.values(ctx, k),
             None => self.hints.keys(ctx, typed),
         };
-        let t = typed.trim().to_lowercase();
-        let q = crate::i18n::Search::new(typed);
-        let wanted = |s: &str| s.to_lowercase() != t && q.finds(s);
-        let mut out: Vec<Suggestion> = Vec::new();
         for (v, _) in used.iter().filter(|(v, _)| wanted(v)).take(LOCAL) {
-            out.push(Suggestion { text: v.clone(), count: None, about: None });
+            if out.len() < MAX && !out[..own].iter().any(|o| o.text == *v) {
+                out.push(Suggestion { text: v.clone(), count: None, about: None });
+            }
         }
         for u in osm.iter().filter(|u| wanted(&u.text)) {
             let count = Some(mapache_io::taginfo::short_count(u.count));
-            if let Some(o) = out.iter_mut().find(|o| o.text == u.text) {
-                o.count = count;
-                o.about = u.description.clone();
+            if let Some(i) = out.iter().position(|o| o.text == u.text) {
+                if i >= own {
+                    out[i].count = count;
+                }
+                out[i].about = u.description.clone();
             } else if out.len() < MAX {
                 out.push(Suggestion { text: u.text.clone(), count, about: u.description.clone() });
             }
@@ -350,6 +428,24 @@ impl Props {
             }
         }
         out
+    }
+
+    fn values_selected(&mut self, l: &mapache_editor::Layer, key: &str) -> std::rc::Rc<Vec<(String, usize)>> {
+        let now = SelKey::of(l);
+        if self.selected_values.as_ref().is_none_or(|(k, _)| *k != now) {
+            self.selected_values = Some((now, FxHashMap::default()));
+        }
+        let cache = &mut self.selected_values.as_mut().unwrap().1;
+        cache.entry(key.to_string()).or_insert_with(|| values_of(&l.ds, l.selection(), key).into()).clone()
+    }
+
+    fn sides_selected(&mut self, l: &mapache_editor::Layer, f: &mapache_presets::Field) -> [Side; 2] {
+        let now = SelKey::of(l);
+        if self.sides.as_ref().is_none_or(|(k, _)| *k != now) {
+            self.sides = Some((now, FxHashMap::default()));
+        }
+        let cache = &mut self.sides.as_mut().unwrap().1;
+        cache.entry(f.key.clone()).or_insert_with(|| sides_of(&l.ds, l.selection(), f)).clone()
     }
 
     fn role_suggestions(&mut self, ctx: &egui::Context, editor: &Editor, ds: &DataSet, r: mapache_core::RelIdx, typed: &str) -> Vec<Suggestion> {
@@ -407,14 +503,17 @@ impl Props {
     }
 
     fn suggestion_picked(&mut self, ui: &egui::Ui, id: &str, items: &[Suggestion]) -> Option<usize> {
+        const ROWS: usize = 10;
         let (sid, rect, field) = self.suggest.clone()?;
         if sid != id || items.is_empty() {
             return None;
         }
         let mut picked = None;
         let n = items.len();
-        let (down, up, enter) = ui.ctx().input_mut(|i| {
-            (i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp), self.suggest_sel.is_some() && i.key_pressed(egui::Key::Enter))
+        let tab_takes = self.boxes.contains(&field);
+        let (down, up, take) = ui.ctx().input_mut(|i| {
+            let take = i.key_pressed(egui::Key::Enter) || (tab_takes && i.key_pressed(egui::Key::Tab) && !i.modifiers.any());
+            (i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp), self.suggest_sel.is_some() && take)
         });
         if down {
             self.suggest_sel = Some(self.suggest_sel.map_or(0, |k| (k + 1).min(n - 1)));
@@ -423,10 +522,11 @@ impl Props {
             self.suggest_sel = self.suggest_sel.and_then(|k| k.checked_sub(1));
         }
         let sel = self.suggest_sel.filter(|&k| k < n);
-        if enter {
+        if take {
             picked = sel;
         }
         let pad = crate::theme::space::S;
+        let bar = if n > ROWS { pad } else { 0.0 };
         let font = egui::TextStyle::Monospace.resolve(ui.style());
         let small = egui::FontId::proportional(crate::theme::size::SMALL);
         let need = ui.ctx().fonts_mut(|f| {
@@ -435,7 +535,7 @@ impl Props {
                 .map(|s| {
                     let t = f.layout_no_wrap(s.text.clone(), font.clone(), egui::Color32::WHITE).size().x;
                     let c = s.count.as_ref().map_or(0.0, |c| f.layout_no_wrap(c.clone(), small.clone(), egui::Color32::WHITE).size().x + 2.0 * pad);
-                    t + c + 2.0 * pad
+                    t + c + 2.0 * pad + bar
                 })
                 .fold(0.0f32, f32::max)
         });
@@ -446,23 +546,25 @@ impl Props {
             egui::Frame::popup(ui.style()).inner_margin(4.0).show(ui, |ui| {
                 ui.set_min_width(w);
                 ui.spacing_mut().item_spacing.y = 0.0;
-                for (k, s) in items.iter().enumerate() {
-                    let (row, resp) = crate::theme::row_sized(ui, egui::vec2(w, crate::theme::ROW), sel == Some(k), false);
-                    if sel == Some(k) {
-                        resp.scroll_to_me(None);
+                crate::ui::Scroll::vertical().id_salt(id).auto_shrink([true, true]).max_height(ROWS as f32 * crate::theme::ROW).show(ui, |ui| {
+                    for (k, s) in items.iter().enumerate() {
+                        let (row, resp) = crate::theme::row_sized(ui, egui::vec2(w, crate::theme::ROW), sel == Some(k), false);
+                        if sel == Some(k) {
+                            resp.scroll_to_me(None);
+                        }
+                        ui.painter().text(row.left_center() + egui::vec2(pad, 0.0), egui::Align2::LEFT_CENTER, &s.text, font.clone(), ui.visuals().text_color());
+                        if let Some(c) = &s.count {
+                            ui.painter().text(row.right_center() - egui::vec2(pad + bar, 0.0), egui::Align2::RIGHT_CENTER, c, small.clone(), ui.visuals().weak_text_color());
+                        }
+                        let resp = match &s.about {
+                            Some(a) => resp.on_hover_text(a),
+                            None => resp,
+                        };
+                        if resp.clicked() {
+                            picked = Some(k);
+                        }
                     }
-                    ui.painter().text(row.left_center() + egui::vec2(pad, 0.0), egui::Align2::LEFT_CENTER, &s.text, font.clone(), ui.visuals().text_color());
-                    if let Some(c) = &s.count {
-                        ui.painter().text(row.right_center() - egui::vec2(pad, 0.0), egui::Align2::RIGHT_CENTER, c, small.clone(), ui.visuals().weak_text_color());
-                    }
-                    let resp = match &s.about {
-                        Some(a) => resp.on_hover_text(a),
-                        None => resp,
-                    };
-                    if resp.clicked() {
-                        picked = Some(k);
-                    }
-                }
+                });
             });
         });
         let elsewhere = ui.ctx().memory(|m| m.focused() != Some(field));
@@ -626,7 +728,7 @@ impl Props {
             }
             if self.suggest.as_ref().is_some_and(|(s, ..)| *s == sid) {
                 let typed = self.rows.get(k).map(|r| r.1.clone()).unwrap_or_default();
-                let items = self.suggestions(ui.ctx(), editor, ds, Some(k), &typed);
+                let items = self.suggestions(ui.ctx(), editor, ds, Some(k), &typed, v.is_none());
                 if let Some(v) = self.suggestion_popup(ui, &sid, &items) {
                     if let Some(row) = self.rows.get_mut(k) {
                         row.1 = v.clone();
@@ -700,14 +802,14 @@ impl Props {
         }
         let (typed_k, typed_v) = (self.new_row.0.clone(), self.new_row.1.clone());
         if self.suggest.as_ref().is_some_and(|(s, ..)| s == "k:new") {
-            let items = self.suggestions(ui.ctx(), editor, ds, None, &typed_k);
+            let items = self.suggestions(ui.ctx(), editor, ds, None, &typed_k, false);
             if let Some(k) = self.suggestion_popup(ui, "k:new", &items) {
                 self.new_row.0 = k;
                 vr.request_focus();
             }
         }
         if self.suggest.as_ref().is_some_and(|(s, ..)| s == "v:new") && !typed_k.trim().is_empty() {
-            let items = self.suggestions(ui.ctx(), editor, ds, Some(typed_k.trim()), &typed_v);
+            let items = self.suggestions(ui.ctx(), editor, ds, Some(typed_k.trim()), &typed_v, false);
             if let Some(v) = self.suggestion_popup(ui, "v:new", &items) {
                 self.new_row.1 = v;
             }
@@ -788,8 +890,8 @@ impl Props {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn field_row(&mut self, ui: &mut egui::Ui, editor: &Editor, ds: &DataSet, f: &mapache_presets::Field, tags: &BTreeMap<String, Option<String>>, label_w: f32, out: &mut Vec<ActionCall>) {
-        ui.horizontal_top(|ui| {
+    fn field_row(&mut self, ui: &mut egui::Ui, editor: &Editor, ds: &DataSet, f: &mapache_presets::Field, tags: &BTreeMap<String, Option<String>>, label_w: f32, out: &mut Vec<ActionCall>) -> egui::Rect {
+        let row = ui.horizontal_top(|ui| {
             let tip = match f.address_prefix() {
                 Some(p) => format!("{p}:*"),
                 None if f.keys.is_empty() => f.key.clone(),
@@ -809,12 +911,14 @@ impl Props {
                 }
             });
             ui.vertical(|ui| {
-                let keys: Vec<&str> = std::iter::once(f.key.as_str()).chain(f.keys.iter().map(String::as_str)).collect();
+                let sides = f.side_keys();
+                let keys: Vec<&str> = std::iter::once(f.key.as_str()).chain(f.keys.iter().map(String::as_str)).chain(sides.iter().flatten().map(String::as_str)).collect();
                 let color = issue_color(ui, &self.key_issues, &keys);
                 crate::theme::flagged(ui, color, |ui| self.field_input(ui, editor, ds, f, tags, out));
                 key_issues(ui, &self.key_issues, &keys, out);
             });
         });
+        row.response.rect
     }
 
     fn forget_typed(&mut self, same_selection: bool) {
@@ -864,7 +968,7 @@ impl Props {
                             ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 let either = c.either && !mixed;
                                 let chevron = either.then(|| RichText::new(icons::icon("chevron-down")).size(crate::theme::size::ROW_ICON).color(egui::Color32::TRANSPARENT));
-                                let (r, left) = tag_box_with(&mut self.fields, ui, &k, &shown, if mixed { MIXED } else { name }, 1, chevron);
+                                let (r, left) = self.tag_box(ui, &k, &shown, if mixed { MIXED } else { name }, 1, chevron);
                                 if either {
                                     let at = egui::Rect::from_min_max(egui::pos2(r.rect.right() - crate::theme::ROW, r.rect.top()), r.rect.right_bottom());
                                     ui.scope_builder(egui::UiBuilder::new().max_rect(at).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)), |ui| {
@@ -981,6 +1085,45 @@ impl Props {
         button.response.on_hover_text(tr("Street or place"));
     }
 
+    fn next_box(&mut self, key: &str) -> egui::Id {
+        let mut id = egui::Id::unique(("field_box", key));
+        while self.boxes.contains(&id) {
+            id = id.with("again");
+        }
+        self.boxes.push(id);
+        id
+    }
+
+    fn tab_to_box(&mut self, ui: &egui::Ui) -> Option<egui::Id> {
+        let boxes = std::mem::take(&mut self.boxes);
+        let (tab, modifiers) = ui.input(|i| (i.key_pressed(egui::Key::Tab), i.modifiers));
+        if !tab || (modifiers.any() && !modifiers.shift_only()) {
+            return None;
+        }
+        let focused = ui.memory(|m| m.focused())?;
+        let at = boxes.iter().position(|&id| id == focused)?;
+        let to = *boxes.get(if modifiers.shift { at.checked_sub(1)? } else { at + 1 })?;
+        ui.memory_mut(|m| m.request_focus(to));
+        Some(to)
+    }
+
+    fn tag_field(&mut self, ui: &mut egui::Ui, key: &str, shown: &str, hint: impl Into<egui::WidgetText>, rows: usize) -> Option<String> {
+        self.tag_box(ui, key, shown, hint, rows, None).1
+    }
+
+    fn tag_box(&mut self, ui: &mut egui::Ui, key: &str, shown: &str, hint: impl Into<egui::WidgetText>, rows: usize, suffix: Option<RichText>) -> (egui::Response, Option<String>) {
+        let id = self.next_box(key);
+        let buf = self.fields.entry(key.to_string()).or_insert_with(|| shown.to_string());
+        let edit = if rows > 1 { crate::ui::TextEdit::multiline(buf).desired_rows(rows) } else { crate::ui::TextEdit::singleline(buf) };
+        let edit = match suffix {
+            Some(s) => edit.suffix(s),
+            None => edit,
+        };
+        let r = ui.add(edit.id(id).hint_text(hint).desired_width(f32::INFINITY));
+        let left = left_changed(ui, &r, buf, shown).then(|| buf.clone());
+        (r, left)
+    }
+
     fn field_input(&mut self, ui: &mut egui::Ui, editor: &Editor, ds: &DataSet, f: &mapache_presets::Field, tags: &BTreeMap<String, Option<String>>, out: &mut Vec<ActionCall>) {
         let set = |out: &mut Vec<ActionCall>, key: &str, v: Option<&str>| {
             let mut m = Map::new();
@@ -1012,9 +1155,32 @@ impl Props {
                 }
             }
             FieldKind::Check | FieldKind::Radio if f.kind == FieldKind::Check || yes_or_no(&f.options) => {
-                let now = if mixed { Some("") } else { Some(shown.as_str()).filter(|v| !v.is_empty()) };
-                if let Some(val) = crate::ui::segmented_pick(ui, now, &[(None, "—"), (Some("no"), tr("No")), (Some("yes"), tr("Yes"))]) {
-                    set(out, &f.key, val);
+                let mut values = f.check_values();
+                if !shown.is_empty() && !values.contains(&shown.as_str()) {
+                    values.push(&shown);
+                }
+                if values.len() <= 2 {
+                    let mut options = vec![(None, "—")];
+                    options.extend(values.iter().map(|v| match *v {
+                        "no" => (Some("no"), tr("No")),
+                        "yes" => (Some("yes"), tr("Yes")),
+                        v => (Some(v), value_name(f, v)),
+                    }));
+                    let now = if mixed { Some("") } else { Some(shown.as_str()).filter(|v| !v.is_empty()) };
+                    if let Some(val) = crate::ui::segmented_pick(ui, now, &options) {
+                        set(out, &f.key, val);
+                    }
+                } else {
+                    let unset = f.option_labels.get("undefined").map_or("—", String::as_str);
+                    let text = match (mixed, shown.is_empty()) {
+                        (true, _) => RichText::new(MIXED).weak(),
+                        (_, true) => RichText::new(unset).weak(),
+                        _ => RichText::new(value_name(f, &shown)),
+                    };
+                    let width = ui.available_width();
+                    if let Some(val) = value_select(ui, ("field", &f.key), f, &values, &shown, text, width) {
+                        set(out, &f.key, val);
+                    }
                 }
             }
             FieldKind::Radio if !f.options.is_empty() && f.options.len() <= 3 => {
@@ -1042,42 +1208,38 @@ impl Props {
             }
             FieldKind::Access => {
                 let everyone = current("access").flatten();
-                fn label<'a>(f: &'a mapache_presets::Field, k: &'a String) -> &'a str {
-                    f.key_labels.get(k).map_or(k.as_str(), String::as_str)
-                }
-                let label_w = crate::ui::col_width(ui, &f.keys.iter().map(|k| label(f, k)).collect::<Vec<_>>(), false);
-                let list_w = (ui.available_width() - label_w - crate::ui::space::M).max(crate::ui::width::NUM_SM);
-                crate::ui::FormGrid::new(("access", &f.key)).tight().label_width(label_w.min(list_w)).show(ui, |ui| {
-                    for k in &f.keys {
-                        ui.label(label(f, k)).on_hover_text(k);
-                        let now = current(k);
-                        let shown = now.clone().flatten().unwrap_or_default();
-                        let text = if matches!(now, Some(None)) {
-                            RichText::new(MIXED).weak()
-                        } else if !shown.is_empty() {
-                            RichText::new(f.option_label(&shown))
-                        } else {
-                            match everyone.as_deref().filter(|_| k != "access") {
-                                Some(v) => RichText::new(f.option_label(v)).weak(),
-                                None => RichText::new(&f.placeholder).weak(),
-                            }
-                        };
-                        crate::ui::select(("access", k)).selected_text(text).width(list_w).truncate().height(320.0).show_ui(ui, |ui| {
-                            if ui.selectable_label(shown.is_empty(), "—").clicked() {
-                                set(out, k, None);
-                            }
-                            for o in &f.options {
-                                let r = ui.selectable_label(shown == *o, f.option_label(o));
-                                let r = match f.option_descriptions.get(o) {
-                                    Some(d) => r.on_hover_text(d),
-                                    None => r,
-                                };
-                                if r.clicked() {
-                                    set(out, k, Some(o));
-                                }
-                            }
-                        });
-                        ui.end_row();
+                let values: Vec<&str> = f.options.iter().map(String::as_str).collect();
+                key_rows(ui, f, |ui, _, k, width| {
+                    let now = current(k);
+                    let shown = now.clone().flatten().unwrap_or_default();
+                    let text = if matches!(now, Some(None)) {
+                        RichText::new(MIXED).weak()
+                    } else if !shown.is_empty() {
+                        RichText::new(f.option_label(&shown))
+                    } else {
+                        match everyone.as_deref().filter(|_| k != "access") {
+                            Some(v) => RichText::new(f.option_label(v)).weak(),
+                            None => RichText::new(&f.placeholder).weak(),
+                        }
+                    };
+                    if let Some(val) = value_select(ui, ("access", k), f, &values, &shown, text, width) {
+                        set(out, k, val);
+                    }
+                });
+            }
+            FieldKind::Sides => {
+                let Some(l) = editor.layer() else { return };
+                let sides = self.sides_selected(l, f);
+                let values: Vec<&str> = no_before_yes(&f.options).into_iter().map(String::as_str).collect();
+                key_rows(ui, f, |ui, i, k, width| {
+                    let Some(side) = sides.get(i) else { return };
+                    let (shown, text) = match side {
+                        Side::Mixed => ("", RichText::new(MIXED).weak()),
+                        Side::Has(None) => ("", RichText::new("—").weak()),
+                        Side::Has(Some(v)) => (v.as_str(), RichText::new(value_name(f, v))),
+                    };
+                    if let Some(val) = value_select(ui, ("side", k), f, &values, shown, text, width) {
+                        out.extend(set_side(&l.ds, l.selection(), f, i, val));
                     }
                 });
             }
@@ -1098,7 +1260,7 @@ impl Props {
                 let values: Vec<String> = shown.split(';').map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
                 let used: Vec<String> = if f.options.is_empty() {
                     let mut v: Vec<String> = Vec::new();
-                    for s in self.suggestions(ui.ctx(), editor, ds, Some(&f.key), "") {
+                    for s in self.suggestions(ui.ctx(), editor, ds, Some(&f.key), "", false) {
                         for part in s.text.split(';').map(str::trim).filter(|p| !p.is_empty()) {
                             if !values.iter().any(|x| x == part) && !v.iter().any(|x| x == part) {
                                 v.push(part.to_string());
@@ -1139,7 +1301,7 @@ impl Props {
                 let key = f.keys.first().filter(|_| f.key.is_empty()).unwrap_or(&f.key);
                 let used: Vec<String> = if prefixed {
                     let typed = self.fields.get(&format!("add:{key}")).map_or("", |t| t.trim()).to_string();
-                    self.suggestions(ui.ctx(), editor, ds, None, &format!("{}{typed}", f.key))
+                    self.suggestions(ui.ctx(), editor, ds, None, &format!("{}{typed}", f.key), false)
                         .into_iter()
                         .filter_map(|s| s.text.strip_prefix(f.key.as_str()).map(str::to_string))
                         .filter(|rest| !rest.is_empty() && own(rest) && !entries.iter().any(|(_, opt)| opt == rest))
@@ -1208,7 +1370,7 @@ impl Props {
                             })
                             .response
                             .on_hover_text(tr("Add a language"));
-                            if let Some(v) = tag_field(&mut self.fields, ui, &f.key, &shown, hint, 1) {
+                            if let Some(v) = self.tag_field(ui, &f.key, &shown, hint, 1) {
                                 set(out, &f.key, Some(&v));
                             }
                         });
@@ -1233,7 +1395,7 @@ impl Props {
                                     pending.retain(|l| l != lang);
                                 }
                                 let hint = if matches!(now, Some(None)) { MIXED.to_string() } else { name.to_string() };
-                                if let Some(v) = tag_field(&mut self.fields, ui, key, &value, hint, 1).filter(|v| !(v.trim().is_empty() && now.is_none())) {
+                                if let Some(v) = self.tag_field(ui, key, &value, hint, 1).filter(|v| !(v.trim().is_empty() && now.is_none())) {
                                     set(out, key, Some(&v));
                                 }
                             });
@@ -1292,9 +1454,10 @@ impl Props {
                         });
                     }
                     let buf_id = format!("wd?:{}", f.key);
+                    let id = self.next_box(&buf_id);
                     let buf = self.fields.entry(buf_id.clone()).or_default();
                     let hint = if named.is_empty() { tr("Search Wikidata, or type its id").to_string() } else { trf("Search Wikidata ({name})", &[("name", &named)]) };
-                    let r = ui.add(crate::ui::TextEdit::singleline(buf).hint_text(hint).desired_width(f32::INFINITY));
+                    let r = ui.add(crate::ui::TextEdit::singleline(buf).id(id).hint_text(hint).desired_width(f32::INFINITY));
                     let typed = buf.trim().to_string();
                     if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         let q = if typed.is_empty() { named.clone() } else { typed.clone() };
@@ -1344,8 +1507,9 @@ impl Props {
                             self.fields.insert(f.key.clone(), today.clone());
                             set(out, &f.key, Some(&today));
                         }
+                        let id = self.next_box(&f.key);
                         let buf = self.fields.entry(f.key.clone()).or_insert_with(|| shown.clone());
-                        let r = ui.add(crate::ui::TextEdit::singleline(buf).hint_text(if hint.is_empty() { "YYYY-MM-DD".to_string() } else { hint.clone() }).desired_width(f32::INFINITY));
+                        let r = ui.add(crate::ui::TextEdit::singleline(buf).id(id).hint_text(if hint.is_empty() { "YYYY-MM-DD".to_string() } else { hint.clone() }).desired_width(f32::INFINITY));
                         if left_changed(ui, &r, buf, &shown) {
                             set(out, &f.key, Some(buf));
                         }
@@ -1364,7 +1528,7 @@ impl Props {
                             resp.on_hover_text(part.trim());
                         }
                     }
-                    if let Some(v) = tag_field(&mut self.fields, ui, &f.key, &shown, hint, 1) {
+                    if let Some(v) = self.tag_field(ui, &f.key, &shown, hint, 1) {
                         set(out, &f.key, Some(&v));
                     }
                 });
@@ -1372,7 +1536,7 @@ impl Props {
             FieldKind::Identifier => {
                 let links = (!shown.trim().is_empty() && !mixed).then(|| value_links(f, &shown, warned(&self.key_issues, &[f.key.as_str()]), &self.panoramax)).flatten();
                 let single = links.as_ref().and_then(ValueLinks::single).map(str::to_string);
-                let (r, v) = tag_box_with(&mut self.fields, ui, &f.key, &shown, hint, 1, single.is_some().then(|| link_suffix(ui)));
+                let (r, v) = self.tag_box(ui, &f.key, &shown, hint, 1, single.is_some().then(|| link_suffix(ui)));
                 if let Some(v) = v {
                     set(out, &f.key, Some(&v));
                 }
@@ -1400,7 +1564,7 @@ impl Props {
                 }
             }
             FieldKind::Textarea => {
-                if let Some(v) = tag_field(&mut self.fields, ui, &f.key, &shown, hint, 3) {
+                if let Some(v) = self.tag_field(ui, &f.key, &shown, hint, 3) {
                     set(out, &f.key, Some(&v));
                 }
             }
@@ -1411,8 +1575,9 @@ impl Props {
                     if let Some(v) = self.direction_tools(ui, editor, &f.key, now) {
                         set(out, &f.key, Some(&v));
                     }
+                    let id = self.next_box(&f.key);
                     let buf = self.fields.entry(f.key.clone()).or_insert_with(|| shown.clone());
-                    let r = ui.add(crate::ui::TextEdit::singleline(buf).hint_text(hint).desired_width(ui.available_width()));
+                    let r = ui.add(crate::ui::TextEdit::singleline(buf).id(id).hint_text(hint).desired_width(ui.available_width()));
                     if left_changed(ui, &r, buf, &shown) {
                         set(out, &f.key, Some(&buf.clone()));
                     }
@@ -1423,8 +1588,9 @@ impl Props {
                 let linked = if f.linked() { Some(f) } else { editor.presets.value_field(&f.key).filter(|v| v.linked()) };
                 let links = linked.filter(|_| !shown.trim().is_empty() && !mixed).and_then(|lf| value_links(lf, &shown, warned(&self.key_issues, &[f.key.as_str()]), &self.panoramax));
                 let single = links.as_ref().and_then(ValueLinks::single).map(str::to_string);
+                let id = self.next_box(&f.key);
                 let buf = self.fields.entry(f.key.clone()).or_insert_with(|| shown.clone());
-                let edit = crate::ui::TextEdit::singleline(buf).hint_text(hint);
+                let edit = crate::ui::TextEdit::singleline(buf).id(id).hint_text(hint);
                 let r = match form {
                     Some(title) => {
                         let ink = crate::ui::color::ink_tertiary(ui);
@@ -1470,7 +1636,7 @@ impl Props {
                     sg.1 = r.rect;
                 }
                 if combo && self.suggest.as_ref().is_some_and(|(s, ..)| *s == sid) {
-                    let items = self.suggestions(ui.ctx(), editor, ds, Some(&f.key), &typed);
+                    let items = self.suggestions(ui.ctx(), editor, ds, Some(&f.key), &typed, mixed);
                     if let Some(v) = self.suggestion_popup(ui, &sid, &items) {
                         self.fields.insert(f.key.clone(), v.clone());
                         if v != shown {
@@ -1559,7 +1725,7 @@ impl Props {
             });
             ui.label(crate::theme::hint(trn("{n} object in focus", "{n} objects in focus", only.len())));
             if let [id] = &only[..] {
-                let name = editor.layer().and_then(|l| l.ds.find(*id).map(|p| l.ds.label(p))).unwrap_or_else(|| id.to_string());
+                let name = editor.layer().and_then(|l| l.ds.find(*id).map(|p| called(&l.ds, p))).unwrap_or_else(|| id.to_string());
                 ui.label(crate::theme::hint(name));
             }
             ui.add_space(crate::theme::space::XS);
@@ -2160,22 +2326,41 @@ impl Props {
                         let label_w = (ui.available_width() * 0.36).clamp(88.0, 132.0).floor();
                         let was = ui.spacing().item_spacing.y;
                         ui.spacing_mut().item_spacing.y = crate::theme::space::S + crate::theme::space::XS;
-                        let (mut main, mut unused) = preset_fields(&editor.presets, r, &tags, &geometries, here.as_ref());
+                        let (mut main, more) = preset_fields(&editor.presets, r, &tags, &geometries, here.as_ref());
+                        let of = (version, r);
+                        let mut extra = self.extra_fields.take().filter(|e| e.of == of).unwrap_or_else(|| ExtraFields::new(of));
+                        let open = crate::theme::is_open(MORE_FIELDS, false);
+                        let (up, mut unused) = extra.place(more, open);
+                        main.extend(up);
                         let edited: Vec<&str> = list.iter().filter(|i| crate::theme::is_open(&format!("props.inspector.{}", i.title), true)).flat_map(|i| i.keys.iter().copied()).collect();
                         main.retain(|f| !edited.contains(&f.key.as_str()));
                         unused.retain(|f| !edited.contains(&f.key.as_str()));
-                        if !main.is_empty() {
-                            for f in &main {
-                                self.field_row(ui, editor, ds, f, &tags, label_w, out);
+                        if open {
+                            extra.listed = unused.iter().map(|f| field_id(f)).collect();
+                        }
+                        let lit = extra.raised.as_ref().map(|(ids, at)| (ids, at.elapsed().as_secs_f32())).filter(|(_, t)| *t < FLASH);
+                        if lit.is_some() {
+                            ui.ctx().request_repaint();
+                        }
+                        let went = self.tab_to_box(ui);
+                        for f in &main {
+                            let under = ui.painter().add(egui::Shape::Noop);
+                            let row = self.field_row(ui, editor, ds, f, &tags, label_w, out);
+                            if let Some((_, t)) = lit.filter(|(ids, _)| has_field(ids, f)) {
+                                ui.painter().set(under, egui::epaint::RectShape::filled(row.expand(crate::theme::space::XS), crate::theme::ROW_RADIUS, flash_fill(ui, 0.55, t)));
                             }
                         }
+                        self.extra_fields = Some(extra);
                         if !unused.is_empty() {
                             let n = unused.len();
-                            crate::theme::show_more(ui, "props.more_fields", trn("Show {n} more field", "Show {n} more fields", n), trn("Hide {n} field", "Hide {n} fields", n), |ui| {
+                            crate::theme::show_more(ui, MORE_FIELDS, trn("Show {n} more field", "Show {n} more fields", n), trn("Hide {n} field", "Hide {n} fields", n), |ui| {
                                 for f in &unused {
                                     self.field_row(ui, editor, ds, f, &tags, label_w, out);
                                 }
                             });
+                        }
+                        if let Some(r) = went.and_then(|id| ui.ctx().read_response(id)) {
+                            r.scroll_to_me(None);
                         }
                         ui.spacing_mut().item_spacing.y = was;
                     }
@@ -2433,7 +2618,7 @@ fn relations_found<'a>(found: &'a mut Option<RelFound>, editor: &Editor, l: &map
     let key = (l.uid, ds.generation(), crate::i18n::current(), q.to_string());
     if found.as_ref().is_none_or(|c| c.0 != key) {
         let ql = crate::i18n::Search::new(q);
-        let list = ds.relation_indices().filter(|&r| ds.is_live(Prim::Relation(r)) && ql.finds(&format!("{} {}", relation_label(editor, ds, r), ds.osm_id(Prim::Relation(r))))).collect();
+        let list = ds.relation_indices().filter(|&r| ds.is_live(Prim::Relation(r)) && (ql.finds(&format!("{} {}", relation_label(editor, ds, r), superroute_word(ds, r))) || ql.finds_id(&ds.osm_id(Prim::Relation(r)).to_string()))).collect();
         *found = Some((key, list));
     }
     found.as_ref().map_or(&[], |c| &c.1)
@@ -2442,7 +2627,12 @@ fn relations_found<'a>(found: &'a mut Option<RelFound>, editor: &Editor, l: &map
 type RelFound = ((u64, u64, &'static str, String), Vec<mapache_core::RelIdx>);
 
 pub(crate) fn kind_of(editor: &Editor, ds: &DataSet, p: Prim) -> Option<String> {
-    editor.presets.match_prim(ds, p).map(|r| kind_named(editor, r, mapache_presets::is_superroute(ds, p)))
+    let superroute = mapache_presets::is_superroute(ds, p);
+    editor.presets.match_prim(ds, p).map(|r| kind_named(editor, r, superroute && editor.presets.get(r).tags.len() == 1))
+}
+
+pub(crate) fn superroute_word(ds: &DataSet, r: mapache_core::RelIdx) -> &'static str {
+    if mapache_presets::is_superroute(ds, Prim::Relation(r)) { tr("Superroute") } else { "" }
 }
 
 pub(crate) fn kind_named(editor: &Editor, r: PresetRef, superroute: bool) -> String {
@@ -2734,7 +2924,6 @@ impl Props {
         } else {
             Vec::new()
         };
-        const FLASH: f32 = 0.9;
         let flash = self.moved.filter(|(p, ..)| *p == rp).map(|(_, to, from, at)| (to, from, at.elapsed().as_secs_f32())).filter(|(.., t)| *t < FLASH);
         if flash.is_some() {
             ui.ctx().request_repaint();
@@ -2800,10 +2989,9 @@ impl Props {
                     self.join_marks = links.get(i).map(|l| l.joins.iter().filter(|&&n| ds.is_placed(n)).map(|&n| mapache_editor::module::Mark::Join { at: degrees(ds, n) }).collect()).unwrap_or_default();
                 }
                 if let Some((to, from, t)) = flash {
-                    let k = 1.0 - t / FLASH;
                     let strength = if i == to { 0.55 } else if i == from { 0.2 } else { 0.0 };
                     if strength > 0.0 {
-                        ui.painter().rect_filled(row, crate::theme::ROW_RADIUS, crate::ui::indicator(ui).gamma_multiply(strength * k * k));
+                        ui.painter().rect_filled(row, crate::theme::ROW_RADIUS, flash_fill(ui, strength, t));
                     }
                 }
                 ui.horizontal(|ui| {
@@ -3513,7 +3701,7 @@ fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds
     }
     if let Some(c) = &ins.connectivity {
         gap(ui);
-        crate::lanes_ui::show_connectivity(ui, c, cx);
+        crate::connections_ui::show(ui, c, cx);
     }
     if let Some(h) = &ins.hours {
         gap(ui);
@@ -3835,15 +4023,117 @@ fn gesture_rows(ui: &mut egui::Ui, id: &str, rows: &[(&[Gesture], &str)]) {
     }
 }
 
-fn preset_fields<'a>(presets: &'a mapache_presets::PresetIndex, r: PresetRef, tags: &BTreeMap<String, Option<String>>, geometries: &[mapache_presets::Geometry], here: Option<&mapache_presets::Here>) -> (Vec<&'a mapache_presets::Field>, Vec<&'a mapache_presets::Field>) {
+const MORE_FIELDS: &str = "props.more_fields";
+
+fn preset_fields<'a>(presets: &'a mapache_presets::PresetIndex, r: PresetRef, tags: &BTreeMap<String, Option<String>>, geometries: &[mapache_presets::Geometry], here: Option<&mapache_presets::Here>) -> (Vec<&'a mapache_presets::Field>, Vec<(&'a mapache_presets::Field, bool)>) {
     let tag = |k: &str| tags.get(k).map(|v| v.as_deref().unwrap_or("*"));
     let mut main = presets.fields(r, geometries, here);
     main.retain(|f| f.applies(tag));
     let mut more = presets.more_fields(r, geometries, here);
     more.retain(|f| f.applies(tag));
-    let (used, unused): (Vec<_>, Vec<_>) = more.into_iter().partition(|f| f.in_use(tags.keys().map(String::as_str)));
-    main.extend(used);
-    (main, unused)
+    let more = more.into_iter().map(|f| (f, f.in_use(tags.keys().map(String::as_str)))).collect();
+    (main, more)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Side {
+    Has(Option<String>),
+    Mixed,
+}
+
+fn old_contraflow(ds: &DataSet, p: Prim, f: &mapache_presets::Field) -> Option<mapache_core::WayIdx> {
+    let Prim::Way(w) = p else { return None };
+    let old = f.key == "cycleway" && f.side_keys()?.iter().any(|k| ds.tag(p, k).is_some_and(|v| v.starts_with("opposite")));
+    old.then_some(w)
+}
+
+fn sides_at(ds: &DataSet, p: Prim, f: &mapache_presets::Field) -> [Option<String>; 2] {
+    match old_contraflow(ds, p, f) {
+        Some(w) => {
+            use mapache_mod_lanes::{side::left_hand, tags::{oneway, read_cycle}};
+            let sides = read_cycle(ds, p, oneway(ds, w), left_hand(ds, w));
+            sides.map(|v| v.or(Some("no".into())))
+        }
+        None => f.sides(|k| ds.tag(p, k)).map(|v| v.map(str::to_string)),
+    }
+}
+
+fn sides_of(ds: &DataSet, sel: &[Prim], f: &mapache_presets::Field) -> [Side; 2] {
+    let mut all = sel.iter().map(|&p| sides_at(ds, p, f));
+    let mut out = all.next().unwrap_or_default().map(Side::Has);
+    for one in all {
+        for (o, v) in out.iter_mut().zip(one) {
+            if !matches!(o, Side::Has(x) if *x == v) {
+                *o = Side::Mixed;
+            }
+        }
+        if out.iter().all(|o| *o == Side::Mixed) {
+            break;
+        }
+    }
+    out
+}
+
+fn set_side(ds: &DataSet, sel: &[Prim], f: &mapache_presets::Field, side: usize, value: Option<&str>) -> Option<ActionCall> {
+    let changes = |p: Prim| match old_contraflow(ds, p, f) {
+        Some(w) => {
+            use mapache_mod_lanes::{side::left_hand, tags::{oneway, read_cycle_oneway, write_cycle}};
+            let mut sides = sides_at(ds, p, f);
+            sides[side] = value.map(str::to_string);
+            write_cycle(ds, w, &sides, &read_cycle_oneway(ds, p, oneway(ds, w), left_hand(ds, w)))
+        }
+        None => f.set_side(|k| ds.tag(p, k), side, value),
+    };
+    let tags = |c: Vec<mapache_presets::sides::TagChange>| c.into_iter().map(|(k, v)| (k, json!(v))).collect::<Map<String, Value>>();
+    if let [p] = sel {
+        return set_tags(tags(changes(*p)));
+    }
+    let edits: Vec<Value> = sel.iter().map(|&p| (p, tags(changes(p)))).filter(|(_, t)| !t.is_empty()).map(|(p, t)| json!({ "id": ds.osm_id(p).to_string(), "tags": t })).collect();
+    let name = trn("Change tags of {n} object", "Change tags of {n} objects", edits.len());
+    (!edits.is_empty()).then(|| ActionCall::new("edit.apply", json!({ "edits": edits, "name": name })))
+}
+
+fn value_name<'a>(f: &'a mapache_presets::Field, value: &'a str) -> &'a str {
+    match (f.option_labels.get(value), value) {
+        (Some(name), _) => name,
+        (None, "no") => tr("No"),
+        (None, "yes") => tr("Yes"),
+        (None, v) => v,
+    }
+}
+
+fn key_rows(ui: &mut egui::Ui, f: &mapache_presets::Field, mut add: impl FnMut(&mut egui::Ui, usize, &str, f32)) {
+    let label = |k: &'_ String| f.key_labels.get(k).unwrap_or(k).clone();
+    let labels: Vec<String> = f.keys.iter().map(label).collect();
+    let label_w = crate::ui::col_width(ui, &labels.iter().map(String::as_str).collect::<Vec<_>>(), false);
+    let width = (ui.available_width() - label_w - crate::ui::space::M).max(crate::ui::width::NUM_SM);
+    crate::ui::FormGrid::new(("key_rows", &f.key)).tight().label_width(label_w.min(width)).show(ui, |ui| {
+        for (i, (k, label)) in f.keys.iter().zip(&labels).enumerate() {
+            ui.label(label).on_hover_text(k);
+            add(ui, i, k, width);
+            ui.end_row();
+        }
+    });
+}
+
+fn value_select<'a>(ui: &mut egui::Ui, id: impl egui::AsIdSalt, f: &mapache_presets::Field, values: &[&'a str], shown: &str, text: RichText, width: f32) -> Option<Option<&'a str>> {
+    let mut picked = None;
+    crate::ui::select(id).selected_text(text).width(width).truncate().height(320.0).show_ui(ui, |ui| {
+        if ui.selectable_label(shown.is_empty(), "—").clicked() {
+            picked = Some(None);
+        }
+        for v in values {
+            let r = ui.selectable_label(shown == *v, value_name(f, v));
+            let r = match f.option_descriptions.get(*v) {
+                Some(d) => r.on_hover_text(d),
+                None => r,
+            };
+            if r.clicked() {
+                picked = Some(Some(*v));
+            }
+        }
+    });
+    picked
 }
 
 fn add_menu(ui: &mut egui::Ui, bufs: &mut FxHashMap<String, String>, key: &str, items: &[(String, String)], own: Option<&dyn Fn(&str) -> bool>, after_chips: bool) -> Option<Result<usize, String>> {
@@ -4011,16 +4301,17 @@ fn warned(issues: &[mapache_validator::Issue], keys: &[&str]) -> bool {
 
 pub(crate) fn key_issues(ui: &mut egui::Ui, issues: &[mapache_validator::Issue], keys: &[&str], out: &mut Vec<ActionCall>) {
     for issue in issues.iter().filter(|i| i.key.as_deref().is_some_and(|k| keys.contains(&k))) {
+        let said = |text: &str| if mapache_validator::plugin_of(issue.code).is_some() { text.to_string() } else { crate::i18n::tr_msg(text) };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = crate::theme::space::S;
             let (icon, color) = crate::theme::severity(ui, issue.severity);
-            let message = crate::i18n::tr_msg(&issue.message);
+            let message = said(&issue.message);
             let r = ui.label(RichText::new(icons::with(icon, &message)).color(color).size(crate::theme::size::SMALL));
             if !issue.detail.is_empty() {
-                r.on_hover_text(crate::i18n::tr_msg(&issue.detail));
+                r.on_hover_text(said(&issue.detail));
             }
             if let Some(fix) = issue.fix.as_ref().filter(|f| f.action != mapache_validator::CHOOSE_TYPE)
-                && ui.button(crate::i18n::tr_msg(&fix.label)).clicked()
+                && ui.button(said(&fix.label)).clicked()
             {
                 out.push(ActionCall::new(fix.action.clone(), fix.params.clone()));
             }
@@ -4066,26 +4357,6 @@ fn address_part_name<'a>(part: &'a str, countries: &[String]) -> &'a str {
     }
 }
 
-fn tag_field(fields: &mut FxHashMap<String, String>, ui: &mut egui::Ui, key: &str, shown: &str, hint: impl Into<egui::WidgetText>, rows: usize) -> Option<String> {
-    tag_box(fields, ui, key, shown, hint, rows).1
-}
-
-fn tag_box(fields: &mut FxHashMap<String, String>, ui: &mut egui::Ui, key: &str, shown: &str, hint: impl Into<egui::WidgetText>, rows: usize) -> (egui::Response, Option<String>) {
-    tag_box_with(fields, ui, key, shown, hint, rows, None)
-}
-
-fn tag_box_with(fields: &mut FxHashMap<String, String>, ui: &mut egui::Ui, key: &str, shown: &str, hint: impl Into<egui::WidgetText>, rows: usize, suffix: Option<RichText>) -> (egui::Response, Option<String>) {
-    let buf = fields.entry(key.to_string()).or_insert_with(|| shown.to_string());
-    let edit = if rows > 1 { crate::ui::TextEdit::multiline(buf).desired_rows(rows) } else { crate::ui::TextEdit::singleline(buf) };
-    let edit = match suffix {
-        Some(s) => edit.suffix(s),
-        None => edit,
-    };
-    let r = ui.add(edit.hint_text(hint).desired_width(f32::INFINITY));
-    let left = left_changed(ui, &r, buf, shown).then(|| buf.clone());
-    (r, left)
-}
-
 fn left_changed(ui: &egui::Ui, r: &egui::Response, buf: &mut String, shown: &str) -> bool {
     if !r.lost_focus() {
         return false;
@@ -4102,9 +4373,23 @@ enum Edited {
     Changed(String),
 }
 
-fn title(ds: &DataSet, p: Prim) -> Option<String> {
+const VIA_SHOWN: usize = 2;
+
+pub(crate) fn called(ds: &DataSet, p: Prim) -> String {
+    title(ds, p).unwrap_or_else(|| ds.osm_id(p).to_string())
+}
+
+pub(crate) fn title(ds: &DataSet, p: Prim) -> Option<String> {
     let tag = |k: &str| ds.tag(p, k).map(str::trim).filter(|v| !v.is_empty());
-    let title = ds.title(p);
+    let via = tag("via").filter(|_| matches!(p, Prim::Relation(_)) && tag("name").is_none()).map(|v| {
+        let places: Vec<&str> = v.split(';').map(str::trim).filter(|x| !x.is_empty()).collect();
+        format!("{}{}", places[..places.len().min(VIA_SHOWN)].join(", "), if places.len() > VIA_SHOWN { "…" } else { "" })
+    });
+    let title = match (ds.title(p), via.filter(|v| !v.is_empty())) {
+        (Some(route), Some(places)) => Some(trf("{route} via {places}", &[("route", &route), ("places", &places)])),
+        (None, Some(places)) => Some(trf("Via {places}", &[("places", &places)])),
+        (title, None) => title,
+    };
     match tag("stage").filter(|s| matches!(p, Prim::Relation(_)) && !tag("name").is_some_and(|n| mapache_core::text::says(n, s))) {
         Some(stage) => Some(match title {
             Some(t) => trf("{name}, stage {stage}", &[("name", &t), ("stage", &stage)]),
@@ -4114,17 +4399,24 @@ fn title(ds: &DataSet, p: Prim) -> Option<String> {
     }
 }
 
-fn member_card(ui: &mut egui::Ui, ds: &DataSet, p: Prim, label: &str) {
+fn card_tags(keys: &[&str]) -> Vec<usize> {
     const MOST: usize = 12;
+    (0..keys.len()).filter(|&i| i < MOST || keys[i] == "via").collect()
+}
+
+fn member_card(ui: &mut egui::Ui, ds: &DataSet, p: Prim, label: &str) {
     ui.set_max_width(crate::ui::width::INPUT_MD);
     ui.label(RichText::new(label).strong());
     ui.label(crate::theme::hint(ds.osm_id(p).to_string()));
     let tags = ds.tags(p);
-    for (k, v) in tags.iter().take(MOST) {
-        ui.add(egui::Label::new(RichText::new(format!("{}={}", ds.str(*k), ds.str(*v))).monospace()).truncate());
+    let keys: Vec<&str> = tags.iter().map(|(k, _)| ds.str(*k)).collect();
+    let shown = card_tags(&keys);
+    for &i in &shown {
+        let tag = egui::Label::new(RichText::new(format!("{}={}", keys[i], ds.str(tags[i].1))).monospace());
+        ui.add(if keys[i] == "via" { tag.wrap() } else { tag.truncate() });
     }
-    if tags.len() > MOST {
-        ui.label(crate::theme::hint(crate::i18n::trn("and {n} more", "and {n} more", tags.len() - MOST)));
+    if shown.len() < tags.len() {
+        ui.label(crate::theme::hint(crate::i18n::trn("and {n} more", "and {n} more", tags.len() - shown.len())));
     }
 }
 
@@ -4286,6 +4578,20 @@ mod tests {
         assert_eq!(lat_lon([120.0, 100.0]), None);
     }
 
+    fn draw(ctx: &egui::Context, events: Vec<egui::Event>, screen_rect: Option<egui::Rect>, mut add: impl FnMut(&mut egui::Ui)) {
+        let modifiers = events.iter().find_map(|e| if let egui::Event::Key { modifiers, .. } = e { Some(*modifiers) } else { None }).unwrap_or_default();
+        let (tabs, events): (Vec<_>, Vec<_>) = events.into_iter().partition(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
+        ctx.run_ui(egui::RawInput { events, screen_rect, ..Default::default() }, |ui| {
+            ui.input_mut(|i| {
+                i.events.extend(tabs.clone());
+                i.modifiers = modifiers;
+            });
+            add(ui);
+        })
+        .textures_delta
+        .clear();
+    }
+
     struct AddressForm {
         ctx: egui::Context,
         props: Props,
@@ -4305,14 +4611,13 @@ mod tests {
         }
 
         fn frame(&mut self, events: Vec<egui::Event>) -> bool {
-            let input = egui::RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0))), ..Default::default() };
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
             let AddressForm { ctx, props, field, tags, ds, sel, out } = self;
-            ctx.run_ui(input, |ui| {
+            draw(ctx, events, Some(screen), |ui| {
                 ui.set_width(220.0);
+                props.tab_to_box(ui);
                 props.address_input(ui, ds, sel, field, tags, &["ES".to_string()], out);
-            })
-            .textures_delta
-            .clear();
+            });
             egui::Popup::is_any_open(ctx)
         }
 
@@ -4451,12 +4756,27 @@ mod tests {
             (rel(&[("ref", "GR 5"), ("name", "Lakes Way"), ("stage", "3")]), Some("GR 5 · Lakes Way, stage 3")),
             (rel(&[("name", "Lakes Way 3"), ("stage", "3")]), Some("Lakes Way 3")),
             (rel(&[("stage", "3")]), Some("Stage 3")),
+            (rel(&[("from", "Massy"), ("via", "Chartres"), ("to", "Vouvray")]), Some("Massy → Vouvray via Chartres")),
+            (rel(&[("from", "Paris"), ("via", "Malakoff; Chatillon;Antony;Massy"), ("to", "Igny"), ("stage", "2")]), Some("Paris → Igny via Malakoff, Chatillon…, stage 2")),
+            (rel(&[("via", "Porte Cailhau")]), Some("Via Porte Cailhau")),
+            (rel(&[("via", " ; ")]), None),
+            (rel(&[("ref", "12"), ("via", "Antony")]), Some("12 via Antony")),
+            (rel(&[("name", "Lakes Way"), ("via", "Antony")]), Some("Lakes Way")),
             (road, Some("Coast Road")),
             (plain, Some("A-7")),
         ];
         for (p, want) in cases {
             assert_eq!(title(&b.ds, p).as_deref(), want);
         }
+    }
+
+    #[test]
+    fn a_card_always_shows_via() {
+        let mut keys = vec!["k"; 14];
+        assert_eq!(card_tags(&keys), (0..12).collect::<Vec<_>>());
+        keys[13] = "via";
+        assert_eq!(card_tags(&keys), (0..12).chain([13]).collect::<Vec<_>>());
+        assert_eq!(card_tags(&["from", "via"]), [0, 1]);
     }
 
     #[test]
@@ -4472,6 +4792,33 @@ mod tests {
         let one = common_tags(&ds, &[Prim::Node(a)]);
         assert_eq!(one.get("material"), Some(&Some("wood".to_string())));
         assert!(common_tags(&ds, &[]).is_empty());
+    }
+
+    #[test]
+    fn mixed_values_offer_the_selected_objects_own() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let stages = [b.node(0.0, 0.0, &[("to", "Tours")]), b.node(0.0, 0.001, &[("to", "Chartres")]), b.node(0.0, 0.002, &[("to", "Tours")]), b.node(0.0, 0.003, &[])];
+        for i in 0..3 {
+            b.node(1.0, f64::from(i), &[("to", "Nantes")]);
+            b.node(2.0, f64::from(i), &[("to", "Chambord")]);
+        }
+        let sel = stages.map(Prim::Node);
+        let mut layer = mapache_editor::Layer::new("work", b.done(), None);
+        layer.select(sel.to_vec());
+        let mut ed = Editor::new();
+        ed.add_layer(layer);
+        let ds = &ed.layer().unwrap().ds;
+        let own = |v: &str, n: usize| (v.to_string(), n);
+        assert_eq!(values_of(ds, &sel, "to"), [own("Tours", 2), own("Chartres", 1)], "most used first; one has none");
+        assert!(values_of(ds, &sel, "via").is_empty());
+
+        let mut props = Props::default();
+        props.hints.on = false;
+        let ctx = egui::Context::default();
+        let mut offered = |typed: &str, mixed: bool| -> Vec<String> { props.suggestions(&ctx, &ed, ds, Some("to"), typed, mixed).into_iter().map(|s| s.text).collect() };
+        assert_eq!(offered("", true), ["Tours", "Chartres"], "only theirs until something is typed");
+        assert_eq!(offered("cha", true), ["Chartres", "Chambord"], "theirs first, once, then the data's");
+        assert_eq!(offered("", false), ["Chambord", "Nantes", "Tours", "Chartres"], "one value for all: as ever");
     }
 
     #[test]
@@ -4585,5 +4932,247 @@ mod tests {
         editor.set_selection(vec![c]);
         frame(&mut props, &editor);
         assert_eq!(props.search, None);
+    }
+
+    struct RoadForm {
+        ctx: egui::Context,
+        props: Props,
+        editor: Editor,
+    }
+
+    impl RoadForm {
+        fn new() -> RoadForm {
+            crate::i18n::set("en");
+            crate::theme::set_open(MORE_FIELDS, true);
+            let mut b = mapache_core::testkit::Builder::new();
+            let (p, q) = (b.point(0.0, 0.0), b.point(0.0, 0.001));
+            let road = Prim::Way(b.way(&[p, q], &[("highway", "residential")]));
+            let mut editor = Editor::new();
+            for pack in mapache_packs::manage::bundled_presets("en") {
+                editor.presets.add_pack(pack);
+            }
+            editor.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+            editor.set_selection(vec![road]);
+            let mut props = Props::default();
+            props.hints.on = false;
+            let mut f = RoadForm { ctx: Default::default(), props, editor };
+            f.frame(vec![]);
+            f
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            let RoadForm { ctx, props, editor } = self;
+            let mut out = Vec::new();
+            draw(ctx, events, None, |ui| {
+                ui.set_width(300.0);
+                out.extend(props.ui(ui, editor));
+            });
+            for call in out {
+                editor.run(&call).unwrap();
+            }
+        }
+
+        fn press(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+            self.frame(vec![egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }]);
+            self.frame(vec![]);
+        }
+
+        fn tab(&mut self) {
+            self.press(egui::Key::Tab, Default::default());
+        }
+
+        fn write(&mut self, text: &str) {
+            self.frame(vec![egui::Event::Text(text.into())]);
+        }
+
+        fn focus(&mut self, id: egui::Id) {
+            self.ctx.memory_mut(|m| m.request_focus(id));
+            self.frame(vec![]);
+        }
+
+        fn focused(&self) -> Option<egui::Id> {
+            self.ctx.memory(|m| m.focused())
+        }
+
+        fn at(&self, id: egui::Id) -> usize {
+            self.props.boxes.iter().position(|&b| b == id).expect("a box of the Fields")
+        }
+
+        fn tag(&self, key: &str) -> Option<&str> {
+            let ds = &self.editor.layer().unwrap().ds;
+            ds.tag(self.editor.selection()[0], key)
+        }
+    }
+
+    fn box_of(key: &str) -> egui::Id {
+        egui::Id::unique(("field_box", key))
+    }
+
+    #[test]
+    fn tab_goes_from_box_to_box_saving_each() {
+        let mut f = RoadForm::new();
+        let boxes = f.props.boxes.clone();
+        assert_eq!(boxes[0], box_of("name"));
+        f.focus(boxes[0]);
+        f.write("Calle Mayor");
+        f.tab();
+        assert_eq!((f.tag("name"), f.focused()), (Some("Calle Mayor"), Some(boxes[1])));
+        f.write("30");
+        f.press(egui::Key::Tab, egui::Modifiers::SHIFT);
+        assert_eq!((f.tag("maxspeed"), f.focused()), (Some("30"), Some(boxes[0])));
+        f.press(egui::Key::Tab, egui::Modifiers::CTRL);
+        assert_eq!(f.focused(), Some(boxes[0]));
+        f.press(egui::Key::Tab, egui::Modifiers::SHIFT);
+        assert_eq!(f.focused(), Some(boxes[0]));
+        let last = *f.props.boxes.last().unwrap();
+        f.focus(last);
+        f.tab();
+        assert_eq!(f.focused(), Some(last));
+        f.ctx.memory_mut(|m| m.surrender_focus(last));
+        f.tab();
+        assert_eq!(f.focused(), None);
+    }
+
+    #[test]
+    fn tab_keeps_its_box_when_what_was_saved_adds_fields() {
+        let mut f = RoadForm::new();
+        assert!(!f.props.boxes.contains(&box_of("alt_name")), "only with a name");
+        let boxes = f.props.boxes.clone();
+        let width = f.at(box_of("width"));
+        f.focus(box_of("width"));
+        f.write("5");
+        f.tab();
+        assert_eq!((f.tag("width"), f.focused()), (Some("5"), Some(boxes[width + 1])));
+        assert_eq!(f.props.boxes, boxes);
+        f.focus(box_of("name"));
+        f.write("Calle Mayor");
+        f.tab();
+        let alt = f.at(box_of("alt_name"));
+        f.focus(f.props.boxes[alt - 1]);
+        f.tab();
+        assert_eq!(f.focused(), Some(box_of("alt_name")));
+    }
+
+    #[test]
+    fn an_extra_field_stays_where_it_is_filled_in() {
+        let mut f = RoadForm::new();
+        let set = |f: &mut RoadForm, tags: Value| {
+            f.editor.run(&ActionCall::new("edit.set_tags", json!({ "tags": tags }))).unwrap();
+            f.frame(vec![]);
+        };
+        let extra = |f: &RoadForm| f.props.extra_fields.as_ref().map(|e| (e.up.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), e.listed.iter().any(|(k, _)| k == "width"))).unwrap();
+        let up = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+        assert_eq!(extra(&f), (up(&[]), true));
+        set(&mut f, json!({ "width": "5" }));
+        assert_eq!(extra(&f), (up(&[]), true));
+        for step in ["edit.undo", "edit.redo"] {
+            f.editor.run(&ActionCall::new(step, Value::Null)).unwrap();
+            f.frame(vec![]);
+            assert_eq!(extra(&f), (up(&[]), true), "{step}");
+        }
+        let road = f.editor.selection().to_vec();
+        f.editor.set_selection(vec![]);
+        f.frame(vec![]);
+        f.editor.set_selection(road);
+        f.frame(vec![]);
+        assert_eq!(extra(&f), (up(&["width"]), false));
+        set(&mut f, json!({ "width": null }));
+        assert_eq!(extra(&f), (up(&["width"]), false));
+    }
+
+    fn preset_field(id: &str) -> mapache_presets::Field {
+        mapache_packs::manage::bundled_presets("en").iter().find_map(|p| p.fields.get(id).cloned()).unwrap()
+    }
+
+    #[test]
+    fn values_are_named_as_the_presets_do() {
+        crate::i18n::set("en");
+        assert_eq!(value_name(&preset_field("access"), "yes"), "Allowed");
+        assert_eq!(value_name(&preset_field("oneway"), "reversible"), "Reversible");
+        assert_eq!(value_name(&preset_field("crossing_raised"), "table"), "Yes");
+        assert_eq!(value_name(&preset_field("atm"), "yes"), "Yes");
+        assert_eq!(value_name(&preset_field("oneway"), "-1"), "-1");
+    }
+
+    #[test]
+    fn a_side_set_on_roads_tagged_in_different_ways() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let mut road = |tags: &[(&str, &str)]| {
+            let (p, q) = (b.point(40.0, -3.0), b.point(40.0, -2.999));
+            Prim::Way(b.way(&[p, q], &[&[("highway", "residential")], tags].concat()))
+        };
+        let roads = [road(&[("sidewalk", "left")]), road(&[("sidewalk:both", "yes")]), road(&[("sidewalk:left", "yes"), ("sidewalk:right", "no")])];
+        let old = road(&[("oneway", "yes"), ("cycleway", "opposite_lane")]);
+        let none = road(&[("oneway", "yes"), ("cycleway", "opposite")]);
+        let mut editor = Editor::new();
+        editor.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+        let has = |v: &str| Side::Has(Some(v.to_string()));
+        let f = preset_field("sidewalk");
+        let set = |editor: &mut Editor, sel: &[Prim], f: &mapache_presets::Field, side: usize, value: Option<&str>| {
+            editor.set_selection(sel.to_vec());
+            if let Some(call) = set_side(&editor.layer().unwrap().ds, sel, f, side, value) {
+                editor.run(&call).unwrap();
+            }
+        };
+        let tags = |editor: &Editor, p: Prim, prefix: &str| editor.layer().unwrap().ds.tag_pairs(p).filter(|(k, _)| k.starts_with(prefix)).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>();
+        assert_eq!(sides_of(&editor.layer().unwrap().ds, &roads, &f), [has("yes"), Side::Mixed]);
+        set(&mut editor, &roads, &f, 1, Some("separate"));
+        for p in roads {
+            assert_eq!(tags(&editor, p, "sidewalk"), ["sidewalk:left=yes", "sidewalk:right=separate"]);
+        }
+        editor.run(&ActionCall::new("edit.undo", Value::Null)).unwrap();
+        assert_eq!(tags(&editor, roads[0], "sidewalk"), ["sidewalk=left"]);
+        assert!(set_side(&editor.layer().unwrap().ds, &roads[1..2], &f, 0, Some("yes")).is_none());
+        assert!(set_side(&editor.layer().unwrap().ds, &roads[1..3], &f, 0, Some("yes")).is_none());
+
+        let f = preset_field("cycleway");
+        let ds = &editor.layer().unwrap().ds;
+        assert_eq!(sides_of(ds, &[old], &f), [has("lane"), has("no")]);
+        assert_eq!(sides_of(ds, &[none], &f), [has("no"), has("no")]);
+        set(&mut editor, &[old], &f, 1, Some("track"));
+        let mut now = tags(&editor, old, "cycleway");
+        now.sort();
+        assert_eq!(now, ["cycleway:left:oneway=-1", "cycleway:left=lane", "cycleway:right=track"]);
+        assert_eq!(tags(&editor, old, "oneway:bicycle"), ["oneway:bicycle=no"]);
+    }
+
+    #[test]
+    fn hiding_the_list_of_extra_fields_raises_those_with_a_value() {
+        let field = |key: &str| field(json!({ "key": key, "label": key, "type": "text" }));
+        let (width, lit, incline) = (field("width"), field("lit"), field("incline"));
+        let ids = |l: &[&mapache_presets::Field]| l.iter().map(|f| f.key.clone()).collect::<Vec<_>>();
+        let mut e = ExtraFields::new((1, PresetRef { pack: 0, preset: 0 }));
+        let mut place = |used: [bool; 3], open: bool| {
+            let (up, rest) = e.place(vec![(&width, used[0]), (&lit, used[1]), (&incline, used[2])], open);
+            if open {
+                e.listed = rest.iter().map(|f| field_id(f)).collect();
+            }
+            (ids(&up), ids(&rest), e.raised.take().map(|(r, _)| r.into_iter().map(|(k, _)| k).collect::<Vec<_>>()))
+        };
+        let l = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+        assert_eq!(place([false, true, false], true), (l(&["lit"]), l(&["width", "incline"]), None));
+        assert_eq!(place([true, true, false], true), (l(&["lit"]), l(&["width", "incline"]), None));
+        assert_eq!(place([true, true, false], false), (l(&["width", "lit"]), l(&["incline"]), Some(l(&["width"]))));
+        assert_eq!(place([true, true, false], false).2, None);
+        assert_eq!(place([true, false, true], false), (l(&["width", "lit", "incline"]), l(&[]), None));
+    }
+
+    #[test]
+    fn tab_takes_the_suggestion_picked_and_escape_what_was_typed() {
+        let mut f = RoadForm::new();
+        let mut b = mapache_core::testkit::Builder::new();
+        b.node(0.001, 0.0, &[("place", "hamlet"), ("name", "El Caserío")]);
+        let house = Prim::Node(b.node(0.0, 0.0, &[("building", "yes")]));
+        let mut a = AddressForm::new(std::rc::Rc::new(b.done()), &[house], &[]);
+        a.click(egui::pos2(30.0, 20.0));
+        a.key(egui::Key::ArrowDown);
+        a.key(egui::Key::Tab);
+        assert_eq!(a.asked(), [json!({ "addr:place": "El Caserío" })]);
+        assert_eq!(a.ctx.memory(|m| m.focused()), Some(a.props.boxes[1]), "and goes on");
+        f.focus(box_of("name"));
+        f.write("Calle");
+        f.press(egui::Key::Escape, Default::default());
+        assert_eq!((f.tag("name"), f.focused()), (None, None));
+        assert_eq!(f.props.fields.get("name").map(String::as_str), Some(""));
     }
 }

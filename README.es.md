@@ -81,6 +81,12 @@ comunidad.
   funciona](https://oxcar.github.io/mapache/guide/es/remote-control).
 - **Automatiza lo aburrido.** Cada operación es una acción que puedes
   lanzar desde la línea de comandos (mapache-cli) o desde tus propias macros.
+- **Amplíalo con complementos (experimental).** Añade herramientas,
+  comprobaciones de los datos o listas de un sitio web, hechas por ti o por
+  otras personas en JavaScript o Rust. Funcionan con límites: un complemento no
+  puede abrir tus archivos ni subir cambios, y lo que edita se puede deshacer.
+  [Escribe uno](plugins/README.md) (en inglés) o [mira cómo añadir
+  uno](https://oxcar.github.io/mapache/guide/es/plugins).
 - **Mapea codo con codo con un agente de IA.** Mapache tiene un servidor MCP.
   En cuanto conectes tu propio agente de IA, ve lo mismo que tú: el mapa,
   tu selección y sus problemas. Pregúntale por qué la ruta de autobús
@@ -127,6 +133,11 @@ encontrarás los primeros pasos.
   editar, los preajustes, el mapa, cómo revisar y subir cambios, los módulos
   y la automatización, e incluye una referencia de todas las acciones y
   herramientas MCP.
+- [Escribir un complemento](plugins/README.md) (en inglés) explica qué puede
+  hacer uno, con tres ejemplos comentados y una
+  [referencia](plugins/REFERENCE.md) de cada campo y cada límite.
+- [Escribir un paquete](packs/README.md) (en inglés) explica cómo añadir
+  preajustes, campos y reglas sin programar.
 
 ## Issues y pull requests
 
@@ -168,13 +179,14 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/patricks"><img src="https://avatars.githubusercontent.com/u/132167?v=4?s=80" width="80px;" alt="Patrick"/><br /><sub><b>Patrick</b></sub></a><br /><a href="#ideas-patricks" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/StC-OSM"><img src="https://avatars.githubusercontent.com/u/100076956?v=4?s=80" width="80px;" alt="StC-OSM"/><br /><sub><b>StC-OSM</b></sub></a><br /><a href="#ideas-StC-OSM" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/rodrigoes"><img src="https://avatars.githubusercontent.com/u/36699060?v=4?s=80" width="80px;" alt="Rodrigo"/><br /><sub><b>Rodrigo</b></sub></a><br /><a href="#translation-rodrigoes" title="Translation">🌐</a></td>
-      <td align="center" valign="top" width="16.67%"><a href="https://github.com/Robot8A"><img src="https://avatars.githubusercontent.com/u/19521377?v=4?s=80" width="80px;" alt="Héctor Ochoa Ortiz"/><br /><sub><b>Héctor Ochoa Ortiz</b></sub></a><br /><a href="#ideas-Robot8A" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/Robot8A"><img src="https://avatars.githubusercontent.com/u/19521377?v=4?s=80" width="80px;" alt="Héctor Ochoa Ortiz"/><br /><sub><b>Héctor Ochoa Ortiz</b></sub></a><br /><a href="#ideas-Robot8A" title="Ideas, Planning, & Feedback">💡</a> <a href="https://github.com/oxcar/mapache/commits?author=Robot8A" title="Code">💻</a></td>
     </tr>
     <tr>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/ShiauPa46"><img src="https://avatars.githubusercontent.com/u/175497877?v=4?s=80" width="80px;" alt="晓怕ShiauPa"/><br /><sub><b>晓怕ShiauPa</b></sub></a><br /><a href="#ideas-ShiauPa46" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/LaoshuBaby"><img src="https://avatars.githubusercontent.com/u/42690037?v=4?s=80" width="80px;" alt="快乐的老鼠宝宝"/><br /><sub><b>快乐的老鼠宝宝</b></sub></a><br /><a href="#ideas-LaoshuBaby" title="Ideas, Planning, & Feedback">💡</a></td>
-      <td align="center" valign="top" width="16.67%"><a href="https://github.com/hanming5"><img src="https://avatars.githubusercontent.com/u/249250047?v=4?s=80" width="80px;" alt="Han Ming"/><br /><sub><b>Han Ming</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3Ahanming5" title="Bug reports">🪲</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/hanming5"><img src="https://avatars.githubusercontent.com/u/249250047?v=4?s=80" width="80px;" alt="Han Ming"/><br /><sub><b>Han Ming</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3Ahanming5" title="Bug reports">🪲</a> <a href="https://github.com/oxcar/mapache/commits?author=hanming5" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/Hungtof"><img src="https://avatars.githubusercontent.com/u/370360852?v=4?s=80" width="80px;" alt="Hungtof"/><br /><sub><b>Hungtof</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3AHungtof" title="Bug reports">🪲</a> <a href="#translation-Hungtof" title="Translation">🌐</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/SteveLz"><img src="https://avatars.githubusercontent.com/u/16166770?v=4?s=80" width="80px;" alt="SteveLz"/><br /><sub><b>SteveLz</b></sub></a><br /><a href="https://github.com/oxcar/mapache/issues?q=author%3ASteveLz" title="Bug reports">🪲</a> <a href="#ideas-SteveLz" title="Ideas, Planning, & Feedback">💡</a></td>
     </tr>
   </tbody>
 </table>
@@ -190,5 +202,7 @@ Mapache es software libre. Puedes redistribuirlo y/o modificarlo bajo los
 términos de la [Licencia Pública General de GNU](LICENSE), versión 3 o (a tu
 elección) cualquier versión posterior. Las tipografías, los iconos, los
 preajustes y lo que se descarga de otros servicios tienen sus propias
-licencias, que encontrarás en [THIRD_PARTY.md](THIRD_PARTY.md). Datos del mapa ©
+licencias, que encontrarás en [THIRD_PARTY.md](THIRD_PARTY.md). Lo que hay en
+[`plugins/`](plugins/README.md), para partir de ello al escribir un
+complemento, es de dominio público (CC0). Datos del mapa ©
 colaboradores de OpenStreetMap (ODbL).

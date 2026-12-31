@@ -49,6 +49,7 @@ pub enum FieldKind {
     Colour,
     Identifier,
     Access,
+    Sides,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -297,10 +298,12 @@ impl Field {
     pub fn in_use<'a>(&self, mut present: impl Iterator<Item = &'a str>) -> bool {
         let prefix = self.kind == FieldKind::Checks && self.keys.is_empty() && !self.key.is_empty();
         let localized = self.kind == FieldKind::Localized && !self.key.is_empty();
+        let sides = self.side_keys();
         present.any(|k| {
             (!self.key.is_empty() && k == self.key)
                 || (self.numbered && self.has_key(k))
                 || self.keys.iter().any(|x| x == k)
+                || sides.as_ref().is_some_and(|s| s.iter().any(|x| x == k))
                 || self.address_part(k).is_some()
                 || (prefix && k.len() > self.key.len() && k.starts_with(self.key.as_str()))
                 || (localized && k.strip_prefix(self.key.as_str()).and_then(|r| r.strip_prefix(':')).is_some_and(languages::is_language_code))
@@ -468,14 +471,25 @@ pub fn builtin_packs() -> Vec<Pack> {
     builtin_packs_in("en")
 }
 
-pub const LANGUAGES: &[&str] = &["en", "es"];
+pub const LANGUAGES: &[&str] = &["en", "de", "es", "fr", "it", "ja", "pt-BR", "ru", "zh-CN", "zh-HK", "zh-TW"];
+
+#[cfg(any(test, feature = "bundled-id"))]
+const TRANSLATIONS: &[(&str, &str)] = &[
+    ("de", include_str!("../data/id-tagging-schema/de.min.json")),
+    ("es", include_str!("../data/id-tagging-schema/es.min.json")),
+    ("fr", include_str!("../data/id-tagging-schema/fr.min.json")),
+    ("it", include_str!("../data/id-tagging-schema/it.min.json")),
+    ("ja", include_str!("../data/id-tagging-schema/ja.min.json")),
+    ("pt-BR", include_str!("../data/id-tagging-schema/pt-BR.min.json")),
+    ("ru", include_str!("../data/id-tagging-schema/ru.min.json")),
+    ("zh-CN", include_str!("../data/id-tagging-schema/zh-CN.min.json")),
+    ("zh-HK", include_str!("../data/id-tagging-schema/zh-HK.min.json")),
+    ("zh-TW", include_str!("../data/id-tagging-schema/zh-TW.min.json")),
+];
 
 #[cfg(any(test, feature = "bundled-id"))]
 pub fn builtin_packs_in(lang: &str) -> Vec<Pack> {
-    let local = match lang {
-        "es" => Some(include_str!("../data/id-tagging-schema/es.min.json")),
-        _ => None,
-    };
+    let local = TRANSLATIONS.iter().find(|(l, _)| *l == lang).map(|(_, json)| *json);
     let id = idschema::import_localized(
         include_str!("../data/id-tagging-schema/presets.min.json"),
         include_str!("../data/id-tagging-schema/fields.min.json"),
@@ -491,6 +505,7 @@ pub mod area;
 pub mod idschema;
 pub mod languages;
 pub mod josm;
+pub mod sides;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PresetRef {

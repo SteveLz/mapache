@@ -421,9 +421,11 @@ Example preset and field inside a pack:
 | `id` | Unique field ID referenced by presets (required) |
 | `key`, `keys` | Single OSM key or multiple keys (for addresses, access by mode, etc.) |
 | `label`, `placeholder` | Field label and empty-input hint |
-| `type` | `text`, `number`, `combo`, `check`, `multicombo`, `radio`, `textarea`, `url`, `tel`, `email`, `address`, `structure`, `checks`, `localized`, `wikidata`, `date`, `colour`, `identifier`, `access` |
+| `type` | `text`, `number`, `combo`, `check`, `multicombo`, `radio`, `textarea`, `url`, `tel`, `email`, `address`, `structure`, `checks`, `localized`, `wikidata`, `date`, `colour`, `identifier`, `access`, `sides` |
 | `options`, `option_labels`, `option_descriptions` | Selectable values with localized labels and descriptions |
 | `key_labels` | Labels for each entry in `keys` |
+| `sides` fields | What each side of a road has: `keys` are the left and right keys (`["sidewalk:left", "sidewalk:right"]`). `sidewalk:both` and plain `sidewalk` are read too; equal sides are written as `:both` |
+| `check` fields | Write `yes` or `no`, or the field's own `options` if it has them (`["table"]` writes `traffic_calming=table`) |
 | `universal` | `true`: offered on every preset |
 | `requires` | Prerequisite tag to show this field: `{"key": "oneway", "value": "yes"}` (supports `value`, `value_not`, `key_not`) |
 | `geometry` | Applicable geometries (`point`, `vertex`, `line`, `area`, `relation`); omitted means any |

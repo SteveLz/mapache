@@ -1469,7 +1469,7 @@ impl View3d {
         for (half, mpp) in [(far, (2.0 * far as f64) / (8.0 * 256.0)), (300.0, 0.3)] {
             let tl = place(o, [f[0] - half, f[1] + half]).project();
             let br = place(o, [f[0] + half, f[1] - half]).project();
-            let Some((tiles, off)) = imagery.ground(tl, br, mpp / east) else { continue };
+            let Some((tiles, off)) = imagery.ground(tl, br, mpp / east, o.lat()) else { continue };
             let off = [off[0] as f32, off[1] as f32];
             for t in tiles {
                 let sw = local(o, LatLon::from_en(t.world[0]));
@@ -1769,7 +1769,7 @@ pub(crate) fn pointed_name(ds: &mapache_core::DataSet, p: Prim) -> String {
         Prim::Way(w) if mapache_mod_buildings::kind(ds, p) == Some(mapache_mod_buildings::Kind::Part) => mapache_mod_buildings::building_of(ds, w),
         _ => None,
     };
-    building.and_then(|b| ds.tag(b, "name")).map_or_else(|| ds.label(p), str::to_string)
+    building.and_then(|b| ds.tag(b, "name")).map_or_else(|| crate::props::called(ds, p), str::to_string)
 }
 
 fn shapes(ds: &mapache_core::DataSet, r: mapache_core::RelIdx) -> bool {

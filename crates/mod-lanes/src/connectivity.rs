@@ -83,7 +83,8 @@ pub struct Arm {
     pub bw: bool,
     pub turns_in: Vec<Turns>,
     pub tagged: bool,
-    pub dir: (f64, f64),
+    pub dir: [f64; 2],
+    pub away: [f64; 2],
     pub width: f32,
     pub x_in: Vec<f32>,
     pub x_out: Vec<f32>,
@@ -93,6 +94,7 @@ pub struct Arm {
 pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
     let mut arms = Vec::new();
     let mut through = 0;
+    let flat = mapache_core::geodesy::Flat::new(ds.coord(n));
     for w in ds.parent_ways(n) {
         if !crate::is_road(ds, w) {
             continue;
@@ -107,10 +109,7 @@ pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
         let (din, dout) = if last { ("forward", "backward") } else { ("backward", "forward") };
         let (inward, outward) = (l.dir(din), l.dir(dout));
         let s = if last { -1.0 } else { 1.0 };
-        let o = ds.coord(n).project();
-        let q = ds.coord(if last { nodes[nodes.len() - 2] } else { nodes[1] }).project();
-        let (dx, dy) = (q.x - o.x, q.y - o.y);
-        let len = (dx * dx + dy * dy).sqrt().max(1e-9);
+        let Some(line) = out_of(ds, &flat, w, n) else { continue };
         arms.push(Arm {
             way: w,
             ends_here: last,
@@ -119,7 +118,8 @@ pub fn arms(ds: &DataSet, n: NodeIdx) -> (Vec<Arm>, usize) {
             bw: l.both_ways > 0,
             turns_in: inward.iter().map(|x| x.turns.clone()).collect(),
             tagged: l.tagged,
-            dir: (dx / len, dy / len),
+            dir: unit(line[1]),
+            away: away(&line),
             width: l.total().max(1) as f32,
             x_in: (0..inward.len()).map(|i| s * l.lane_x(din, i)).collect(),
             x_out: (0..outward.len()).map(|i| s * l.lane_x(dout, i)).collect(),
@@ -155,32 +155,47 @@ pub fn find(ds: &DataSet, from: WayIdx, n: NodeIdx, to: WayIdx) -> Option<RelIdx
     })
 }
 
-pub fn at_cluster(ds: &DataSet, nodes: &[NodeIdx]) -> Vec<(WayIdx, WayIdx, String)> {
-    let mut seen = std::collections::BTreeSet::new();
+pub fn at(ds: &DataSet, n: NodeIdx) -> Vec<(WayIdx, WayIdx, String)> {
     let mut out = Vec::new();
-    for &n in nodes {
-        for &r in ds.relations_of(Prim::Node(n)) {
-            if !seen.insert(r) || !ds.is_live(Prim::Relation(r)) || !is_connectivity(ds, r) {
+    for &r in ds.relations_of(Prim::Node(n)) {
+        if !ds.is_live(Prim::Relation(r)) || !is_connectivity(ds, r) {
+            continue;
+        }
+        let (f, v, t) = members(ds, r);
+        if let ([Prim::Way(a)], [Prim::Way(b)]) = (f.as_slice(), t.as_slice())
+            && v == [Prim::Node(n)]
+        {
+            out.push((*a, *b, value(ds, r)));
+        }
+    }
+    out
+}
+
+fn value(ds: &DataSet, r: RelIdx) -> String {
+    ds.tag(Prim::Relation(r), "connectivity").unwrap_or("").to_string()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Across {
+    pub from: WayIdx,
+    pub to: WayIdx,
+    pub end: NodeIdx,
+    pub value: String,
+}
+
+pub fn setting_out(ds: &DataSet, n: NodeIdx) -> Vec<Across> {
+    let mut out = Vec::new();
+    for w in ds.parent_ways(n) {
+        for &r in ds.relations_of(Prim::Way(w)) {
+            if !ds.is_live(Prim::Relation(r)) || !is_connectivity(ds, r) {
                 continue;
             }
             let (f, v, t) = members(ds, r);
-            if let ([Prim::Way(a)], [Prim::Node(x)], [Prim::Way(b)]) = (f.as_slice(), v.as_slice(), t.as_slice())
-                && nodes.contains(x)
-            {
-                out.push((*a, *b, ds.tag(Prim::Relation(r), "connectivity").unwrap_or("").to_string()));
-            }
-        }
-        for w in ds.parent_ways(n) {
-            for &r in ds.relations_of(Prim::Way(w)) {
-                if !seen.insert(r) || !ds.is_live(Prim::Relation(r)) || !is_connectivity(ds, r) {
-                    continue;
-                }
-                let (f, v, t) = members(ds, r);
-                if let ([Prim::Way(a)], [Prim::Way(b)]) = (f.as_slice(), t.as_slice())
-                    && !v.is_empty()
-                    && v.iter().all(|m| matches!(m, Prim::Way(vw) if ds.way(*vw).nodes.iter().all(|vn| nodes.contains(vn))))
-                {
-                    out.push((*a, *b, ds.tag(Prim::Relation(r), "connectivity").unwrap_or("").to_string()));
+            let (&[Prim::Way(from)], &[Prim::Way(to)]) = (f.as_slice(), t.as_slice()) else { continue };
+            if from == w && let Some(end) = far_end(ds, n, &v, to) {
+                let one = Across { from, to, end, value: value(ds, r) };
+                if !out.contains(&one) {
+                    out.push(one);
                 }
             }
         }
@@ -188,64 +203,49 @@ pub fn at_cluster(ds: &DataSet, nodes: &[NodeIdx]) -> Vec<(WayIdx, WayIdx, Strin
     out
 }
 
-pub fn at(ds: &DataSet, n: NodeIdx) -> Vec<(WayIdx, WayIdx, String)> {
-    at_cluster(ds, &[n])
-}
-
-#[derive(Clone, Debug)]
-pub struct Placed {
-    pub from: [f64; 2],
-    pub from_dir: [f64; 2],
-    pub to: [f64; 2],
-    pub to_dir: [f64; 2],
-    pub optional: bool,
-}
-
-pub fn placed(ds: &DataSet, n: NodeIdx, stop: &dyn Fn(WayIdx) -> f64) -> Vec<Placed> {
-    let flat = mapache_core::geodesy::Flat::new(ds.coord(n));
-    let lane = |w: WayIdx, toward: bool, id: LaneId| -> Option<((f64, f64), (f64, f64))> {
-        let LaneId::N(i) = id else { return None };
-        let nodes = &ds.way(w).nodes;
-        let last = nodes[nodes.len() - 1] == n;
-        if nodes.len() < 2 || (!last && nodes[0] != n) {
+fn far_end(ds: &DataSet, n: NodeIdx, via: &[Prim], to: WayIdx) -> Option<NodeIdx> {
+    let mut end = n;
+    if via != [Prim::Node(n)] {
+        let mut left: Vec<WayIdx> = via.iter().map(|m| if let Prim::Way(w) = m { Some(*w) } else { None }).collect::<Option<_>>()?;
+        if left.is_empty() {
             return None;
         }
-        let other = if last { nodes[nodes.len() - 2] } else { nodes[1] };
-        let [dx, dy] = flat.to_xy(ds.coord(other));
-        let len = (dx * dx + dy * dy).sqrt().max(1e-9);
-        let away = (dx / len, dy / len);
-        let run = if last { (-away.0, -away.1) } else { away };
-        let right = (run.1, -run.0);
-        let l = tags::read(ds, w);
-        let dir = if last == toward { "forward" } else { "backward" };
-        if i as usize > l.dir(dir).len() {
-            return None;
-        }
-        let x = l.lane_x(dir, i as usize - 1) as f64 * crate::lane_width_for(ds, w, &l) as f64;
-        Some((away, (right.0 * x, right.1 * x)))
-    };
-    let point = |(away, side): ((f64, f64), (f64, f64)), m: f64| {
-        let (lat, lon) = flat.to_deg([away.0 * m + side.0, away.1 * m + side.1]);
-        [lat, lon]
-    };
-    let mut out = Vec::new();
-    for (from, to, value) in at(ds, n) {
-        let Ok(links) = parse(&value) else { continue };
-        for (f, tos) in links {
-            let Some(a) = lane(from, true, f) else { continue };
-            for (t, optional) in tos {
-                let Some(b) = lane(to, false, t) else { continue };
-                out.push(Placed { from: point(a, stop(from)), from_dir: [-a.0 .0, -a.0 .1], to: point(b, stop(to)), to_dir: [b.0 .0, b.0 .1], optional });
-            }
+        while !left.is_empty() {
+            let (i, far) = left.iter().enumerate().find_map(|(i, &w)| match ds.way(w).nodes[..] {
+                [a, .., b] if a == end => Some((i, b)),
+                [a, .., b] if b == end => Some((i, a)),
+                _ => None,
+            })?;
+            left.swap_remove(i);
+            end = far;
         }
     }
-    out
+    ds.way(to).nodes.contains(&end).then_some(end)
 }
 
-pub fn paths(ds: &DataSet, n: NodeIdx) -> Vec<Vec<[f64; 2]>> {
-    let near = placed(ds, n, &|_| 5.0);
-    let far = placed(ds, n, &|_| 14.0);
-    near.iter().zip(far).map(|(a, b)| vec![b.from, a.from, a.to, b.to]).collect()
+pub fn out_of(ds: &DataSet, flat: &mapache_core::geodesy::Flat, w: WayIdx, n: NodeIdx) -> Option<Vec<crate::junction::P>> {
+    let nodes = &ds.way(w).nodes;
+    let mut line: Vec<_> = nodes.iter().map(|&x| flat.to_xy(ds.coord(x))).collect();
+    if nodes.len() < 2 {
+        return None;
+    }
+    if nodes[nodes.len() - 1] == n {
+        line.reverse();
+    } else if nodes[0] != n {
+        return None;
+    }
+    Some(line)
+}
+
+fn away(line: &[crate::junction::P]) -> [f64; 2] {
+    let end = crate::junction::length(line).min(40.0);
+    let (a, b) = (crate::junction::along(line, end / 4.0).0, crate::junction::along(line, end).0);
+    unit([b[0] - a[0], b[1] - a[1]])
+}
+
+fn unit(d: [f64; 2]) -> [f64; 2] {
+    let len = d[0].hypot(d[1]).max(1e-9);
+    [d[0] / len, d[1] / len]
 }
 
 pub fn rank(ds: &DataSet, w: WayIdx) -> (u8, usize, usize) {
@@ -522,6 +522,18 @@ mod tests {
     }
 
     #[test]
+    fn a_junction_with_a_bus_lane_against_a_one_way_road() {
+        let (mut ds, j, [w1, ..]) = junction();
+        let tags = ds.tags_with(Prim::Way(w1), [("lanes", Some("3")), ("lanes:psv:backward", Some("1"))]);
+        ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w1), tags }]);
+        let (arms, _) = arms(&ds, j);
+        let arm = arms.iter().find(|a| a.way == w1).unwrap();
+        assert_eq!((arm.lanes_in, arm.lanes_out), (2, 1));
+        assert_eq!((&arm.x_in[..], &arm.x_out[..]), (&[0.0, -1.0][..], &[1.0][..]));
+        assert!(crate::inspect_junction(&ds, j).is_some());
+    }
+
+    #[test]
     fn the_main_road_goes_through() {
         let (mut ds, j, [w1, w2, w3]) = junction();
         let mut t = through(&ds, j);
@@ -626,9 +638,9 @@ mod tests {
         let (arms, through) = arms(&ds, j);
         assert_eq!((arms.len(), through), (3, 0));
         assert_eq!((arms[0].lanes_in, arms[0].lanes_out), (2, 0));
-        assert!(arms[0].dir.0 < -0.99);
+        assert!(arms[0].dir[0] < -0.99);
         assert_eq!(arms[0].x_in, vec![0.5, -0.5]);
-        assert!(arms[1].dir.1 > 0.99);
+        assert!(arms[1].dir[1] > 0.99);
         assert_eq!((arms[1].x_in.clone(), arms[1].x_out.clone()), (vec![-0.5], vec![0.5]));
         let out = ConnectLanes.run(&mut ds, &[], &json!({ "node": "n2", "from": "w100", "to": "w200", "value": "1:1|2:(1)" })).unwrap();
         ds.apply_all(out.command.edits);
@@ -641,5 +653,34 @@ mod tests {
         let out = ConnectLanes.run(&mut ds, &[], &json!({ "node": "n2", "from": "w100", "to": "w200", "value": null })).unwrap();
         ds.apply_all(out.command.edits);
         assert!(find(&ds, w1, j, w2).is_none());
+    }
+
+    #[test]
+    fn connections_across_ways_between_junctions() {
+        let mut ds = DataSet::new();
+        let meta = |id| Meta { id, version: 1, ..Default::default() };
+        let n: Vec<NodeIdx> = (0..6).map(|i| ds.load_node(meta(i + 1), Default::default(), LatLon::from_degrees(0.0, i as f64 * 0.001))).collect();
+        let road = |ds: &mut DataSet, id: i64, nodes: &[usize]| {
+            let t = ds.make_tags([("highway", "primary"), ("lanes", "2"), ("oneway", "yes")]);
+            ds.load_way(meta(id), t, nodes.iter().map(|&i| n[i]).collect())
+        };
+        let (from, one, two, to) = (road(&mut ds, 10, &[0, 1]), road(&mut ds, 11, &[1, 2, 3]), road(&mut ds, 12, &[4, 3]), road(&mut ds, 13, &[4, 5]));
+        let relation = |ds: &mut DataSet, id: i64, from: WayIdx, via: &[Prim], to: WayIdx| {
+            let t = ds.make_tags([("type", "connectivity"), ("connectivity", "1:1")]);
+            let member = |ds: &mut DataSet, prim: Prim, role: &str| Member { prim, role: ds.intern(role) };
+            let mut m = vec![member(ds, Prim::Way(to), "to"), member(ds, Prim::Way(from), "from")];
+            m.extend(via.iter().map(|&p| member(ds, p, "via")));
+            ds.load_relation(meta(id), t, m);
+        };
+        relation(&mut ds, 20, from, &[Prim::Way(two), Prim::Way(one)], to);
+        relation(&mut ds, 21, from, &[Prim::Node(n[1])], one);
+        relation(&mut ds, 22, from, &[Prim::Way(two)], to);
+        relation(&mut ds, 23, from, &[Prim::Way(one)], to);
+        ds.finish_load();
+        let found = setting_out(&ds, n[1]);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found.iter().any(|a| (a.from, a.to, a.end) == (from, to, n[4])) && found.iter().any(|a| (a.from, a.to, a.end) == (from, one, n[1])));
+        assert!([0, 2, 3, 4, 5].iter().all(|&i| setting_out(&ds, n[i]).is_empty()));
+        assert_eq!(at(&ds, n[1]), [(from, one, "1:1".to_string())]);
     }
 }

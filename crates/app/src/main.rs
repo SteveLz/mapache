@@ -16,6 +16,7 @@ mod file_dialog;
 mod graphics;
 mod icons;
 mod styles_ui;
+mod style_files;
 mod poi;
 mod wiki_ui;
 mod wikidata;
@@ -24,6 +25,7 @@ mod history_list;
 mod hours_ui;
 mod i18n;
 mod imagery;
+mod imagery_sets;
 mod loader;
 mod log;
 mod log_ui;
@@ -45,6 +47,8 @@ mod object_menu;
 mod ontology_ui;
 mod analysis_ui;
 mod outliner;
+mod plugin_lists;
+mod plugins_ui;
 mod panel_order;
 mod pictures;
 mod photos;
@@ -59,6 +63,7 @@ mod session;
 mod settings_ui;
 mod tag_hints;
 mod junction_ui;
+mod connections_ui;
 mod lanes_ui;
 mod lanes_marks;
 mod lanes_mesh;
@@ -70,6 +75,7 @@ mod crossings_ui;
 mod palette;
 mod props;
 mod radial;
+mod under_pointer;
 mod theme;
 mod ui;
 mod terrain;
@@ -193,6 +199,7 @@ enum Job {
     ImportReference(String, loader::RefMeta),
     JosmRules,
     InstallStyle(String, String, String),
+    StyleFile(style_files::Copy),
     Recover(autosave::Found),
 }
 
@@ -239,6 +246,8 @@ struct App {
     room_top: f32,
     room_bottom: f32,
     editor: Editor,
+    plugins: mapache_plugins::Plugins,
+    plugin_asked: Option<mapache_plugins::Candidate>,
     map: MapView,
     props: Props,
     palette: Palette,
@@ -247,6 +256,9 @@ struct App {
     settings_win: settings_ui::SettingsWindow,
     hovered_tool: Option<String>,
     radial_shown: Option<radial::Shown>,
+    under_pointer: under_pointer::UnderPointer,
+    style_files_looked: Option<std::time::Instant>,
+    style_file_seen: Option<(String, u64)>,
     preview: Option<((String, u64, u64), Result<Command, String>)>,
     preview_asked: Option<String>,
     had_focus: bool,
@@ -427,6 +439,9 @@ impl App {
         mapache_modules::register(&mut editor, &settings, mapache_modules::chosen(&settings));
         imagery::set_from_modules(&editor.module_imagery());
         editor.set_language(i18n::current());
+        let wake = ctx.clone();
+        editor.check_waker = Some(std::sync::Arc::new(move || wake.request_repaint()));
+        let plugins = mapache_plugins::Plugins::start(&mut editor, mapache_plugins::folder(), mapache_plugins::from_env().as_deref());
         let keys = keymap::Keymap::new(&editor, settings.keymap.clone(), &settings.keymap_preset);
         let menus = menus::spec(&editor, &keys);
         #[cfg(target_os = "macos")]
@@ -449,6 +464,8 @@ impl App {
             room_top: 0.0,
             room_bottom: 0.0,
             editor,
+            plugins,
+            plugin_asked: None,
             map: MapView::default(),
             props: Props::default(),
             palette: Palette::default(),
@@ -457,6 +474,9 @@ impl App {
             settings_win: settings_ui::SettingsWindow::default(),
             hovered_tool: None,
             radial_shown: None,
+            under_pointer: Default::default(),
+            style_files_looked: None,
+            style_file_seen: None,
             preview: None,
             preview_asked: None,
             had_focus: false,
@@ -587,6 +607,9 @@ impl App {
         app.map.pad_pans = app.settings.trackpad_scroll == "pan";
         app.map.scroll_reversed = app.settings.scroll_reversed;
         app.map.far_drag = (!app.settings.far_drag_never).then(|| app.settings.far_drag_m.unwrap_or(map::FAR_DRAG_M));
+        if let Some(folder) = std::env::var_os("MAPACHE_PLUGIN_ASK") {
+            app.ask_plugin(std::path::Path::new(&folder));
+        }
         app.map.pad_zoomed = std::env::var_os("MAPACHE_PAD_ZOOMED").is_some();
         if let Ok(k) = std::env::var("MAPACHE_MODE_CHANGE")
             && app.changes_mode(&k)
@@ -641,6 +664,7 @@ impl App {
         app.start_agents(&ctx);
         app.imagery.keys = app.settings.imagery_keys.clone();
         app.imagery.custom = app.settings.custom_imagery.clone();
+        app.imagery.sets = imagery_sets::Sets::new(app.settings.imagery_sets.clone());
         app.imagery.saved_offsets = app.settings.saved_offsets.clone();
         app.add_start_imagery();
         app.add_start_layer();
@@ -677,6 +701,82 @@ impl App {
         }
     }
 
+    fn read_style(&mut self, path: &str) -> Result<mapache_render::mapcss::Style, String> {
+        let src = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        let s = mapache_render::mapcss::Style::parse(&src).map_err(|e| format!("{path}: {e}"))?;
+        let file = std::path::Path::new(path);
+        let images = match file.parent() {
+            Some(dir) => mapache_io::styles::images_beside(dir, &mapache_mapcss::text::images_named(&src)).into_iter().collect(),
+            None => Default::default(),
+        };
+        let options = self.settings.style_options.get(path).cloned().unwrap_or_default();
+        let s = s.with_images(images).with_settings(&options);
+        self.style_options.insert(format!("main:{path}"), s.settings.clone());
+        Ok(s)
+    }
+
+    fn style_file_copied(&mut self, copied: style_files::Copied) {
+        let (id, reload) = (copied.id.clone(), copied.reload);
+        let title = match style_files::keep(&mut self.settings.style_layers, copied) {
+            Ok(Some(title)) => title,
+            Ok(None) => {
+                if let Some(d) = mapache_editor::config::styles_dir() {
+                    let _ = std::fs::remove_dir_all(d.join(&id));
+                }
+                return;
+            }
+            Err(why) => {
+                self.warn(&why);
+                if !reload {
+                    self.settings_win.say("map", why);
+                }
+                return;
+            }
+        };
+        self.styles.remove(&format!("layer:{id}"));
+        self.restyle();
+        self.save_settings();
+        let _ = self.style_layer(&id);
+        let (rules, skipped) = self.style_stats.get(&id).copied().unwrap_or_default();
+        let about = [("title", &title as &dyn std::fmt::Display), ("skipped", &skipped)];
+        self.set_status(if reload {
+            i18n::trnf("Style {title} reloaded, with {n} rule ({skipped} not supported)", "Style {title} reloaded, with {n} rules ({skipped} not supported)", rules, &about)
+        } else {
+            i18n::trnf("Style {title} draws {n} rule ({skipped} not supported)", "Style {title} draws {n} rules ({skipped} not supported)", rules, &about)
+        });
+    }
+
+    fn follow_style_files(&mut self, ctx: &egui::Context) {
+        let base = Some(self.editor.view.style.clone()).filter(|s| !matches!(s.as_str(), "dark" | "light" | "wireframe"));
+        if base.is_none() && self.settings.style_layers.iter().all(|l| l.file.is_none()) {
+            return;
+        }
+        ctx.request_repaint_after(style_files::EVERY);
+        if self.style_files_looked.is_some_and(|t| t.elapsed() < style_files::EVERY) {
+            return;
+        }
+        self.style_files_looked = Some(std::time::Instant::now());
+        for copy in style_files::changed(&mut self.settings.style_layers) {
+            self.queue_job(Job::StyleFile(copy));
+        }
+        let Some(path) = base else { return };
+        let Some(at) = style_files::modified(std::path::Path::new(&path)) else { return };
+        let was = self.style_file_seen.replace((path.clone(), at));
+        if !was.is_some_and(|(p, t)| p == path && t != at) {
+            return;
+        }
+        match self.read_style(&path) {
+            Ok(s) => {
+                let (rules, skipped) = (s.rule_count(), s.skipped);
+                self.styles.insert(path.clone(), std::sync::Arc::new(s));
+                self.restyle();
+                let title = std::path::Path::new(&path).file_name().unwrap_or_default().to_string_lossy();
+                self.set_status(i18n::trnf("Style {title} reloaded, with {n} rule ({skipped} not supported)", "Style {title} reloaded, with {n} rules ({skipped} not supported)", rules, &[("title", &title), ("skipped", &skipped)]));
+            }
+            Err(e) => self.warn(e),
+        }
+    }
+
     fn restyle(&mut self) {
         self.styles.retain(|k, _| !k.contains('|'));
         self.view_version = self.view_version.wrapping_add(1_000_000);
@@ -685,9 +785,11 @@ impl App {
 
     fn sync_zoom(&mut self) {
         let z = self.map.look.style.uses_zoom.then(|| mapache_render::mapcss::zoom_of(self.map.scale));
-        if z != self.map.look.zoom {
+        let painted = self.map.lanes_painted(&self.editor);
+        if z != self.map.look.zoom || painted != self.map.look.painted.is_some() {
             let mut look = self.map.look.clone();
             look.zoom = z;
+            look.painted = painted.then_some(|ds, w| map::lanes_to_paint(ds, w).is_some());
             self.map.look = look;
         }
     }
@@ -705,17 +807,7 @@ impl App {
                     "dark" => Ok(mapache_render::mapcss::Style::dark()),
                     "light" => Ok(mapache_render::mapcss::Style::light()),
                     "wireframe" => Ok(mapache_render::mapcss::Style::wireframe()),
-                    path => std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}")).and_then(|src| mapache_render::mapcss::Style::parse(&src).map_err(|e| format!("{path}: {e}"))).map(|s| {
-                        let file = std::path::Path::new(path);
-                        let images = match (file.parent(), file.file_name()) {
-                            (Some(dir), Some(name)) => mapache_io::styles::images(dir, std::path::Path::new(name)).into_iter().collect(),
-                            _ => Default::default(),
-                        };
-                        let options = self.settings.style_options.get(path).cloned().unwrap_or_default();
-                        let s = s.with_images(images).with_settings(&options);
-                        self.style_options.insert(format!("main:{path}"), s.settings.clone());
-                        s
-                    }),
+                    path => self.read_style(path),
                 };
                 parsed.map(|s| {
                     let s = std::sync::Arc::new(s);
@@ -749,7 +841,7 @@ impl App {
             }
         };
         let zoom = style.uses_zoom.then(|| mapache_render::mapcss::zoom_of(self.map.scale));
-        self.map.look = mapache_render::Look { style, filters: std::sync::Arc::new(self.editor.view.filters.clone()), zoom, highlight_new: !self.settings.hide_new_highlight };
+        self.map.look = mapache_render::Look { style, filters: std::sync::Arc::new(self.editor.view.filters.clone()), zoom, highlight_new: !self.settings.hide_new_highlight, painted: self.map.look.painted };
         self.settings.capture_view(&self.editor.view);
         self.save_settings();
         self.ctx.request_repaint();
@@ -997,6 +1089,13 @@ impl App {
                 }
                 return;
             }
+            id if id.starts_with("plugin.") => {
+                self.outliner.tab = outliner::Tab::Issues;
+                self.show_left = true;
+                self.give_view(&call.action, &mut call.params);
+                self.outliner.plugin_lists.ask(&self.editor, &self.ctx, &call);
+                return;
+            }
             "data.validate" if call.params.is_null() => {
                 self.outliner.tab = outliner::Tab::Issues;
                 self.show_left = true;
@@ -1057,6 +1156,7 @@ impl App {
         let is_open = call.action == "file.open";
         let is_goto = call.action == "selection.set" && call.params.get("ids").and_then(Value::as_array).is_some_and(|a| a.len() == 1);
         let preset_used = (call.action == "preset.apply").then(|| call.params["preset"].as_str().map(str::to_string)).flatten();
+        let began = Instant::now();
         match self.editor.run(&call) {
             Ok(v) => {
                 if call.action == "tool.shape_apply" {
@@ -1090,7 +1190,7 @@ impl App {
                         self.map.round_nodes = mapache_tools::param_count(&Value::Object(remembered.clone()), "nodes");
                     }
                     self.tool_params.insert(id.clone(), Value::Object(remembered));
-                    self.last_tool = Some(LastTool { id, params, limits, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true });
+                    self.last_tool = Some(LastTool { id, params, limits, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true, slow: began.elapsed() > SLOW_TOOL, waiting: false });
                 }
             }
             Err(e) => self.warn(e),
@@ -1216,10 +1316,16 @@ impl App {
                 });
             });
         });
+        let held = ctx.input(|i| i.pointer.any_down());
         if close {
             self.last_tool = None;
-        } else if changed {
+        } else if let Some(last) = self.last_tool.as_mut().filter(|l| l.slow && held && (changed || l.waiting)) {
+            last.params = params;
+            last.waiting = true;
+            last.at = Some(pos);
+        } else if changed || self.last_tool.as_ref().is_some_and(|l| l.waiting) {
             let last = self.last_tool.take().unwrap();
+            let began = Instant::now();
             if last.applied {
                 self.run(ActionCall::new("edit.undo", Value::Null));
             }
@@ -1228,7 +1334,7 @@ impl App {
             if let Some(again) = &mut self.last_tool {
                 again.at = Some(pos);
             } else if let Some(l) = self.editor.layer() {
-                self.last_tool = Some(LastTool { params, step: l.history.len_done(), version: l.selection_version(), at: Some(pos), applied: false, ..last });
+                self.last_tool = Some(LastTool { params, step: l.history.len_done(), version: l.selection_version(), at: Some(pos), applied: false, slow: began.elapsed() > SLOW_TOOL, waiting: false, ..last });
             }
         } else if let Some(last) = &mut self.last_tool {
             last.at = Some(pos);
@@ -1281,6 +1387,7 @@ impl App {
             Job::Import(url) => loader::Loading::import(url, ctx),
             Job::JosmRules => loader::Loading::josm_rules(ctx),
             Job::InstallStyle(url, id, title) => loader::Loading::install_style(url, id, title, ctx),
+            Job::StyleFile(copy) => loader::Loading::style_file(copy, ctx),
             Job::Recover(found) => {
                 let path = found.osm.clone();
                 self.recovering.push(found);
@@ -1486,13 +1593,14 @@ impl App {
             Ok(loader::Done::Imported(path)) => self.open_file(path),
             Ok(loader::Done::StyleInstalled { id, title, url }) => {
                 self.settings.style_layers.retain(|l| l.id != id);
-                self.settings.style_layers.push(mapache_editor::config::StyleLayer { id: id.clone(), title: title.clone(), url, enabled: true, options: Default::default() });
+                self.settings.style_layers.push(mapache_editor::config::StyleLayer { id: id.clone(), title: title.clone(), url, file: None, enabled: true, options: Default::default() });
                 self.styles.remove(&format!("layer:{id}"));
                 self.restyle();
                 let (rules, skipped) = self.style_stats.get(&id).copied().unwrap_or_default();
                 self.set_status(i18n::trnf("Style {title} draws {n} rule ({skipped} not supported)", "Style {title} draws {n} rules ({skipped} not supported)", rules, &[("title", &title), ("skipped", &skipped)]));
                 self.save_settings();
             }
+            Ok(loader::Done::StyleFile(copied)) => self.style_file_copied(copied),
             Ok(loader::Done::JosmRules(rules, mapcss)) => {
                 self.set_status(i18n::trnf("JOSM's rules are now a pack of {n} rule, and {mapcss} more run as MapCSS (Settings → Packs)", "JOSM's rules are now a pack of {n} rules, and {mapcss} more run as MapCSS (Settings → Packs)", rules, &[("mapcss", &mapcss)]));
                 self.after_rules_change();
@@ -1660,6 +1768,7 @@ impl App {
 
     fn install_pack(&mut self, params: Value) {
         self.pack_install_url = params["url"].as_str().map(str::to_string);
+        self.settings_win.said = None;
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = self.ctx.clone();
         match mapache_packs::manage::install_in_background(params, move |r| {
@@ -1716,10 +1825,14 @@ impl App {
                 let id = v["id"].as_str().unwrap_or_default().to_string();
                 let classes = v["classes"].as_u64().unwrap_or(0) as usize;
                 let rules = v["rules"].as_u64().unwrap_or(0) as usize;
+                let presets = v["presets"].as_u64().unwrap_or(0) as usize;
                 let skipped = v["report"].as_array().map_or(0, Vec::len);
+                let draws_too = v["report"].as_array().is_some_and(|r| r.iter().any(|x| x == mapache_validator::mapcss_pack::DRAWS_TOO));
                 let reloaded = v["reloaded"] == true;
                 let mut msg = match (classes, reloaded) {
                     _ if v["restored"] == true => i18n::trf("{id} restored", &[("id", &id)]),
+                    (0, true) if rules == 0 && presets > 0 => i18n::trnf("{id} reloaded, with {n} preset", "{id} reloaded, with {n} presets", presets, &[("id", &id)]),
+                    (0, false) if rules == 0 && presets > 0 => i18n::trnf("{id} installed, with {n} preset", "{id} installed, with {n} presets", presets, &[("id", &id)]),
                     (0, true) => i18n::trnf("{id} reloaded, with {n} rule", "{id} reloaded, with {n} rules", rules, &[("id", &id)]),
                     (0, false) => i18n::trnf("{id} installed, with {n} rule", "{id} installed, with {n} rules", rules, &[("id", &id)]),
                     (n, true) => i18n::trnf("{id} reloaded, with {n} class", "{id} reloaded, with {n} classes", n, &[("id", &id)]),
@@ -1729,12 +1842,20 @@ impl App {
                     msg = format!("{msg} · {}", i18n::trn("{n} note on its conversion", "{n} notes on its conversion", skipped));
                 }
                 self.set_status(msg);
+                if draws_too && !reloaded {
+                    self.settings_win.say("packs", tr("Its validation rules were added. The file also has a map style, which wasn't: add it in Settings → Map → Style layers too.").into());
+                }
                 self.editor.packs_changed();
                 self.editor.invalidate_issues();
                 self.props.refresh_inspectors();
             }
             Err(e) => match (self.pack_install_url.take(), mapache_packs::manage::needs_acceptance_of(&e)) {
                 (Some(url), Some((id, licence))) => self.settings_win.ask_licence(url, id, licence),
+                _ if e.ends_with(mapache_validator::mapcss_pack::IS_STYLE) => {
+                    let why = tr("This file is a map style, not validation rules. Add it in Settings → Map → Style layers.");
+                    self.warn(why);
+                    self.settings_win.say("packs", why.into());
+                }
                 _ => self.warn(e),
             },
         }
@@ -1831,7 +1952,7 @@ impl App {
     }
 
     fn busy(&self) -> bool {
-        self.fetching_any() || self.map.preparing > 0 || self.editor.issues_stale() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait()
+        self.fetching_any() || self.map.preparing > 0 || self.editor.issues_stale() || self.editor.checking() || self.outliner.plugin_lists.busy() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait()
     }
 
     fn fetching_any(&self) -> bool {
@@ -2084,6 +2205,7 @@ impl App {
             Some(agent::Waiting::Task(_)) => tasks_idle,
             Some(agent::Waiting::Thread(rx)) => !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty)),
             Some(agent::Waiting::Then(..)) => true,
+            Some(agent::Waiting::Checks { since, .. }) => !self.editor.checking() || since.elapsed() > agent::CHECKS_WAIT,
             None => false,
         };
         if done && matches!(self.agents.as_ref().and_then(|a| a.waiting.as_ref()), Some(agent::Waiting::Then(..)))
@@ -2110,6 +2232,21 @@ impl App {
                     let r = match said.strip_prefix("⚠ ") {
                         Some(e) => Err(e.to_string()),
                         None => Ok(json!({ "done": true, "message": said, "layers": self.editor.layers().iter().map(|l| l.name.clone()).collect::<Vec<_>>(), "active": self.editor.layer().map(|l| l.name.clone()) })),
+                    };
+                    call.answer(r);
+                }
+            }
+            Some(agent::Waiting::Checks { .. }) if done => {
+                if let Some(agent::Waiting::Checks { call, client, grants, of, .. }) = self.agents.as_mut().and_then(|a| a.waiting.take()) {
+                    let now = self.editor.layer().map(|l| (l.uid, l.ds.generation()));
+                    let r = if now != of {
+                        Err("the data changed while it was being checked: ask again".into())
+                    } else if self.editor.checking() {
+                        Err("the plugins' checks are taking too long: ask again in a while, or ask the user to turn them off".into())
+                    } else if call.action == "data.review" {
+                        self.agent_run(&client, &grants, &call.action, call.params.clone())
+                    } else {
+                        Ok(self.editor.layer().map_or(Value::Null, |l| mapache_validator::to_json(&l.ds, self.editor.issues())))
                     };
                     call.answer(r);
                 }
@@ -2173,8 +2310,10 @@ impl App {
                 }
                 continue;
             }
-            if let Some(work) = self.editor.detached(&call.action, &call.params) {
-                let c = ActionCall::new(call.action.clone(), call.params.clone());
+            let mut call = call;
+            self.give_view(&call.action, &mut call.params);
+            let c = ActionCall::new(call.action.clone(), call.params.clone());
+            if let Some(work) = self.editor.detached_with(&c) {
                 match self.editor.refusal(&c, &grants) {
                     Some(why) => call.answer(Err(why)),
                     None => {
@@ -2194,7 +2333,18 @@ impl App {
                 continue;
             }
             let mark = self.editor.layer().map(|l| (l.uid, l.history.len_done()));
-            let r = self.agent_run(&client, &grants, &call.action, call.params.clone());
+            let r = if call.action == "data.review" && !self.uploading() && self.editor.check_changes() {
+                None
+            } else {
+                Some(self.agent_run(&client, &grants, &call.action, call.params.clone())).filter(|r| !(call.action == "data.validate" && r.is_ok() && self.editor.checking()))
+            };
+            let Some(r) = r else {
+                let of = self.editor.layer().map(|l| (l.uid, l.ds.generation()));
+                if let Some(a) = self.agents.as_mut() {
+                    a.waiting = Some(agent::Waiting::Checks { call, client, grants, of, since: Instant::now() });
+                }
+                break;
+            };
             let big = match (&r, mark) {
                 (Ok(_), Some((uid, n))) => self.editor.layer().filter(|l| l.uid == uid).map(|l| (n, l.history.changed_since(n))).filter(|(_, (count, _))| *count > agent::ASK_ABOVE).map(|(n, (count, name))| (n, count, name.unwrap_or("").to_string())),
                 _ => None,
@@ -2247,6 +2397,15 @@ impl App {
             }
             "view.go_to" => self.go_to(&params),
             _ => self.editor.run_as(&ActionCall::new(action, params), grants, client),
+        }
+    }
+
+    fn give_view(&self, action: &str, params: &mut Value) {
+        if action.starts_with("plugin.") && params.get("bbox").is_none_or(Value::is_null) {
+            if !params.is_object() {
+                *params = json!({});
+            }
+            params["bbox"] = json!(self.map.view_bbox().swne());
         }
     }
 
@@ -2495,6 +2654,17 @@ impl App {
             _ if id.starts_with("app.") || id.starts_with("view.") || id.starts_with("ui.") => true,
             _ if let Some(t) = id.strip_prefix("tool.") => self.tool_applies(t),
             _ => self.editor.check(id).is_ok(),
+        }
+    }
+
+    fn select_under_pointer(&mut self, forward: bool) {
+        if self.map.is_drawing() {
+            return;
+        }
+        let Some(l) = self.editor.layer() else { return };
+        let at = self.map.hover_ll.map(|ll| self.map.to_screen(ll.project()));
+        if let Some(call) = self.under_pointer.next(l, at, forward, |p| self.map.all_at(&l.ds, p)) {
+            self.run(call);
         }
     }
 
@@ -2772,6 +2942,7 @@ impl App {
                 self.view3d.set_layer("buildings", true);
                 self.view3d.show_at(at);
             }
+            "app.next_under_pointer" | "app.previous_under_pointer" => self.select_under_pointer(id == "app.next_under_pointer"),
             "app.building_mode" => {
                 if self.editor.layer().is_none() {
                     self.run(ActionCall::new("file.new", Value::Null));
@@ -2782,6 +2953,12 @@ impl App {
             "ui.show_view" => {
                 self.outliner.tab = outliner::Tab::View;
                 self.show_left = true;
+            }
+            "app.add_style" => {
+                if let Some(path) = crate::file_dialog::FileDialog::new().add_filter(tr("MapCSS style"), &["mapcss", "css", "zip"]).pick_file() {
+                    self.settings_win.said = None;
+                    self.queue_job(Job::StyleFile(style_files::Copy::new(&self.settings.style_layers, path)));
+                }
             }
             "app.open_style" => {
                 if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("MapCSS style"), &["mapcss", "css"]).pick_file() {
@@ -2818,6 +2995,7 @@ impl App {
             repeat_arrows: !s.lanes_one_arrow,
             arrow_every: s.lanes_arrow_every.map_or(lanes_mesh::ARROW_EVERY_M, |m| m.clamp(*settings_ui::LANES_ARROW_EVERY.start(), *settings_ui::LANES_ARROW_EVERY.end())),
             sign_lines: !s.lanes_no_sign_lines,
+            connections: true,
         };
         self.map.lanes_look = look;
         self.map.lanes_scale = map::lanes_scale(&s.lanes_zoom);
@@ -2826,18 +3004,26 @@ impl App {
 
     fn add_start_imagery(&mut self) {
         self.imagery_world();
-        let offered = self.imagery.offered();
-        let find = |id: &str| offered.iter().find(|s| s.id == id).cloned();
-        let start = self.settings.start_imagery();
-        if let Some(src) = start.as_deref().and_then(find) {
-            self.imagery.add(src);
+        for p in self.imagery.restore(&self.start_entries()) {
+            self.warn(p);
         }
+        let set = self.imagery.sets.start().map(|i| &self.imagery.sets.list[i]);
+        let wanted = set.map_or_else(|| self.settings.start_imagery().is_some(), |s| !s.layers.is_empty());
         if self.imagery.layers.is_empty()
-            && (!self.imagery.refused.is_empty() || start.is_some())
-            && let Some(src) = self.editor.server.info().background.and_then(|id| find(&id))
+            && (!self.imagery.refused.is_empty() || wanted)
+            && let Some(src) = self.editor.server.info().background.and_then(|id| self.imagery.offered().into_iter().find(|s| s.id == id))
         {
             self.imagery.add(src);
         }
+    }
+
+    fn start_entries(&self) -> Vec<session::ImageryEntry> {
+        if let Some(i) = self.imagery.sets.start() {
+            return session::imagery_entries(&self.imagery.sets.list[i].layers);
+        }
+        let id = self.settings.start_imagery();
+        let source = self.imagery.offered().into_iter().find(|s| Some(&s.id) == id.as_ref());
+        source.map(|s| session::ImageryEntry { source: s.entry(&self.imagery.keys), name: s.name.clone(), visible: true, opacity: 1.0, offset: [0.0, 0.0], offset_lat: None }).into_iter().collect()
     }
 
     fn forget_closed_layers(&mut self) {
@@ -2867,7 +3053,7 @@ impl App {
     }
 
     fn server_background(&mut self) {
-        if self.settings.start_imagery.is_some() {
+        if self.settings.start_imagery.is_some() || self.imagery.sets.start().is_some() {
             return;
         }
         let defaults: Vec<String> = std::iter::once(mapache_editor::config::DEFAULT_IMAGERY.to_string()).chain(mapache_io::osm_auth::servers().into_iter().filter_map(|s| s.background)).collect();
@@ -3075,6 +3261,9 @@ impl App {
             if self.map.stop_zooming_area() {
                 return;
             }
+            if self.under_pointer.close() {
+                return;
+            }
             if self.last_tool.take().is_some() {
                 return;
             }
@@ -3262,7 +3451,7 @@ impl App {
             Some(l) => {
                 let picked = match l.selection() {
                     [] => String::new(),
-                    [p] => match l.ds.name_or_ref(*p) {
+                    [p] => match props::title(&l.ds, *p) {
                         Some(name) => format!(" | {}: {name}", l.ds.osm_id(*p)),
                         None => format!(" | {}", l.ds.osm_id(*p)),
                     },
@@ -3291,12 +3480,7 @@ impl App {
                 .iter()
                 .map(|r| session::ReferenceEntry { name: r.name.clone(), path: r.path.clone(), visible: r.visible, task_url: r.task.as_ref().map(|t| t.boundary_url()), site: r.task.as_ref().and_then(|t| t.site.clone()) })
                 .collect(),
-            imagery: self
-                .imagery
-                .layers
-                .iter()
-                .map(|l| session::ImageryEntry { source: l.source.entry(&self.imagery.keys), name: l.name.clone(), visible: l.visible, opacity: l.opacity, offset: l.offset })
-                .collect(),
+            imagery: self.imagery.entries(),
             photos: self.photos.layers.iter().filter(|(s, _)| *s != photos::Source::Local).map(|(s, _)| s.name().to_string()).chain(self.photos.local_dirs.iter().map(|d| format!("folder:{}", d.display()))).collect(),
             notes: self.notes.enabled,
             windows: session::Windows {
@@ -3373,7 +3557,7 @@ impl App {
                 problems.push(trf("{name} isn't at {path} any more", &[("name", &r.name), ("path", &r.path.display().to_string())]));
             }
         }
-        problems.extend(self.restore_imagery(&file.imagery));
+        problems.extend(self.imagery.restore(&file.imagery));
         for p in &file.photos {
             match p.as_str() {
                 "Panoramax" => self.run_app_command("app.add_panoramax"),
@@ -3450,12 +3634,7 @@ impl App {
             files.extend(self.editor.layers().iter().filter_map(|l| l.path.clone()));
             files.extend(self.editor.references().iter().map(|r| r.path.clone()));
         }
-        let imagery = self
-            .imagery
-            .layers
-            .iter()
-            .filter_map(|l| serde_json::to_value(session::ImageryEntry { source: l.source.entry(&self.imagery.keys), name: l.name.clone(), visible: l.visible, opacity: l.opacity, offset: l.offset }).ok())
-            .collect();
+        let imagery = session::imagery_values(&self.imagery.entries());
         let downloads = if self.session_path.is_some() { Vec::new() } else { self.session_downloads.clone() };
         mapache_editor::config::LastWork { files, downloads, imagery, view: Some((center.lat(), center.lon(), self.map.scale)), server: self.editor.server.key() }
     }
@@ -3464,9 +3643,8 @@ impl App {
         let key = self.editor.server.key();
         let Some(w) = self.settings.last_work.clone().filter(|w| mapache_editor::config::of_server(&w.server, &key)) else { return };
         if !w.imagery.is_empty() && !w.files.iter().any(|f| is_session(f)) {
-            let entries: Vec<session::ImageryEntry> = w.imagery.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect();
             self.imagery.layers.clear();
-            for p in self.restore_imagery(&entries) {
+            for p in self.imagery.restore(&session::imagery_entries(&w.imagery)) {
                 self.warn(p);
             }
         }
@@ -3484,25 +3662,6 @@ impl App {
             self.set_view(lat, lon, scale);
             self.zoom_pending = false;
         }
-    }
-
-    fn restore_imagery(&mut self, entries: &[session::ImageryEntry]) -> Vec<String> {
-        let mut problems = Vec::new();
-        for e in entries {
-            match imagery::Source::from_entry(&e.source, &self.imagery.keys) {
-                Ok(src) => {
-                    self.imagery.add(std::sync::Arc::new(src));
-                    if let Some(l) = self.imagery.layers.last_mut() {
-                        l.name = e.name.clone();
-                        l.visible = e.visible;
-                        l.opacity = e.opacity;
-                        l.offset = e.offset;
-                    }
-                }
-                Err(err) => problems.push(err),
-            }
-        }
-        problems
     }
 
     fn ask_updates(&mut self, ctx: &egui::Context) {
@@ -3609,6 +3768,7 @@ impl App {
         self.imagery = imagery::Imagery::new(self.ctx.clone());
         self.imagery.keys = self.settings.imagery_keys.clone();
         self.imagery.custom = self.settings.custom_imagery.clone();
+        self.imagery.sets = imagery_sets::Sets::new(self.settings.imagery_sets.clone());
         self.imagery.saved_offsets = self.settings.saved_offsets.clone();
         self.add_start_imagery();
         self.preview = None;
@@ -3648,6 +3808,58 @@ impl App {
         }
     }
 
+    fn plugins_out(&mut self, out: plugins_ui::Out) {
+        use plugins_ui::Out;
+        self.settings_win.said = None;
+        let done = match out {
+            Out::Choose => {
+                if let Some(folder) = crate::file_dialog::FileDialog::new().set_title(tr("The plugin's folder")).pick_folder() {
+                    self.ask_plugin(&folder);
+                }
+                return;
+            }
+            Out::Refuse => {
+                self.plugin_asked = None;
+                return;
+            }
+            Out::Accept => match self.plugin_asked.take() {
+                Some(c) => self.plugins.add(&mut self.editor, c).map_err(|e| trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+                None => return,
+            },
+            Out::SetOn(id, on) => self.plugins.set_on(&mut self.editor, &id, on),
+            Out::SetFollow(id, on) => self.plugins.set_follow(&mut self.editor, &id, on),
+            Out::Remove(id) => self.plugins.remove(&mut self.editor, &id),
+        };
+        if let Err(e) = done {
+            self.settings_win.say("plugins", i18n::tr_msg(&e));
+        }
+        self.tools_changed();
+    }
+
+    fn ask_plugin(&mut self, folder: &std::path::Path) {
+        match mapache_plugins::Candidate::read(folder, i18n::current()) {
+            Ok(c) => self.plugin_asked = Some(c),
+            Err(e) => self.settings_win.say("plugins", trf("It can't be added: {why}", &[("why", &i18n::tr_msg(&e))])),
+        }
+    }
+
+    fn follow_plugins(&mut self, ctx: &egui::Context) {
+        if !self.plugins.following() {
+            return;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        let loaded = self.plugins.follow(&mut self.editor);
+        if !loaded.is_empty() {
+            self.tools_changed();
+            self.set_status(trf("{plugin} loaded again", &[("plugin", &loaded.join(", "))]));
+        }
+    }
+
+    fn tools_changed(&mut self) {
+        self.keys = keymap::Keymap::new(&self.editor, self.settings.keymap.clone(), &self.settings.keymap_preset);
+        self.apply_keys();
+    }
+
     fn set_module(&mut self, id: String, on: bool) {
         match self.editor.set_module_enabled(&id, on) {
             Ok(()) => {
@@ -3667,8 +3879,7 @@ impl App {
                     self.download_from = None;
                     self.server_background();
                 }
-                self.keys = keymap::Keymap::new(&self.editor, self.settings.keymap.clone(), &self.settings.keymap_preset);
-                self.apply_keys();
+                self.tools_changed();
             }
             Err(e) => self.warn(e),
         }
@@ -4078,6 +4289,17 @@ impl eframe::App for App {
         log::closed();
     }
 
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let hidden = ctx.input(|i| i.viewport().visible() == Some(false));
+        if !hidden {
+            return;
+        }
+        let waiting = self.agents.as_mut().is_some_and(agent::Agents::is_waiting) || self.remote.as_mut().is_some_and(remote::Remote::is_waiting);
+        if waiting || self.loading.is_some() || !self.open_queue.is_empty() || !self.fetching.is_empty() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         graphics::frame_drawn(&ctx);
@@ -4112,7 +4334,7 @@ impl eframe::App for App {
                 self.open_file(path);
             }
         }
-        let remote_cmds = self.remote.as_ref().map(|r| r.take()).unwrap_or_default();
+        let remote_cmds = self.remote.as_mut().map(|r| r.take()).unwrap_or_default();
         for c in remote_cmds {
             if c.needs_consent().is_some() {
                 self.remote_pending.push(c);
@@ -4160,6 +4382,9 @@ impl eframe::App for App {
             }
             if let Some((way, dir, i)) = self.debug.lane_pick.take() {
                 lanes_ui::set_picked(ui.ctx(), &way, Some((dir, i)));
+            }
+            if let Some((node, way, lane)) = self.debug.connection_pick.take() {
+                connections_ui::set_picked(ui.ctx(), &node, connections_ui::Pick { way, lane: lane.map(mapache_mod_lanes::connectivity::LaneId::N) });
             }
             if let Some([a, b, c, d]) = self.debug.area {
                 let (p, q) = (mapache_core::geo::project(a, b), mapache_core::geo::project(c, d));
@@ -4239,8 +4464,13 @@ impl eframe::App for App {
         self.poll_brands(&ctx);
         self.poll_pack_install();
         self.follow_pack_files(&ctx);
+        self.follow_plugins(&ctx);
+        self.follow_style_files(&ctx);
         self.keep_default_packs(&ctx);
         self.poll_wikidata_facts();
+        self.editor.poll_checks();
+        self.outliner.plugin_lists.offers = self.plugins.actions().into_iter().map(|(spec, plugin)| plugin_lists::Offer { spec, plugin }).collect();
+        self.outliner.plugin_lists.poll();
         self.map.loading = self.loading.is_some();
         self.refresh_upload(&ctx);
         #[cfg(target_os = "macos")]
@@ -4532,7 +4762,6 @@ impl eframe::App for App {
                 self.map.rating = self.outliner.rating.clone();
                 self.outliner.show_lanes = self.map.show_lanes;
                 self.outliner.show_zebras = self.map.show_zebras;
-                self.outliner.earth = self.editor.server.on_earth();
                 self.outliner.lanes_opacity = self.settings.lanes_opacity();
                 let me = self.account().map(|a| a.user.clone());
                 let overlays = outliner::Overlays { photos: &mut self.photos, notes: &mut self.notes, scale: self.map.scale, notes_server: tr(&self.settings.server().name).to_string(), me };
@@ -4699,6 +4928,9 @@ impl eframe::App for App {
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
             if self.map.highlight.is_empty() && self.show_left {
                 self.map.highlight = self.outliner.hover.clone();
+            }
+            if self.map.highlight.is_empty() {
+                self.map.highlight.clone_from(&self.under_pointer.hover);
             }
             if self.map.highlight.is_empty() {
                 self.map.highlight.clone_from(&self.recent.hover);
@@ -4872,7 +5104,7 @@ impl eframe::App for App {
                 [id] => self
                     .editor
                     .layer()
-                    .and_then(|l| l.ds.find(*id).map(|p| l.ds.label(p)))
+                    .and_then(|l| l.ds.find(*id).map(|p| props::called(&l.ds, p)))
                     .unwrap_or_else(|| id.to_string()),
                 ids => trn("{n} object", "{n} objects", ids.len()),
             };
@@ -5104,6 +5336,14 @@ impl eframe::App for App {
         }
         if self.map.radial_at.is_none() {
             self.radial_shown = None;
+        }
+
+        if std::mem::take(&mut self.map.next_asked) {
+            self.select_under_pointer(true);
+        }
+        if self.under_pointer.is_open() {
+            let view = radial::Shown { selection: self.editor.selection().to_vec(), center: self.map.center, scale: self.map.scale };
+            calls.extend(self.under_pointer.ui(&ctx, &self.editor, self.map.rect, view));
         }
 
         if let Some(l) = &self.loading {
@@ -5378,6 +5618,7 @@ impl eframe::App for App {
         if std::mem::take(&mut self.imagery.settings_changed) {
             self.settings.custom_imagery = self.imagery.custom.clone();
             self.settings.saved_offsets = self.imagery.saved_offsets.clone();
+            self.settings.imagery_sets = self.imagery.sets.list.clone();
             self.save_settings();
         }
         if let Ok(id) = std::env::var("MAPACHE_IMAGERY_ID") {
@@ -5396,6 +5637,8 @@ impl eframe::App for App {
             let server = self.settings.server();
             let st = settings_ui::State {
                 editor: &self.editor,
+                plugins: &self.plugins,
+                plugin_asked: self.plugin_asked.as_ref(),
                 icon_rules: &self.settings.icon_rules,
                 style_layers: &self.settings.style_layers,
                 style_stats: &self.style_stats,
@@ -5444,7 +5687,10 @@ impl eframe::App for App {
                 overpass: &self.settings.overpass,
                 overpass_fallback: !self.settings.overpass_no_fallback,
                 start_imagery: self.settings.start_imagery(),
+                start_imagery_chosen: self.settings.start_imagery.is_some() || self.imagery.sets.start().is_some(),
                 imagery_offered: self.imagery.offered(),
+                imagery_sets: &self.imagery.sets,
+                imagery_shown: !self.imagery.layers.is_empty(),
                 start_layer: !self.settings.start_layer_off,
                 start_window: !self.settings.start_window_off,
                 imagery_keys: &self.settings.imagery_keys,
@@ -5657,11 +5903,12 @@ impl eframe::App for App {
                         self.mode_change = Some(ModeChange { to: "dev".into(), confirmed: false, then_off: Some(id), then_link: None });
                     }
                     settings_ui::Out::SetModule(id, on) => self.set_module(id, on),
+                    settings_ui::Out::Plugins(out) => self.plugins_out(out),
                     settings_ui::Out::SetLanguage(lang) => {
                         i18n::set(lang);
                         self.editor.set_language(lang);
                         self.settings.language = lang.to_string();
-                        self.apply_keys();
+                        self.tools_changed();
                         self.update_title();
                     }
                     settings_ui::Out::SetStartWindow(on) => {
@@ -5674,7 +5921,31 @@ impl eframe::App for App {
                     }
                     settings_ui::Out::SetStartImagery(id) => {
                         self.settings.start_imagery = Some(id.unwrap_or_default());
-                        self.save_settings();
+                        self.imagery.sets.set_start(None);
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithDefault => {
+                        self.settings.start_imagery = None;
+                        self.imagery.sets.set_start(None);
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithSet(i) => {
+                        self.imagery.sets.set_start(Some(i));
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::StartWithShown => {
+                        let shown = self.imagery.entries();
+                        let sets = &mut self.imagery.sets;
+                        let name = sets.start().map_or_else(|| tr("At start").to_string(), |i| sets.list[i].name.clone());
+                        let i = sets.save(&name, &shown);
+                        sets.set_start(Some(i));
+                        self.imagery.settings_changed = true;
+                    }
+                    settings_ui::Out::SetSetLayers(i, layers) => {
+                        if let Some(s) = self.imagery.sets.list.get_mut(i) {
+                            s.layers = session::imagery_values(&layers);
+                            self.imagery.settings_changed = true;
+                        }
                     }
                     settings_ui::Out::SetImageryKey(provider, key) => {
                         if key.is_empty() {
@@ -5955,6 +6226,8 @@ fn number_step(min: f64, max: f64) -> f64 {
     10f64.powf(((max - min) / 100.0).max(0.1).log10().floor())
 }
 
+const SLOW_TOOL: std::time::Duration = std::time::Duration::from_millis(60);
+
 struct LastTool {
     id: String,
     params: Value,
@@ -5965,6 +6238,8 @@ struct LastTool {
     version: u64,
     at: Option<egui::Pos2>,
     applied: bool,
+    slow: bool,
+    waiting: bool,
 }
 
 impl LastTool {
@@ -6027,7 +6302,7 @@ mod another_selection_tests {
         let c = Prim::Node(b.node(0.0, 0.001, &[]));
         let mut l = mapache_editor::Layer::new("data", b.done(), None);
         l.select(vec![a]);
-        let last = LastTool { id: "extend".into(), params: Value::Null, limits: Vec::new(), selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true };
+        let last = LastTool { id: "extend".into(), params: Value::Null, limits: Vec::new(), selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None, applied: true, slow: false, waiting: false };
         assert!(last.current(&l));
         l.select(vec![a]);
         assert!(last.current(&l), "the same selection");

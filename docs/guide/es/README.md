@@ -17,6 +17,8 @@
   propias.
 - [Módulos](modules/README.md). Carriles, aceras, edificios, vista 3D y más.
   Cada uno está desactivado hasta que lo actives.
+- [Complementos](plugins.md). Herramientas, comprobaciones y acciones hechas
+  por otras personas, y cómo hacer las tuyas (experimental).
 - [Control remoto](remote-control.md). Abre en Mapache los enlaces «Editar
   en JOSM» y las tareas del Tasking Manager.
 - [Automatización](automation.md). Los agentes de IA (MCP), las listas de

@@ -276,6 +276,7 @@ impl Scene {
             let only_zoom = Arc::ptr_eq(&self.look.style, &look.style)
                 && Arc::ptr_eq(&self.look.filters, &look.filters)
                 && self.look.highlight_new == look.highlight_new
+                && self.look.painted.is_some() == look.painted.is_some()
                 && look.style.same_drawing(self.look.zoom, look.zoom);
             self.look = look.clone();
             if !only_zoom {
@@ -483,7 +484,11 @@ fn prep_way(ds: &DataSet, look: &Look, filtering: bool, i: u32) -> Option<WayPre
             fills.push((r, fill, layer.min(LAYERS - 1)));
         }
     }
-    Some(WayPrep { vis, fills, look: look.style.way_at(ds, Prim::Way(w), look.zoom) })
+    let mut line = look.style.way_at(ds, Prim::Way(w), look.zoom);
+    if mapache_core::filter::is_bridge(ds, Prim::Way(w)) && look.painted.is_some_and(|painted| painted(ds, w)) {
+        line = line.map(crate::mapcss::WayLook::unedged);
+    }
+    Some(WayPrep { vis, fills, look: line })
 }
 
 fn build_segs(ds: &DataSet, look: &Look, origin: EastNorth, ways: &[u32]) -> SegChunk {
@@ -913,5 +918,22 @@ mod zoom_tests {
         assert_eq!(s.look().zoom, Some(14));
         s.set_look(&ds, &at(15));
         assert!(s.pending() > 0, "red from 15");
+    }
+
+    #[test]
+    fn a_bridge_painted_with_its_lanes_has_no_edge() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let ends = [b.point(0.0, 0.0), b.point(0.0, 0.001)];
+        b.way(&ends, &[("highway", "residential"), ("bridge", "yes"), ("lanes", "2")]);
+        b.way(&ends, &[("highway", "path"), ("bridge", "yes")]);
+        let ds = b.done();
+        let lines = |s: &mut Scene| s.build_all_parallel(&ds).segs.iter().map(|(_, c)| c.segs.len()).sum::<usize>();
+        let plain = Look { zoom: Some(18), ..Look::default() };
+        let mut s = Scene::new(&ds, plain.clone());
+        assert_eq!(lines(&mut s), 6, "each its line, its edge and the gap");
+        s.set_look(&ds, &Look { painted: Some(|ds, w| ds.tag(Prim::Way(w), "lanes").is_some()), ..plain.clone() });
+        assert_eq!(lines(&mut s), 4, "the road only its line");
+        s.set_look(&ds, &plain);
+        assert_eq!(lines(&mut s), 6);
     }
 }

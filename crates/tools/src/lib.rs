@@ -2,6 +2,7 @@ mod aim;
 pub mod edit;
 mod geometry;
 pub mod members;
+pub mod proposal;
 mod relations;
 mod route_points;
 pub mod topology;
@@ -82,6 +83,9 @@ pub trait Tool: Send + Sync {
     fn info(&self) -> ToolInfo;
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String>;
     fn run(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String>;
+    fn preview(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String> {
+        self.run(ds, sel, params)
+    }
     fn limits(&self, _ds: &DataSet, _sel: &[Prim], _params: &Value) -> Vec<(&'static str, f64)> {
         Vec::new()
     }
@@ -158,6 +162,7 @@ pub fn builtin() -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(edit::Delete),
         Box::new(edit::Purge),
+        Box::new(edit::DropDeleted),
         Box::new(edit::MergeInto),
         Box::new(edit::Duplicate),
         Box::new(edit::ExtractPoint),

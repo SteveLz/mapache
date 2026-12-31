@@ -39,7 +39,9 @@ impl Tool for SetLanes {
             return Err("Only roads have this, not cycle paths".into());
         }
         let value = params.get("value").and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
-        let dir = match (l.oneway, params.get("direction").and_then(Value::as_str).unwrap_or("forward")) {
+        let contraflow = l.has_contraflow();
+        let one_way = if contraflow { 0 } else { l.oneway };
+        let dir = match (one_way, params.get("direction").and_then(Value::as_str).unwrap_or(if l.oneway < 0 { "backward" } else { "forward" })) {
             (1, "forward" | "backward") => "forward",
             (-1, "forward" | "backward") => "backward",
             (_, d @ ("forward" | "backward" | "both_ways")) => d,
@@ -127,6 +129,9 @@ impl Tool for SetLanes {
             "bus" => {
                 if dir == "both_ways" {
                     return Err("Bus lanes go forward or backward".into());
+                }
+                if l.bus_road {
+                    return Err("The whole road is only for buses: change the road's access instead".into());
                 }
                 let i = mapache_tools::u64_param(params, "lane")? as usize;
                 let lane = l.dir_mut(dir).get_mut(i).ok_or_else(|| format!("no lane {i}"))?;
@@ -294,7 +299,11 @@ impl Tool for SetLanes {
             k => return Err(format!("unknown key {k}")),
         }
         l.tagged = true;
-        let changes = tags::write(ds, w, &l);
+        let mut changes = tags::write(ds, w, &l);
+        if contraflow && !l.has_contraflow() {
+            let placement = l.placement.filter(|pl| pl.lane < l.dir(pl.dir).len());
+            changes.extend(tags::write_placement(ds, w, &l, placement));
+        }
         Ok(lanes_output(ds, w, &changes))
     }
 }
@@ -873,6 +882,33 @@ mod tests {
     }
 
     #[test]
+    fn a_contraflow_lane_is_edited_as_itself() {
+        let mytnaya = [("highway", "secondary"), ("oneway", "yes"), ("oneway:psv", "no"), ("lanes", "4"), ("lanes:forward", "3"), ("lanes:psv:backward", "1"), ("psv:lanes:backward", "designated"), ("turn:lanes:forward", "left|left;through|through")];
+        let (mut ds, w) = road(&mytnaya);
+        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "turns", "lane": 0, "value": "right" })).unwrap();
+        assert_eq!(
+            lane_tags(&ds, w),
+            ["lanes:backward=1", "lanes:forward=3", "lanes:psv:backward=1", "lanes=4", "psv:lanes:backward=designated", "turn:lanes:backward=right", "turn:lanes:forward=left|left;through|through"]
+        );
+        for (direction, lane, key) in [("backward", 0, "placement:backward"), ("forward", 0, "placement:forward")] {
+            set(&mut ds, json!({ "way": "w100", "direction": direction, "key": "placement", "lane": lane, "value": "left_of" })).unwrap();
+            let placed: Vec<_> = ds.tag_pairs(Prim::Way(w)).filter(|(k, _)| k.starts_with("placement")).collect();
+            assert_eq!(placed, [(key, "left_of:1")]);
+            assert_eq!(tags::read(&ds, w).placement, Some(tags::Placement { dir: direction, lane: 0, at: -1 }));
+        }
+        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "count", "value": "0" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=3", "turn:lanes=left|left;through|through"]);
+        assert!(!tags::contraflow(&ds, w));
+        assert_eq!((ds.tag(Prim::Way(w), "placement"), ds.tag(Prim::Way(w), "placement:forward")), (Some("left_of:1"), None));
+        let (ds, w) = road(&[&mytnaya[..], &[("placement", "right_of:2")]].concat());
+        assert_eq!(tags::read(&ds, w).placement, Some(tags::Placement { dir: "forward", lane: 1, at: 1 }));
+        let (mut ds, w) = road(&[("highway", "primary"), ("lanes", "3"), ("lanes:forward", "2"), ("lanes:backward", "1"), ("lanes:bus:backward", "1")]);
+        set(&mut ds, json!({ "way": "w100", "key": "oneway", "value": "yes" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=3"]);
+        assert!(!tags::contraflow(&ds, w));
+    }
+
+    #[test]
     fn a_contraflow_bus_lane_stays() {
         let (mut ds, w) = road(&[
             ("highway", "primary"),
@@ -904,6 +940,21 @@ mod tests {
         assert_eq!(tags::read(&ds, w).forward[1].width, "3.5");
         set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
         assert_eq!(lane_tags(&ds, w), ["lanes=2", "width:lanes=3|3.5"]);
+    }
+
+    #[test]
+    fn a_road_only_for_buses_isnt_said_lane_by_lane() {
+        let madrid = [("highway", "primary"), ("oneway", "yes"), ("lanes", "1"), ("access", "no"), ("psv", "designated")];
+        let (mut ds, w) = road(&madrid);
+        for value in ["yes", "no"] {
+            assert!(set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 0, "value": value })).unwrap_err().contains("only for buses"));
+        }
+        set(&mut ds, json!({ "way": "w100", "key": "turns", "lane": 0, "value": "left" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "3.5" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "2" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=left|none", "width:lanes=3.5|"]);
+        let l = tags::read(&ds, w);
+        assert!(l.bus_road && l.forward.iter().all(|x| l.is_bus_lane(x)));
     }
 
     #[test]

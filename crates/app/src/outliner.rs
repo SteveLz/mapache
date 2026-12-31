@@ -75,6 +75,7 @@ pub(crate) const QUICK_FILTERS: &[(&str, &str, &str, bool)] = &[
 ];
 
 pub struct Outliner {
+    pub plugin_lists: crate::plugin_lists::Lists,
     levels: Option<((u64, u64), Vec<i32>)>,
     row_editable: bool,
     row_check: Option<String>,
@@ -92,7 +93,6 @@ pub struct Outliner {
     pub color_sidewalks: bool,
     pub show_lanes: bool,
     pub show_zebras: bool,
-    pub earth: bool,
     pub lanes_opacity: u8,
     pub lanes_opacity_changed: bool,
     pub lanes_opacity_done: bool,
@@ -181,6 +181,7 @@ struct RelRow {
 impl Default for Outliner {
     fn default() -> Self {
         Outliner {
+            plugin_lists: Default::default(),
             levels: None,
             row_editable: false,
             row_check: None,
@@ -201,7 +202,6 @@ impl Default for Outliner {
             color_sidewalks: false,
             show_lanes: true,
             show_zebras: true,
-            earth: true,
             lanes_opacity: mapache_editor::config::LANES_OPACITY,
             lanes_opacity_changed: false,
             lanes_opacity_done: false,
@@ -346,7 +346,7 @@ impl Outliner {
         match self.tab {
             Tab::Layers => self.layers_tab(ui, editor, imagery, overlays, &mut calls, &mut cmds),
             Tab::View => self.view_tab(ui, editor, &mut calls, &mut cmds),
-            Tab::Issues => issues_tab(ui, editor, &mut calls, &mut cmds),
+            Tab::Issues => issues_tab(ui, editor, &mut self.plugin_lists, &mut calls, &mut cmds),
             Tab::History => {
                 let o = crate::history_list::ui(ui, editor, &mut calls);
                 if !o.hover.is_empty() {
@@ -794,62 +794,21 @@ impl Outliner {
                     }
                 }
             }
-            let n = imagery.layers.len();
             let mut delete = None;
-            let mut add_custom = None;
             let mut ask_offsets = None;
             let mut drag_imagery = None;
             let mut reorder = None;
             let imagery_n = imagery.layers.len();
-            if section_header(ui, "imagery", tr("Imagery"), tr("Add imagery"), Some(imagery_n), |ui| {
-                if !self.earth {
-                    ui.label(crate::theme::hint(tr("Imagery of real places isn't offered, because this map's places aren't on Earth.")));
-                }
-                for s in imagery.offered() {
-                    if ui.button(icons::with("image", &s.name)).clicked() {
-                        imagery.add(s);
-                        ui.close();
-                    }
-                }
-                let (mut forget, mut edit) = (None, None);
-                for (i, c) in imagery.custom.iter().enumerate() {
-                    ui.horizontal(|ui| {
-                        if ui.button(icons::with("image", &c.name)).on_hover_text(&c.url).clicked() {
-                            add_custom = Some(i);
-                        }
-                        if crate::theme::icon_button(ui, "pencil").on_hover_text(tr("Edit this imagery")).clicked() {
-                            edit = Some(i);
-                        }
-                        if crate::theme::icon_button(ui, "trash-2").on_hover_text(tr("Forget this imagery")).clicked() {
-                            forget = Some(i);
-                        }
-                    });
-                }
-                if let Some(i) = forget {
-                    imagery.forget_custom(i);
-                }
-                if let Some(i) = edit {
-                    imagery.edit_custom(i);
-                    ui.close();
-                }
-                if add_custom.is_some() {
-                    ui.close();
-                }
-                ui.separator();
-                if ui
-                    .add_enabled(self.earth, egui::Button::new(icons::with("library", tr("Imagery for this area…"))))
-                    .on_hover_text(tr("Aerial photos and maps from the editor-layer-index"))
-                    .on_disabled_hover_text(tr("Aerial photos and maps are of real places, and this map's places aren't on Earth"))
-                    .clicked()
-                {
+            let open = crate::theme::collapsible_with(ui, "layers.imagery", tr("Imagery"), Some(imagery_n), true, |ui| {
+                if ui.add(add_button()).on_hover_text(tr("Add imagery")).clicked() {
                     imagery.browser.open = true;
-                    ui.close();
                 }
-                if ui.button(icons::with("link", tr("From an address…"))).on_hover_text(tr("Tiles or a WMS of your own, by their address")).clicked() {
-                    imagery.address.open = true;
-                    ui.close();
+                if crate::imagery_sets::menu(ui, imagery) {
+                    self.offset_open = None;
                 }
-            }) {
+            });
+            let n = imagery.layers.len();
+            if open {
                 for i in (0..n).rev() {
                     let (name, visible, mut opacity) = {
                         let l = &imagery.layers[i];
@@ -884,12 +843,12 @@ impl Outliner {
                             if ui.add(egui::Button::new(icons::icon("move")).selected(moving)).on_hover_text(tip).clicked() {
                                 drag_imagery = Some((i, !moving));
                             }
-                            let width = crate::theme::Number::<f64>::width_for(ui, "-888.88 m N");
+                            let width = crate::theme::Number::<f64>::width_for(ui, "-888888.88 m N");
                             let range = -imagery::MAX_OFFSET..=imagery::MAX_OFFSET;
                             ui.add(crate::theme::Number::new(&mut l.offset[0]).step(0.1).speed(0.1).suffix(" m E").range(range.clone()).formatter(|m, _| imagery::offset_text(m)).width(width));
                             ui.add(crate::theme::Number::new(&mut l.offset[1]).step(0.1).speed(0.1).suffix(" m N").range(range).formatter(|m, _| imagery::offset_text(m)).width(width));
                             if crate::theme::icon_button_if(ui, l.offset != [0.0, 0.0], "rotate-ccw").on_hover_text(tr("No offset")).clicked() {
-                                l.offset = [0.0, 0.0];
+                                l.clear_offset();
                             }
                             if imagery::saved_offsets_menu(ui, l, &mut imagery.saved_offsets, &mut self.offset_name, imagery.view_center) {
                                 imagery.settings_changed = true;
@@ -929,10 +888,6 @@ impl Outliner {
             }
             if let Some(i) = ask_offsets {
                 imagery.ask_offsets(i, ui.ctx());
-            }
-            if let Some(c) = add_custom.and_then(|i| imagery.custom.get(i)) {
-                let s = std::sync::Arc::new(imagery::Source::custom(c));
-                imagery.add(s);
             }
 
             let Overlays { photos, notes, scale, notes_server, me } = overlays;
@@ -1113,9 +1068,9 @@ impl Outliner {
                 .map(|r| {
                     let p = mapache_core::Prim::Relation(r);
                     let kind = crate::props::relation_kind(editor, ds, p);
-                    let name = ds.label(p);
+                    let name = crate::props::called(ds, p);
                     let icon = icons::relation(ds, p);
-                    let key = format!("{name} {kind}");
+                    let key = format!("{name} {kind} {}", crate::props::superroute_word(ds, r));
                     let missing = ds.members_to_download(r).0.len();
                     RelRow { rel: r, icon, name, kind, key, missing }
                 })
@@ -1180,6 +1135,7 @@ impl Outliner {
             });
         }
         let q = crate::i18n::Search::new(&self.rels_filter);
+        let found = |i: usize| q.finds(&rows[i].key) || q.finds_id(&ds.osm_id(mapache_core::Prim::Relation(rows[i].rel)).to_string());
         let mut shown: Vec<Shown> = Vec::new();
         let tree_from = |shown: &mut Vec<Shown>, starts: &[usize], top: usize| {
             let mut stack: Vec<(usize, usize, Vec<usize>)> = starts.iter().rev().map(|&i| (i, top, Vec::new())).collect();
@@ -1205,13 +1161,13 @@ impl Outliner {
                     }
                 }
             }
-            (false, true) => shown.extend((0..rows.len()).filter(|&i| q.finds(&rows[i].key)).map(|i| Shown::Rel(i, 0, false, false))),
+            (false, true) => shown.extend((0..rows.len()).filter(|&i| found(i)).map(|i| Shown::Rel(i, 0, false, false))),
             (false, false) => {
                 for (g, group) in tree.groups.iter().enumerate() {
-                    let found: Vec<usize> = group.rows.iter().copied().filter(|&i| q.finds(&rows[i].key)).collect();
-                    if !found.is_empty() {
-                        shown.push(Shown::Kind(g, found.len(), None));
-                        shown.extend(found.into_iter().map(|i| Shown::Rel(i, 1, false, false)));
+                    let matches: Vec<usize> = group.rows.iter().copied().filter(|&i| found(i)).collect();
+                    if !matches.is_empty() {
+                        shown.push(Shown::Kind(g, matches.len(), None));
+                        shown.extend(matches.into_iter().map(|i| Shown::Rel(i, 1, false, false)));
                     }
                 }
             }
@@ -1308,11 +1264,11 @@ impl Outliner {
             let font = egui::TextStyle::Body.resolve(child.style());
             job.append(&row.name, 0.0, egui::TextFormat::simple(font.clone(), child.visuals().text_color()));
             job.append(&row.kind, 6.0, egui::TextFormat::simple(font, child.visuals().weak_text_color()));
-            child.add(egui::Label::new(job).truncate().selectable(false));
+            child.add(egui::Label::new(job).truncate().show_tooltip_when_elided(false).selectable(false));
             if resp.hovered() && active {
                 hover = Some(p);
             }
-            let resp = resp.on_hover_text(format!("{} · {}\n{}", row.name, row.kind, tr("Click: select · double-click: select and frame")));
+            let resp = resp.on_hover_text(format!("{} · {}\n{id}\n{}", row.name, row.kind, tr("Click: select · double-click: select and frame")));
             if let Some(c) = crate::object_menu::show(&resp, ds, &web, p) {
                 if !active {
                     calls.push(ActionCall::new("layer.activate", json!({ "index": index })));
@@ -1493,23 +1449,37 @@ impl Outliner {
     }
 }
 
+fn add_button() -> egui::Button<'static> {
+    egui::Button::new(RichText::new(icons::icon("plus")).size(crate::theme::size::ROW_ICON)).frame(false)
+}
+
 fn section_header(ui: &mut egui::Ui, id: &str, title: &str, add_tip: &str, count: Option<usize>, add: impl FnOnce(&mut egui::Ui)) -> bool {
     crate::theme::collapsible_with(ui, &format!("layers.{id}"), title, count, true, |ui| {
-        let button = egui::Button::new(RichText::new(icons::icon("plus")).size(crate::theme::size::ROW_ICON)).frame(false);
-        crate::ui::menu_with(ui, button, false, add).response.on_hover_text(add_tip);
+        crate::ui::menu_with(ui, add_button(), false, add).response.on_hover_text(add_tip);
     })
 }
 
-fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
-    crate::theme::panel_title(ui, tr("Issues"), |_| {});
+fn issues_tab(ui: &mut egui::Ui, editor: &Editor, plugin_lists: &mut crate::plugin_lists::Lists, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
+    crate::theme::panel_title(ui, tr("Issues"), |ui| {
+        crate::theme::info(ui, tr("Problems in what you created or changed, and in the relations that contain it. Analysis checks all the loaded data."));
+    });
     let packs = mapache_packs::manage::enabled();
     let n: usize = packs.iter().map(|c| c.pack.rules.len() + c.pack.mapcss.iter().map(|m| m.rules.len()).sum::<usize>()).sum();
     ui.label(crate::theme::hint(if n == 0 { tr("Built-in checks").to_string() } else { crate::i18n::trn("Built-in + {n} rule of the packs", "Built-in + {n} rules of the packs", n) }));
+    plugin_lists.ui(ui, editor, calls);
     let Some(l) = editor.layer() else {
         crate::ui::empty_state(ui, tr("No data"));
         return;
     };
     let issues = editor.issues();
+    if let Some(t) = editor.checking_for() {
+        let soon = std::time::Duration::from_millis(500);
+        if t >= soon {
+            ui.label(crate::theme::hint(tr("Plugins are still checking…")));
+        } else {
+            ui.ctx().request_repaint_after(soon - t);
+        }
+    }
     let ignored_line = |ui: &mut egui::Ui, calls: &mut Vec<ActionCall>| {
         if editor.ignored.is_empty() {
             return;
@@ -1537,7 +1507,7 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
     .filter(|(s, _)| count(*s) > 0)
     .map(|(_, text)| text)
     .collect();
-    ui.label(crate::theme::hint(parts.join(" · ")));
+    ui.label(crate::theme::hint(trf("{count} in your changes", &[("count", &parts.join(" · "))])));
     ignored_line(ui, calls);
     ui.add_space(crate::theme::space::S);
     let selected = l.selection();
@@ -1546,7 +1516,7 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
         Pack(String),
     }
     enum Entry {
-        Head { id: String, title: String, source: Option<String>, idxs: Vec<usize>, group: Group },
+        Head { id: String, title: String, source: Option<String>, plugin: bool, idxs: Vec<usize>, group: Group },
         Row(usize),
         Loose(usize),
     }
@@ -1576,12 +1546,12 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             continue;
         }
         let rows = idxs.iter().map(|&i| Entry::Row(i)).collect::<Vec<_>>();
-        order.push(Entry::Head { id: format!("issues.kind.{code}.{message}"), title: crate::i18n::tr_msg(message), source: source_of(code), idxs, group: Group::Kind });
+        order.push(Entry::Head { id: format!("issues.kind.{code}.{message}"), title: if mapache_validator::plugin_of(code).is_some() { message.to_string() } else { crate::i18n::tr_msg(message) }, source: source_of(code), plugin: mapache_validator::plugin_of(code).is_some(), idxs, group: Group::Kind });
         order.extend(rows);
     }
     for (pack, idxs) in packs {
         let rows = idxs.iter().map(|&i| Entry::Row(i)).collect::<Vec<_>>();
-        order.push(Entry::Head { id: format!("issues.pack.{pack}"), title: pack.clone(), source: None, idxs, group: Group::Pack(pack) });
+        order.push(Entry::Head { id: format!("issues.pack.{pack}"), title: pack.clone(), source: None, plugin: false, idxs, group: Group::Pack(pack) });
         order.extend(rows);
     }
     crate::theme::scroll(ui, |ui| {
@@ -1589,16 +1559,20 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
         let mut open = true;
         for entry in order {
             let idx = match entry {
-                Entry::Head { id, title, source, idxs, group: g } => {
+                Entry::Head { id, title, source, plugin, idxs, group: g } => {
                     let packed = matches!(g, Group::Pack(_));
                     open = crate::theme::collapsible_with(ui, &id, title, Some(idxs.len()), packed, |ui| {
                         if crate::theme::icon_button(ui, "scan").on_hover_text(tr("Select them all")).clicked() {
-                            let prims: Vec<mapache_core::Prim> = idxs.iter().flat_map(|&i| issues[i].prims.iter().copied()).collect();
-                            calls.push(ActionCall::new("selection.set", json!({ "ids": l.ds.id_strings(prims) })));
-                            cmds.push("view.zoom_selection");
+                            go_to_issues(&l.ds, &idxs.iter().map(|&i| &issues[i]).collect::<Vec<_>>(), calls, cmds);
                         }
-                        if let Some(s) = &source {
-                            ui.label(crate::theme::hint(s));
+                        match &source {
+                            Some(s) if plugin => {
+                                ui.label(crate::theme::hint(icons::icon("plug"))).on_hover_text(trf("From the plugin {plugin}", &[("plugin", s)]));
+                            }
+                            Some(s) => {
+                                ui.label(crate::theme::hint(s));
+                            }
+                            None => {}
                         }
                     });
                     group = Some(g);
@@ -1616,8 +1590,8 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 }
             };
             let issue = &issues[idx];
-            let on = !issue.prims.is_empty() && issue.prims.iter().all(|p| selected.contains(p));
-            let ids: Vec<String> = l.ds.id_strings(issue.prims.iter().copied());
+            let of_plugin = mapache_validator::plugin_of(issue.code).is_some();
+            let said = |text: &str| if of_plugin { text.to_string() } else { crate::i18n::tr_msg(text) };
             let fix_text = match &issue.fix {
                 Some(f) if f.action == mapache_validator::CHOOSE_TYPE => tr(&f.label).to_string(),
                 _ => tr("Fix").to_string(),
@@ -1630,7 +1604,15 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             let ignore_w = if can_ignore { crate::theme::ROW } else { 0.0 };
             let room = ui.available_width() - 28.0 - 4.0;
             let beside = issue.fix.is_none() || room - fix_w - ignore_w >= 100.0;
-            let (rect, resp) = crate::theme::row_sized(ui, Vec2::new(ui.available_width(), if beside { 38.0 } else { 48.0 }), on, true);
+            let size = Vec2::new(ui.available_width(), if beside { 38.0 } else { 48.0 });
+            if !ui.is_rect_visible(egui::Rect::from_min_size(ui.cursor().min, size)) {
+                ui.allocate_space(size);
+                continue;
+            }
+            let live: Vec<mapache_core::Prim> = issue.at_fault().iter().copied().filter(|&p| l.ds.is_live(p)).collect();
+            let on = !live.is_empty() && live.iter().all(|p| selected.contains(p));
+            let ids: Vec<String> = l.ds.id_strings(issue.prims.iter().copied());
+            let (rect, resp) = crate::theme::row_sized(ui, size, on, true);
             let painter = ui.painter_at(rect);
             let (sev_icon, color) = crate::theme::severity(ui, issue.severity);
             let first_y = rect.top() + 3.0;
@@ -1649,12 +1631,16 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 job.wrap = egui::text::TextWrapping::truncate_at_width(width);
                 ui.fonts_mut(|f| f.layout_job(job))
             };
-            let message = crate::i18n::tr_msg(&issue.message);
-            let detail = crate::i18n::tr_msg(&issue.detail);
+            let message = said(&issue.message);
+            let detail = said(&issue.detail);
+            let within = (issue.context > 0).then(|| in_context(&l.ds, issue));
             let (message, what) = match &group {
                 Some(Group::Pack(pack)) => (message.strip_prefix(&format!("{pack}: ")).map(str::to_string).unwrap_or(message), None),
-                Some(Group::Kind) => (ids.join(", "), Some(detail.clone())),
-                None => (message, None),
+                Some(Group::Kind) => match &within {
+                    Some((fault, around)) => (fault.clone(), Some(around.clone())),
+                    None => (ids.join(", "), Some(detail.clone())),
+                },
+                None => (message, within.as_ref().map(|(fault, around)| format!("{fault} · {around}"))),
             };
             let msg = line(message, egui::FontId::proportional(crate::theme::size::BODY), text_color, msg_w);
             let msg_h = msg.size().y;
@@ -1672,32 +1658,46 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                 let b = egui::Rect::from_min_size(at, Vec2::new(ignore_w - 2.0, 22.0));
                 let r = ui.put(b, egui::Button::new(RichText::new(icons::icon("eye-off")).weak()).frame(false)).on_hover_text(tr("Ignore this one (right-click for every one like it)"));
                 if r.clicked() {
-                    calls.push(ActionCall::new("issue.ignore", json!({ "index": idx })));
+                    calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                     fixed = true;
                 }
                 if r.secondary_clicked() {
-                    calls.push(ActionCall::new("issue.ignore", json!({ "index": idx, "all": true })));
+                    calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue), "all": true })));
                     fixed = true;
                 }
             }
             if let Some(fix) = &issue.fix {
                 let b = egui::Rect::from_min_size(egui::pos2(rect.right() - fix_w, fix_mid - 11.0), Vec2::new(fix_w - 4.0, 22.0));
-                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(crate::i18n::tr_msg(&fix.label));
+                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(said(&fix.label));
                 if r.clicked() {
-                    calls.push(ActionCall::new("issue.fix", json!({ "index": idx })));
+                    calls.push(ActionCall::new("issue.fix", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                     fixed = true;
                 }
             }
-            let full = crate::i18n::tr_msg(&issue.message);
-            let resp = resp.on_hover_text(if issue.detail.is_empty() { full } else { format!("{full}\n{}", crate::i18n::tr_msg(&issue.detail)) });
-            if can_ignore {
-                resp.context_menu(|ui| {
+            let full = said(&issue.message);
+            let mut tip = if issue.detail.is_empty() { full } else { format!("{full}\n{detail}") };
+            if of_plugin
+                && let Some(name) = source_of(issue.code)
+            {
+                tip = format!("{tip}\n{}", trf("From the plugin {plugin}", &[("plugin", &name)]));
+            }
+            if within.is_some() {
+                tip = format!("{tip}\n{}", ids.join(", "));
+            }
+            let resp = resp.on_hover_text(tip);
+            resp.context_menu(|ui| {
+                if ui.button(icons::with("copy", tr("Copy ids"))).on_hover_text(ids.join(", ")).clicked() {
+                    ui.ctx().copy_text(ids.join("\n"));
+                    ui.close();
+                }
+                if can_ignore {
+                    ui.separator();
                     if ui.button(icons::with("eye-off", tr("Ignore this one"))).clicked() {
-                        calls.push(ActionCall::new("issue.ignore", json!({ "index": idx })));
+                        calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue) })));
                         ui.close();
                     }
                     if ui.button(icons::with("eye-off", tr("Ignore every one like it"))).clicked() {
-                        calls.push(ActionCall::new("issue.ignore", json!({ "index": idx, "all": true })));
+                        calls.push(ActionCall::new("issue.ignore", json!({ "id": mapache_validator::issue_id(&l.ds, issue), "all": true })));
                         ui.close();
                     }
                     match &issue.source {
@@ -1719,14 +1719,40 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
                             }
                         }
                     }
-                });
-            }
+                }
+            });
             if resp.clicked() && !fixed {
-                calls.push(ActionCall::new("selection.set", json!({ "ids": ids })));
-                cmds.push("view.zoom_selection");
+                go_to_issues(&l.ds, &[issue], calls, cmds);
             }
         }
     });
+}
+
+fn go_to_issues(ds: &mapache_core::DataSet, issues: &[&mapache_validator::Issue], calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
+    let live: Vec<mapache_core::Prim> = issues.iter().flat_map(|i| i.at_fault().iter().copied()).filter(|&p| ds.is_live(p)).collect();
+    if live.is_empty() {
+        return;
+    }
+    let place: Vec<mapache_core::Prim> = issues.iter().flat_map(|i| i.place(ds)).collect();
+    calls.push(crate::map::select(ds, &live));
+    let b = ds.bbox_of(&place);
+    if place.len() == live.len() || b.is_empty() {
+        cmds.push("view.zoom_selection");
+    } else {
+        calls.push(ActionCall::new("view.fit", json!({ "points": [[b.min.lat(), b.min.lon()], [b.max.lat(), b.max.lon()]], "meters": 120 })));
+    }
+}
+
+fn in_context(ds: &mapache_core::DataSet, issue: &mapache_validator::Issue) -> (String, String) {
+    let fault = issue.at_fault();
+    let mut said = ds.id_strings(fault.iter().copied()).join(", ");
+    if let (Some(k), [p]) = (&issue.key, fault)
+        && let Some(v) = ds.tag(*p, k)
+    {
+        said = format!("{said} · {k}={v}");
+    }
+    let around: Vec<String> = issue.prims[fault.len()..].iter().map(|&p| crate::props::called(ds, p)).collect();
+    (said, around.join(", "))
 }
 
 pub fn missing_members(n: usize) -> (String, String) {
@@ -1737,6 +1763,29 @@ pub fn missing_members(n: usize) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_issue_takes_to_the_part_at_fault() {
+        use mapache_core::Prim;
+        use mapache_validator::issue;
+        let mut b = mapache_core::testkit::Builder::new();
+        let (x, y, z) = (b.point(0.0, 0.0), b.point(0.0, 0.001), b.point(0.0, 0.5));
+        let closed = Prim::Way(b.way(&[x, y], &[("highway", "path"), ("access", "no")]));
+        let rest = Prim::Way(b.way(&[y, z], &[("highway", "path")]));
+        let route = Prim::Relation(b.rel(&[(closed, ""), (rest, "")], &[("type", "route"), ("ref", "GR 654"), ("name", "Voie de Vézelay")]));
+        let ds = b.done();
+        let went = |i: &mapache_validator::Issue| {
+            let (mut calls, mut cmds) = (Vec::new(), Vec::new());
+            go_to_issues(&ds, &[i], &mut calls, &mut cmds);
+            (calls[0].params["ids"].clone(), calls.get(1).map(|c| c.params["points"].clone()), cmds)
+        };
+        let id = |p: Prim| ds.osm_id(p).to_string();
+        let access = issue(Severity::Warning, "route_access_no", "X", String::new(), vec![closed, route], None).with_context(1).on_key("access");
+        assert_eq!(went(&access), (json!([id(closed)]), None, vec!["view.zoom_selection"]));
+        assert_eq!(in_context(&ds, &access), (format!("{} · access=no", id(closed)), "GR 654 · Voie de Vézelay".to_string()));
+        let gap = issue(Severity::Warning, "x", "X", String::new(), vec![route, closed], None);
+        assert_eq!(went(&gap), (json!([id(route), id(closed)]), Some(json!([[0.0, 0.0], [0.0, 0.001]])), vec![]));
+    }
 
     #[test]
     fn a_tab_clicked() {

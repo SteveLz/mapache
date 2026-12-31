@@ -113,6 +113,7 @@ enabled modules.
 | Preview a find and replace | `tag.replace_preview` | `find` `replace` |  |
 | Change each one's tags | `edit.set_tags_each` | `changes` [`name`] |  |
 | Rename a key | `edit.rename_key` | `from` `to` [`ids`] |  |
+| Apply edits | `edit.apply` | `edits` [`name`] [`select`] |  |
 | Change tags | `edit.set_tags` | `tags` [`ids`] |  |
 | Move nodes to coordinates | `edit.set_coords` | `coords` |  |
 | Revert | `edit.revert` | [`ids`] |  |
@@ -210,7 +211,7 @@ enabled modules.
 | Update selection | `osm.update` | [`ids`] | network |
 | Update data | `osm.update_areas` |  | network |
 | Download parent ways and relations | `osm.download_referrers` | [`ids`] | network |
-| Ignore an issue | `issue.ignore` | `index` [`all`] |  |
+| Ignore an issue | `issue.ignore` | [`id`] [`index`] [`all`] |  |
 | Show ignored issues again | `issue.unignore` | [`key`] |  |
 | Validator checks and rules | `validator.catalog` | [`pack`] |  |
 | Turn a check or rule on or off | `validator.set_enabled` | [`id`] [`pack`] [`rule`] `enabled` | files |
@@ -230,7 +231,7 @@ enabled modules.
 | Look a tag up in the OSM wiki | `tag.wiki` | `key` [`value`] [`lang`] | network |
 | Review changes | `data.review` |  |  |
 | Validate | `data.validate` | [`scope`] |  |
-| Fix issue | `issue.fix` | `index` |  |
+| Fix issue | `issue.fix` | [`id`] [`index`] |  |
 | Data summary | `data.info` |  |  |
 
 ### Presets
@@ -301,39 +302,11 @@ enabled modules.
 | Classify with packs | `ontology.classify` | [`ids`] [`pack`] |  |
 | Check against packs | `ontology.check` | [`scope`] [`ids`] [`packs`] [`limit`] |  |
 
-### Transform
-
-| Action | id | Params | Reaches |
-| --- | --- | --- | --- |
-| Move | `tool.move` | [`east`] [`north`] |  |
-| Rotate | `tool.rotate` | [`angle`] |  |
-| Scale | `tool.scale` | [`percent`] |  |
-| Mirror horizontally | `tool.mirror` | [`north_south`] |  |
-| Mirror vertically | `tool.mirror_vertical` |  |  |
-
-### Geometry
-
-| Action | id | Params | Reaches |
-| --- | --- | --- | --- |
-| Align in line | `tool.align_line` |  |  |
-| Distribute nodes | `tool.distribute` |  |  |
-| Align in circle | `tool.align_circle` |  |  |
-| Create circle | `tool.create_circle` | [`nodes`] |  |
-| Orthogonalize | `tool.orthogonalize` |  |  |
-| Round corners | `tool.round_corners` | [`radius`] [`nodes`] |  |
-| Make perpendicular | `tool.perpendicular` |  |  |
-| Simplify way | `tool.simplify_way` | [`tolerance`] |  |
-| Reverse way | `tool.reverse_way` |  |  |
-| Parallel way | `tool.parallel` | [`distance`] |  |
-| Extrude | `tool.extrude` | [`distance`] |  |
-| Merge parts | `tool.building_merge_parts` |  |  |
-| Split into parts along a line | `tool.building_split_line` |  |  |
-| Split a sidewalk by facades | `tool.sidewalk_split_facades` | [`reach`] [`min_length`] |  |
-
 ### Panels
 
 | Action | id | Params | Reaches |
 | --- | --- | --- | --- |
+| Remove deleted objects | `tool.drop_deleted` | `…` |  |
 | Point it at | `tool.aim_direction` | `…` |  |
 | Set a brand's tags | `tool.brand_set` | `…` |  |
 | Set building height and roof | `tool.building_set` | `…` |  |
@@ -362,6 +335,35 @@ enabled modules.
 | Move a sidewalk sideways | `tool.sidewalk_shift` | `…` |  |
 | Make a sidewalk parallel to its street | `tool.sidewalk_parallel` | `…` |  |
 | Set a turn | `tool.turn_set` | `…` |  |
+
+### Transform
+
+| Action | id | Params | Reaches |
+| --- | --- | --- | --- |
+| Move | `tool.move` | [`east`] [`north`] |  |
+| Rotate | `tool.rotate` | [`angle`] |  |
+| Scale | `tool.scale` | [`percent`] |  |
+| Mirror horizontally | `tool.mirror` | [`north_south`] |  |
+| Mirror vertically | `tool.mirror_vertical` |  |  |
+
+### Geometry
+
+| Action | id | Params | Reaches |
+| --- | --- | --- | --- |
+| Align in line | `tool.align_line` |  |  |
+| Distribute nodes | `tool.distribute` |  |  |
+| Align in circle | `tool.align_circle` |  |  |
+| Create circle | `tool.create_circle` | [`nodes`] |  |
+| Orthogonalize | `tool.orthogonalize` |  |  |
+| Round corners | `tool.round_corners` | [`radius`] [`nodes`] |  |
+| Make perpendicular | `tool.perpendicular` |  |  |
+| Simplify way | `tool.simplify_way` | [`tolerance`] |  |
+| Reverse way | `tool.reverse_way` |  |  |
+| Parallel way | `tool.parallel` | [`distance`] |  |
+| Extrude | `tool.extrude` | [`distance`] |  |
+| Merge parts | `tool.building_merge_parts` |  |  |
+| Split into parts along a line | `tool.building_split_line` |  |  |
+| Split a sidewalk by facades | `tool.sidewalk_split_facades` | [`reach`] [`min_length`] |  |
 
 ### Topology
 

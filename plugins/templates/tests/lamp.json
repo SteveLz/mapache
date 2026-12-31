@@ -1,0 +1,25 @@
+{
+  "data": "street.osm",
+  "tool": "lamp",
+  "select": [
+    "w1"
+  ],
+  "params": {
+    "metres": 20
+  },
+  "expect": {
+    "changes": [
+      {
+        "id": "n-1",
+        "lat": 40.0,
+        "lon": 0.0002342,
+        "tags": {
+          "highway": "street_lamp"
+        }
+      }
+    ],
+    "selected": [
+      "n-1"
+    ]
+  }
+}

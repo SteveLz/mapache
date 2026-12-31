@@ -47,7 +47,8 @@ permitidos en restricciones `no_*` individuales.
 - **Señales en el mapa**: las restricciones aparecen como pequeñas
   señales en el cruce —anillo rojo para prohibido (`no_*`), azul para
   único permitido (`only_*`) y naranja para restricciones según vehículo
-  u horario.
+  u horario. Cada una está girada según llega su tráfico, así que la
+  flecha apunta al giro en el mapa.
 - **Comprobaciones del validador**: detecta valores de restricción
   desconocidos, restricciones contradictorias y restricciones redundantes
   (que prohíben un giro ya impedido por el sentido único). Las

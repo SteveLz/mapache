@@ -1,0 +1,34 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.1",
+  "id": "tree-row",
+  "name": { "en": "Tree rows", "es": "Hileras de árboles" },
+  "description": {
+    "en": "Draws the trees of a row one by one, evenly spaced along a line",
+    "es": "Dibuja uno a uno los árboles de una hilera, a la misma distancia a lo largo de una línea"
+  },
+  "version": "0.1.0",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "file": "target/wasm32-unknown-unknown/release/tree_row.wasm",
+  "tools": [
+    {
+      "id": "trees",
+      "name": { "en": "Trees along a line", "es": "Árboles a lo largo de una línea" },
+      "description": {
+        "en": "Adds evenly spaced trees along the selected line. Count them on the imagery first: only map trees that are there",
+        "es": "Añade árboles a la misma distancia a lo largo de la línea seleccionada. Cuéntalos antes en la imagen: mapea solo árboles que existan"
+      },
+      "icon": "trees",
+      "applies": {
+        "types": ["way"],
+        "max": 1,
+        "hint": { "en": "Select one line", "es": "Selecciona una línea" }
+      },
+      "params": [
+        { "name": "count", "label": { "en": "Trees", "es": "Árboles" }, "kind": "count", "min": 1, "max": 500 },
+        { "name": "spacing", "label": { "en": "Spacing, without a count", "es": "Separación, sin un número" }, "kind": "number", "default": 8, "min": 1, "max": 100, "unit": "m" }
+      ]
+    }
+  ]
+}

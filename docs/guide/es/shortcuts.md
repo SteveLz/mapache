@@ -57,9 +57,14 @@ estilo de JOSM**.
 | Eliminar selección | `Supr` / `Retroceso` | `Supr` / `Retroceso` |
 | Cerrar el menú o la ventana de delante; si no hay, deseleccionar / cancelar herramienta | `Esc` | `Esc` |
 | Selección anterior / siguiente | `Ctrl+Alt+Z` / `Ctrl+Alt+⇧+Z` | `⌥⌘Z` / `⌥⇧⌘Z` |
+| Siguiente / anterior objeto bajo el puntero (también clic central) | `S` / `⇧S` | `S` / `⇧S` |
 | Seleccionar tramos conectados (mismo tipo y nombre, hasta una bifurcación) | `⇧L` | `⇧L` |
 | Historial de OSM del objeto seleccionado | `H` | `H` |
 | Nueva nota de OSM (con la capa de notas visible) | `N` | `N` |
+
+En el panel derecho, `Tab` pasa de la casilla de texto de un campo a la
+siguiente y `⇧Tab` a la anterior; en la tabla de etiquetas, `Tab` pasa de
+una clave a su valor y de ahí a la siguiente clave.
 
 ## Dibujo, geometría y topología
 

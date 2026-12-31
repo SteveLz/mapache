@@ -195,6 +195,10 @@ impl Search {
     pub fn finds(&self, text: &str) -> bool {
         self.0.is_empty() || mapache_presets::fold(text).contains(&self.0)
     }
+
+    pub fn finds_id(&self, id: &str) -> bool {
+        (self.0.len() > 1 && id.starts_with(&self.0)) || id.get(1..) == Some(&self.0)
+    }
 }
 
 pub fn tr(s: &str) -> &str {
@@ -385,6 +389,17 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
+    fn an_id_is_found_from_its_start_or_whole() {
+        let finds = |typed: &str| Search::new(typed).finds_id("r6391669");
+        for typed in ["r6391669", "R639", " r6 ", "6391669"] {
+            assert!(finds(typed), "{typed}");
+        }
+        for typed in ["", "r", "639", "1669", "91", "w6391669", "r91"] {
+            assert!(!finds(typed), "{typed}");
+        }
+    }
+
+    #[test]
     fn searches_ignore_case_and_accents() {
         let q = Search::new(" anadir ");
         assert!(q.finds("Añadir un paquete") && q.finds("AÑADIR") && !q.finds("Abrir"));
@@ -408,6 +423,21 @@ mod tests {
         let name = mapache_core::text::trnf("Orthogonalize {n} way ({skipped})", "Orthogonalize {n} ways ({skipped})", 3, &[("skipped", &skipped)]);
         assert_eq!(tr_msg_depth(es, &name, 3), "Ortogonalizar 3 vías (1 omitida por no ser ortogonal)");
         assert_eq!(tr_msg_depth(es, &mapache_core::text::trn("Rotate {n} node", "Rotate {n} nodes", 1), 3), "Rotar 1 nodo");
+    }
+
+    #[test]
+    fn russian_has_three_forms() {
+        let ru = languages().iter().find(|l| l.code == "ru").unwrap();
+        assert_eq!((ru.name.as_str(), ru.plural.forms), ("Русский", 3));
+        let forms = [1, 21, 101, 2, 4, 22, 0, 5, 11, 12, 14, 111].map(|n| ru.plural.index(n));
+        assert_eq!(forms, [0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+    }
+
+    #[test]
+    fn every_language_has_its_presets() {
+        for l in languages() {
+            assert!(mapache_presets::LANGUAGES.contains(&l.code.as_str()), "{}: add iD's translation to crates/presets/data/id-tagging-schema and to mapache_presets::LANGUAGES", l.code);
+        }
     }
 
     #[test]

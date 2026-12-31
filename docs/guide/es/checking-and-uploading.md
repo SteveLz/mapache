@@ -26,7 +26,14 @@ vía que ahora empieza o termina a mitad de otra, o vías que ya no llevan
 a ninguna parte. No se avisa de los huecos que la ruta ya tenía ni de
 los miembros que no están descargados, porque es habitual que las rutas
 estén mapeadas o descargadas a medias. Al deshacer la edición, el aviso
-desaparece. La lista de miembros de la relación muestra todos los
+desaparece. Al acortar, alargar o borrar la primera o la última vía de
+una ruta no queda ningún hueco, pero la ruta ya no llega adonde llegaba:
+la pestaña avisa con *Extremo de una ruta movido por tus ediciones* e
+indica a cuántos metros. No avisa si cambias tú los miembros de la ruta
+(al agregar una vía al final o quitar la última), ni si ese extremo no
+está descargado. Si el camino sí continúa más allá de la ruta, divídelo
+ahí y deja el tramo nuevo fuera de la ruta. La lista de miembros de la
+relación muestra todos los
 cortes, viejos y nuevos, en su columna de continuidad. Una superruta
 (una ruta larga hecha de rutas) se revisa igual, entre sus rutas: si una
 ya no empieza donde termina la anterior, es un hueco. Una ruta con
@@ -63,8 +70,15 @@ más de dos nodos*. Ambos solo salen si la ruta está toda descargada y no
 tiene huecos, y no en las rutas con `state=connection` o
 `state=proposed`.
 
-Haz clic en un problema para encuadrarlo en el mapa. **Corregir** lo
-repara mediante una edición que puedes deshacer. El icono del ojo ignora
+Haz clic en un problema para seleccionar sus objetos e ir a donde está:
+si es un corte en una ruta larga, al corte, no a toda la ruta. *Ruta por
+una vía cerrada para ella* selecciona solo la vía; su fila dice el nombre
+de la ruta, que también está en **Miembro de** en el panel de
+propiedades. Con clic derecho en un problema, **Copiar ids** copia los
+ids de todos sus objetos. La pestaña abarca lo que has cambiado y las
+relaciones que lo contienen; para comprobar todos los datos cargados, usa
+[Análisis](modules/analysis.md). **Corregir** repara un problema mediante
+una edición que puedes deshacer. El icono del ojo ignora
 un aviso (con clic derecho puedes ignorar todos los de ese tipo o
 desactivar su comprobación o la regla del pack de forma permanente); los
 errores no se pueden ignorar. En **Ajustes → Validación** puedes ver lo
@@ -89,7 +103,8 @@ cualquier objeto que selecciones, lo hayas editado o no.
 
 **Revisar y subir** (el botón de la nube, `Ctrl+⇧+U` / `⇧⌘U`) lista los
 objetos creados, modificados y borrados, los resalta en el mapa, muestra
-el resultado del validador (los errores impiden subir) y propone un
+el resultado del validador (los errores impiden subir), nombra las rutas
+que tus ediciones cortaron o cuyo extremo movieron, y propone un
 comentario para el conjunto de cambios. Bajo **Fuente**, sugiere las
 imágenes de fondo que tuviste visibles mientras editabas (sin incluir
 mapas dibujados a partir de OSM): haz clic en una para añadirla.
@@ -256,7 +271,8 @@ con **Descartar** para restablecerlos).
   **Ajustes → Packs**, pulsa **Obtener las reglas de JOSM** para
   descargar sus comprobaciones de etiquetas como un pack local (**Reglas
   de JOSM**). **Añadir un archivo…** y el campo de URL hacen lo mismo
-  con cualquier archivo MapCSS de JOSM (`.mapcss`). La mayoría se
+  con cualquier archivo de reglas MapCSS de JOSM (`.mapcss`; uno con un
+  estilo de mapa va en [Ajustes → Mapa](map.md)). La mayoría se
   compilan como reglas sencillas; las que inspeccionan otros objetos o
   expresiones se ejecutan tal como las escribió JOSM y figuran en las
   notas del pack.

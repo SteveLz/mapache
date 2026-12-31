@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32, CursorIcon, Key, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use crate::lanes_mesh::{owner_tile, tile_area, tile_content, tile_roads, way_box, LANE_TILE_M};
 use mapache_core::geo::ring_contains;
 use mapache_core::{flags, BBox, Command, DataSet, EastNorth, Edit, LatLon, NodeIdx, Prim, WayIdx};
 use mapache_io::vector::Geometry;
@@ -28,7 +29,6 @@ pub fn lanes_scale(zoom: &str) -> f64 {
 const MAX_OUTLINED: usize = 4000;
 
 struct LanesCache {
-    key: u64,
     origin: EastNorth,
     tiles: rustc_hash::FxHashMap<(i64, i64), LaneTile>,
     owners: rustc_hash::FxHashMap<WayIdx, (i64, i64)>,
@@ -38,25 +38,17 @@ struct LanesCache {
     memo: std::cell::RefCell<crate::lanes_mesh::Memo>,
 }
 
-fn way_box(ds: &DataSet, w: WayIdx) -> [f64; 4] {
-    let mut r = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-    for &n in &ds.way(w).nodes {
-        let e = ds.coord(n).project();
-        r = [r[0].min(e.x), r[1].min(e.y), r[2].max(e.x), r[3].max(e.y)];
-    }
-    r
-}
-
-fn owner_tile(r: [f64; 4]) -> (i64, i64) {
-    ((((r[0] + r[2]) / 2.0) / LANE_TILE_M).floor() as i64, (((r[1] + r[3]) / 2.0) / LANE_TILE_M).floor() as i64)
-}
-
 struct LaneTile {
-    key: u64,
+    shown: u64,
+    content: u64,
+    generation: u64,
     icons: Vec<crate::lanes_mesh::Icon>,
+    unclear: Vec<crate::lanes_mesh::UnclearJoin>,
 }
 
-const LANE_TILE_M: f64 = 200.0;
+const UNCLEAR_PT: f32 = 9.0;
+const UNCLEAR_FROM_PT: f32 = 24.0;
+
 const LANE_BUDGET_MS: f64 = 6.0;
 const LANE_TILES_KEPT: usize = 300;
 
@@ -280,6 +272,7 @@ pub struct MapView {
     pub frame_ms: f32,
     detail: FxHashMap<u64, mapache_render::Detail>,
     pub radial_at: Option<Pos2>,
+    pub next_asked: bool,
     pub photos: Vec<(LatLon, Option<f32>, Color32, bool)>,
     pub photo_clicked: Option<usize>,
     pub notes: Vec<(i64, LatLon, bool)>,
@@ -385,6 +378,7 @@ impl Default for MapView {
             frame_ms: 0.0,
             detail: FxHashMap::default(),
             radial_at: None,
+            next_asked: false,
             change_overlay: None,
             deleted: None,
             marks: Vec::new(),
@@ -555,7 +549,8 @@ impl MapView {
                 (true, Some(from), Some(to)) => to - from,
                 _ => response.drag_delta(),
             };
-            l.shift(ground_shift(d, self.scale, LatLon::from_en(self.center).lat()));
+            let lat = LatLon::from_en(self.center).lat();
+            l.shift(ground_shift(d, self.scale, lat), lat);
         }
         if response.drag_stopped() {
             l.settle();
@@ -808,11 +803,40 @@ impl MapView {
         }
     }
 
-    pub fn pick(&self, ds: &DataSet, p: Pos2, skip: &FxHashSet<NodeIdx>) -> Option<Hit> {
+    fn reach(&self, p: Pos2) -> BBox {
         let w = self.to_world(p);
         let r = PICK_PX as f64 * self.scale;
-        let b = BBox::around([EastNorth::new(w.x - r, w.y - r), EastNorth::new(w.x + r, w.y + r)].map(LatLon::from_en));
-        let vertices = self.shows_vertices();
+        BBox::around([EastNorth::new(w.x - r, w.y - r), EastNorth::new(w.x + r, w.y + r)].map(LatLon::from_en))
+    }
+
+    fn node_pickable(&self, ds: &DataSet, n: NodeIdx) -> bool {
+        (self.shows_vertices() || ds.is_standalone(n) || !ds.node(n).tags.is_empty()) && self.look.filters.pickable(ds, Prim::Node(n))
+    }
+
+    pub fn all_at(&self, ds: &DataSet, p: Pos2) -> Vec<Prim> {
+        if self.grid_cell_at(p).is_some() {
+            return Vec::new();
+        }
+        let b = self.reach(p);
+        let near = |mut found: Vec<(f32, Prim)>| {
+            found.retain(|(d, _)| *d <= PICK_PX);
+            found.sort_by_key(|&(d, p)| (d.round() as i32, p));
+            found.into_iter().map(|(_, p)| p)
+        };
+        let nodes = ds.nodes_in(&b).into_iter().filter(|&n| self.node_pickable(ds, n)).map(|n| (self.screen(ds, n).distance(p), Prim::Node(n))).collect();
+        let to_way = |w: WayIdx| ds.way(w).nodes.windows(2).map(|s| seg_dist(p, self.screen(ds, s[0]), self.screen(ds, s[1])).0).fold(f32::INFINITY, f32::min);
+        let ways = ds.ways_in(&b).into_iter().filter(|&w| self.look.filters.pickable(ds, Prim::Way(w))).map(|w| (to_way(w), Prim::Way(w))).collect();
+        let mut all: Vec<Prim> = near(nodes).chain(near(ways)).collect();
+        for a in self.areas_at(ds, p) {
+            if !all.contains(&a) {
+                all.push(a);
+            }
+        }
+        all
+    }
+
+    pub fn pick(&self, ds: &DataSet, p: Pos2, skip: &FxHashSet<NodeIdx>) -> Option<Hit> {
+        let b = self.reach(p);
         let filters = &self.look.filters;
         let preferred_node = |n: NodeIdx| self.prefer.contains(&Prim::Node(n)) || ds.ways_of(n).any(|w| self.prefer.contains(&Prim::Way(w)));
         let (mut best_node, mut pref_node): (Option<(f32, NodeIdx)>, Option<(f32, NodeIdx)>) = (None, None);
@@ -820,8 +844,7 @@ impl MapView {
             if skip.contains(&n) {
                 continue;
             }
-            let visible = vertices || ds.is_standalone(n) || !ds.node(n).tags.is_empty();
-            if !visible || !filters.pickable(ds, Prim::Node(n)) {
+            if !self.node_pickable(ds, n) {
                 continue;
             }
             let d = self.screen(ds, n).distance(p);
@@ -867,9 +890,13 @@ impl MapView {
     }
 
     fn area_at(&self, ds: &DataSet, p: Pos2) -> Option<Prim> {
+        self.areas_at(ds, p).first().copied()
+    }
+
+    fn areas_at(&self, ds: &DataSet, p: Pos2) -> Vec<Prim> {
         let ll = LatLon::from_en(self.to_world(p));
         let filters = &self.look.filters;
-        let mut best: Option<(f64, Prim)> = None;
+        let mut found: Vec<(f64, Prim)> = Vec::new();
         let mut seen = FxHashSet::default();
         for w in ds.ways_in(&BBox::point(ll)) {
             if !ds.way(w).is_closed() {
@@ -887,12 +914,11 @@ impl MapView {
                     continue;
                 }
                 let size: f64 = mapache_core::multipolygon::area_polygons(ds, a).iter().map(|(outer, _)| mapache_core::measure::ring_area(ds, outer).abs()).sum();
-                if best.is_none_or(|(b, _)| size < b) {
-                    best = Some((size, a));
-                }
+                found.push((size, a));
             }
         }
-        best.map(|(_, a)| a)
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.into_iter().map(|(_, a)| a).collect()
     }
 
     pub fn ui(
@@ -1060,6 +1086,9 @@ impl MapView {
             painter.extend(pois);
             if editor.modules().any(|(m, on)| on && m.id == "turns") {
                 self.draw_turn_signs(&painter, &l.ds);
+            }
+            if self.lanes_drawn(editor) {
+                self.draw_unclear_joins(&painter, &response);
             }
             self.draw_lod_hint(&painter, l.uid);
             self.draw_overlays(&painter, &l.ds, l.selection(), preview);
@@ -1279,6 +1308,10 @@ impl MapView {
                 out.push(select(ds, &[h.prim()]));
             }
             self.radial_at = pointer.or(response.interact_pointer_pos());
+        }
+
+        if response.middle_clicked() {
+            self.next_asked = true;
         }
 
         if response.drag_started_by(egui::PointerButton::Primary) && self.drawing.is_some() && self.drag_pans {
@@ -2647,6 +2680,8 @@ impl MapView {
         if self.scale > self.lanes_scale {
             return;
         }
+        let connections = !self.marks.iter().any(|m| matches!(m, mapache_editor::module::Mark::LaneConnections { .. }));
+        let look = crate::lanes_mesh::Look { connections, ..self.lanes_look };
         let picked = match selection {
             [Prim::Way(w)] => crate::lanes_ui::picked(painter.ctx(), &ds.osm_id(Prim::Way(*w)).to_string()).map(|(d, i)| (*w, d, i)),
             _ => None,
@@ -2659,13 +2694,12 @@ impl MapView {
                 n
             }
         };
-        let key = crate::cache::hash_of(&(ds.generation(), uid, &picked, self.show_zebras, self.lanes_look, filters));
         let (a, b) = (self.to_world(self.rect.left_top()), self.to_world(self.rect.right_bottom()));
         let view = [a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)];
         let far = self.lanes_cache.as_ref().is_none_or(|c| (c.origin.x - self.center.x).abs().max((c.origin.y - self.center.y).abs()) > 50_000.0);
         if far {
             self.lanes_queue.lock().unwrap().push(mapache_render::LanesChange::Clear);
-            self.lanes_cache = Some(LanesCache { key, origin: EastNorth::new(self.center.x.round(), self.center.y.round()), tiles: Default::default(), owners: Default::default(), generation: ds.generation(), memo_key: 0, lanes: Default::default(), memo: Default::default() });
+            self.lanes_cache = Some(LanesCache { origin: EastNorth::new(self.center.x.round(), self.center.y.round()), tiles: Default::default(), owners: Default::default(), generation: ds.generation(), memo_key: 0, lanes: Default::default(), memo: Default::default() });
         }
         let cell = |x: f64| (x / LANE_TILE_M).floor() as i64;
         let (tx0, ty0, tx1, ty1) = (cell(view[0]), cell(view[1]), cell(view[2]), cell(view[3]));
@@ -2678,7 +2712,6 @@ impl MapView {
         };
         let in_view = ring(0);
         let mut cache = self.lanes_cache.take().unwrap();
-        cache.key = key;
         if cache.generation != ds.generation() {
             cache.owners.clear();
             cache.generation = ds.generation();
@@ -2700,37 +2733,29 @@ impl MapView {
                 needed.push(t);
             }
         }
-        let stale = |c: &LanesCache, t: &(i64, i64)| c.tiles.get(t).is_none_or(|x| x.key != key);
+        let picked_in = picked.as_ref().map(|(w, ..)| *cache.owners.entry(*w).or_insert_with(|| owner_tile(way_box(ds, *w))));
+        let shown = |t: &(i64, i64)| crate::cache::hash_of(&(uid, picked.as_ref().filter(|_| picked_in == Some(*t)), self.show_zebras, look, filters));
+        let stale = |c: &LanesCache, t: &(i64, i64)| c.tiles.get(t).is_none_or(|x| x.generation != ds.generation() || x.shown != shown(t));
         let todo: Vec<(i64, i64)> = needed.iter().chain(ring(1).iter().filter(|t| !needed.contains(t))).filter(|t| stale(&cache, t)).copied().collect();
         let t0 = std::time::Instant::now();
-        let mut built_n = 0;
+        let (mut built_n, mut kept_n) = (0, 0);
         let mut left = 0;
         for t in &todo {
-            if built_n > 0 && t0.elapsed().as_secs_f64() * 1000.0 > LANE_BUDGET_MS {
+            if built_n + kept_n > 0 && t0.elapsed().as_secs_f64() * 1000.0 > LANE_BUDGET_MS {
                 left += usize::from(needed.contains(t));
                 continue;
             }
-            let area = [t.0 as f64 * LANE_TILE_M, t.1 as f64 * LANE_TILE_M, (t.0 + 1) as f64 * LANE_TILE_M, (t.1 + 1) as f64 * LANE_TILE_M];
-            let mut reach = area;
-            let mut own = rustc_hash::FxHashSet::default();
-            for w in ds.ways_in(&bbox_of(area)) {
-                if !mapache_mod_lanes::is_drawn(ds, w) {
-                    continue;
-                }
-                let r = way_box(ds, w);
-                if owner_tile(r) == *t {
-                    own.insert(w);
-                    reach = [reach[0].min(r[0]), reach[1].min(r[1]), reach[2].max(r[2]), reach[3].max(r[3])];
-                }
+            let (own, ways) = tile_roads(ds, *t, |w| cache.lanes.entry(w).or_insert_with(|| self.lanes_of(ds, w).map(|(l, dm, _, fade)| (l, dm, fade))).is_some());
+            let (content, shown) = (tile_content(ds, &ways, |w| self.filter_fade(ds, Prim::Way(w))), shown(t));
+            if let Some(x) = cache.tiles.get_mut(t).filter(|x| x.content == content && x.shown == shown) {
+                x.generation = ds.generation();
+                kept_n += 1;
+                continue;
             }
-            let m = 150.0;
-            let mut ways = ds.ways_in(&bbox_of([reach[0] - m, reach[1] - m, reach[2] + m, reach[3] + m]));
-            ways.retain(|&w| mapache_mod_lanes::is_drawn(ds, w));
-            ways.truncate(8000);
             let roads = ways.into_iter().map(|w| crate::lanes_mesh::RoadIn { way: w, lanes: cache.lanes.entry(w).or_insert_with(|| self.lanes_of(ds, w).map(|(l, dm, _, fade)| (l, dm, fade))).clone() }).collect();
-            let built = crate::lanes_mesh::build(&crate::lanes_mesh::Input { ds, origin: cache.origin, roads, picked: picked.clone(), zebras: self.show_zebras, look: self.lanes_look, own: Some((own, area)), memo: &cache.memo });
+            let built = crate::lanes_mesh::build(&crate::lanes_mesh::Input { ds, origin: cache.origin, roads, picked: picked.clone(), zebras: self.show_zebras, look, own: Some((own, tile_area(*t))), memo: &cache.memo });
             self.lanes_queue.lock().unwrap().push(mapache_render::LanesChange::Put(tile_id(*t), std::sync::Arc::new(built.mesh)));
-            cache.tiles.insert(*t, LaneTile { key, icons: built.icons });
+            cache.tiles.insert(*t, LaneTile { shown, content, generation: ds.generation(), icons: built.icons, unclear: built.unclear });
             built_n += 1;
         }
         if left > 0 {
@@ -2746,8 +2771,8 @@ impl MapView {
                 self.lanes_queue.lock().unwrap().push(mapache_render::LanesChange::Drop(tile_id(t)));
             }
         }
-        if built_n > 0 && std::env::var_os("MAPACHE_TIMING").is_some() {
-            eprintln!("  lanes tiles {built_n} in {:?} ({left} in view left)", t0.elapsed());
+        if built_n + kept_n > 0 && std::env::var_os("MAPACHE_TIMING").is_some() {
+            eprintln!("  lanes tiles {built_n} built, {kept_n} as they were, in {:?} ({left} in view left)", t0.elapsed());
         }
         self.lanes_cache = Some(cache);
         let Some(cache) = &self.lanes_cache else { return };
@@ -2775,25 +2800,51 @@ impl MapView {
         }
     }
 
+    fn draw_unclear_joins(&self, painter: &egui::Painter, response: &egui::Response) {
+        use crate::i18n::{tr, trf};
+        let Some(cache) = &self.lanes_cache else { return };
+        let idle = matches!(self.gesture, Gesture::Idle) && self.drawing.is_none();
+        let pointer = response.hover_pos().or_else(|| pointer_hook().map(|ll| self.to_screen(ll.project()))).filter(|_| idle);
+        let mut pointed: Option<(Pos2, [usize; 2])> = None;
+        for u in cache.tiles.values().flat_map(|t| &t.unclear) {
+            let [mut a, mut b] = u.ends.map(|p| self.to_screen(EastNorth::new(cache.origin.x + p[0], cache.origin.y + p[1])));
+            if a.y > b.y {
+                (a, b) = (b, a);
+            }
+            let at = a + (a - b).normalized() * (UNCLEAR_PT + 3.0);
+            if a.distance(b) < UNCLEAR_FROM_PT || !self.rect.expand(UNCLEAR_PT).contains(at) {
+                continue;
+            }
+            let fade = u.fade;
+            painter.circle(at, UNCLEAR_PT, crate::lanes_mesh::UNCLEAR.gamma_multiply(fade), Stroke::new(1.5, Color32::from_gray(30).gamma_multiply(fade)));
+            painter.text(at, egui::Align2::CENTER_CENTER, "?", egui::FontId::new(crate::theme::size::BODY, egui::FontFamily::Name(crate::theme::SEMIBOLD.into())), Color32::from_gray(30).gamma_multiply(fade));
+            let reach = UNCLEAR_PT.max((u.deep / self.scale) as f32);
+            if let Some(p) = pointer.filter(|&p| p.distance(at) <= UNCLEAR_PT || seg_dist(p, a, b).0 <= reach) {
+                pointed = Some((p, u.lanes));
+            }
+        }
+        let Some((p, [a, b])) = pointed else { return };
+        egui::Tooltip::always_open(painter.ctx().clone(), painter.layer_id(), egui::Id::unique("unclear_join"), egui::PopupAnchor::Position(p)).gap(crate::theme::space::L).show(|ui| {
+            ui.set_max_width(crate::theme::ROW * 12.0);
+            ui.label(crate::theme::strong(tr("The tags don't say how these lanes meet"), crate::theme::size::BODY));
+            if a != b {
+                ui.label(trf("Number of lanes: {a} on one road, {b} on the other.", &[("a", &a), ("b", &b)]));
+            }
+            ui.label(tr("Check the number of lanes of both roads, and their placement."));
+        });
+    }
+
+    pub fn lanes_painted(&self, editor: &Editor) -> bool {
+        self.scale <= self.lanes_scale && self.lanes_drawn(editor)
+    }
+
     fn lanes_drawn(&self, editor: &Editor) -> bool {
         self.show_lanes && editor.modules().any(|(m, on)| on && m.id == "lanes")
     }
 
     fn lanes_of(&self, ds: &DataSet, w: WayIdx) -> Option<(mapache_mod_lanes::tags::Lanes, f32, f32, f32)> {
-        let p = Prim::Way(w);
-        if !mapache_mod_lanes::is_drawn(ds, w)
-            || !ds.tag_pairs(p).any(|(k, _)| k.contains("lanes") || k.starts_with("cycleway") || k.starts_with("parking:") || k.starts_with("shoulder"))
-        {
-            return None;
-        }
-        let fade = self.filter_fade(ds, p)?;
-        let l = mapache_mod_lanes::tags::read(ds, w);
-        let has_side_feat = l.cycle.iter().any(|c| matches!(c.as_deref(), Some("lane" | "track" | "shared_lane" | "share_busway")))
-            || l.parking.iter().any(|p| p.parks() || p.restriction.is_some())
-            || l.shoulder.iter().any(|&s| s);
-        if !l.tagged && (l.cycle_path || !has_side_feat) {
-            return None;
-        }
+        let fade = self.filter_fade(ds, Prim::Way(w))?;
+        let l = lanes_to_paint(ds, w)?;
         let default_m = mapache_mod_lanes::lane_width_for(ds, w, &l);
         Some((l, default_m, default_m / self.scale as f32, fade))
     }
@@ -2825,7 +2876,6 @@ impl MapView {
         if self.scale > 1.5 {
             return;
         }
-        let font = egui::FontId::proportional(11.0);
         let mut drawn = 0;
         for n in ds.nodes_in(&self.view_bbox()) {
             if drawn > 600 {
@@ -2878,7 +2928,7 @@ impl MapView {
                     (Color32::WHITE, if partial { Color32::from_rgb(0xe8, 0xa0, 0x30) } else { Color32::from_rgb(0xd0, 0x30, 0x30) }, Color32::from_rgb(0x20, 0x20, 0x20))
                 };
                 painter.circle(at, 8.5, fill.gamma_multiply(fade), egui::Stroke::new(2.0, ring.gamma_multiply(fade)));
-                painter.text(at, egui::Align2::CENTER_CENTER, crate::icons::icon(glyph), font.clone(), ink.gamma_multiply(fade));
+                painter.add(crate::lanes_ui::turned(painter, crate::icons::icon(glyph).to_string(), at, -d, 11.0, ink.gamma_multiply(fade)));
                 drawn += 1;
             }
         }
@@ -3469,6 +3519,10 @@ impl MapView {
                         since = (since + len) % 90.0;
                     }
                 }
+                Mark::LaneConnections { node } => {
+                    let pick = crate::connections_ui::picked(painter.ctx(), &ds.osm_id(Prim::Node(*node)).to_string());
+                    shapes.extend(crate::connections_ui::map_shapes(ds, *node, pick.as_ref(), at));
+                }
                 Mark::Gap { from, to } => {
                     let (a, b) = (at(*from), at(*to));
                     shapes.extend(Shape::dashed_line(&[a, b], Stroke::new(3.0, gap_color), 6.0, 4.0));
@@ -3952,6 +4006,14 @@ impl MapView {
                 Prim::Relation(_) => {}
             }
         }
+        let in_lines: FxHashSet<NodeIdx> = lists.values().flatten().copied().collect();
+        for n in made.iter().filter_map(|p| p.node()).filter(|n| !in_lines.contains(n)) {
+            let c = self.to_screen(coords.remove(&n).unwrap_or_else(|| ds.coord(n).project()));
+            if self.rect.expand(5.0).contains(c) {
+                shapes.push(Shape::circle_filled(c, 5.0, Color32::from_black_alpha(200)));
+                shapes.push(Shape::circle_filled(c, 4.0, cyan));
+            }
+        }
         self.ghost(shapes, ds, &coords, &lists, cyan);
     }
 }
@@ -4166,6 +4228,19 @@ fn follow_next(ds: &DataSet, a: NodeIdx, b: NodeIdx) -> Option<NodeIdx> {
     })
 }
 
+pub(crate) fn lanes_to_paint(ds: &DataSet, w: WayIdx) -> Option<mapache_mod_lanes::tags::Lanes> {
+    if !mapache_mod_lanes::is_drawn(ds, w)
+        || !ds.tag_pairs(Prim::Way(w)).any(|(k, _)| k.contains("lanes") || k.starts_with("cycleway") || k.starts_with("parking:") || k.starts_with("shoulder"))
+    {
+        return None;
+    }
+    let l = mapache_mod_lanes::tags::read(ds, w);
+    let has_side_feat = l.cycle.iter().any(|c| matches!(c.as_deref(), Some("lane" | "track" | "shared_lane" | "share_busway")))
+        || l.parking.iter().any(|p| p.parks() || p.restriction.is_some())
+        || l.shoulder.iter().any(|&s| s);
+    (l.tagged || (!l.cycle_path && has_side_feat)).then_some(l)
+}
+
 pub(crate) fn level(ds: &DataSet, w: WayIdx) -> i32 {
     mapache_core::filter::level(ds, Prim::Way(w))
 }
@@ -4235,7 +4310,7 @@ fn halo_text(painter: &egui::Painter, shapes: &mut Vec<Shape>, label: &mapache_r
     }
 }
 
-fn chevron(tip: Pos2, dir: Vec2, length: f32, half: f32, stroke: Stroke) -> Shape {
+pub(crate) fn chevron(tip: Pos2, dir: Vec2, length: f32, half: f32, stroke: Stroke) -> Shape {
     let (back, n) = (tip - dir * length, Vec2::new(-dir.y, dir.x));
     Shape::line(vec![back + n * half, tip, back - n * half], stroke)
 }
@@ -4423,6 +4498,26 @@ mod slide_tests {
     }
 
     #[test]
+    fn everything_under_the_pointer_is_found() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let ring: Vec<NodeIdx> = [(-0.004, -0.004), (-0.004, 0.004), (0.004, 0.004), (0.004, -0.004)].iter().map(|&(la, lo)| b.point(la, lo)).collect();
+        let park = b.way(&[ring.clone(), vec![ring[0]]].concat(), &[("leisure", "park")]);
+        let (a, c, d) = (b.point(0.0, -0.002), b.point(0.0, 0.0), b.point(0.0, 0.002));
+        let road = b.way(&[a, c, d], &[("highway", "tertiary")]);
+        let over = b.way(&[d, c, a], &[("highway", "tertiary")]);
+        let ds = b.done();
+        let mut m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0)), scale: 1.0, ..Default::default() };
+        let at = |m: &MapView, lon: f64| m.to_screen(LatLon::from_degrees(0.0, lon).project());
+        let (road, over, park) = (Prim::Way(road), Prim::Way(over), Prim::Way(park));
+        assert_eq!(m.all_at(&ds, at(&m, 0.001)), [road, over, park]);
+        assert_eq!(m.all_at(&ds, at(&m, 0.0)), [Prim::Node(c), road, over, park], "with the node they share");
+        assert_eq!(m.all_at(&ds, at(&m, 0.003)), [park]);
+        assert!(m.all_at(&ds, at(&m, 0.01)).is_empty());
+        m.prefer = [over].into_iter().collect();
+        assert_eq!(m.all_at(&ds, at(&m, 0.001)), [road, over, park]);
+    }
+
+    #[test]
     fn a_click_on_a_fill_takes_the_smallest_area() {
         let mut b = mapache_core::testkit::Builder::new();
         let ring = |b: &mut mapache_core::testkit::Builder, r: f64| {
@@ -4479,6 +4574,26 @@ mod slide_tests {
         assert!(m.sync_prefer(&other, 2));
         assert!(m.prefer.contains(&Prim::Way(WayIdx(3))) && !m.prefer.contains(&Prim::Node(NodeIdx(500))));
         assert!(m.sync_prefer(&[], 3) && m.prefer.is_empty());
+    }
+
+    #[test]
+    fn a_preview_shows_new_points() {
+        let m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 800.0)), scale: 1.0, center: EastNorth::default(), ..Default::default() };
+        let mut ds = DataSet::new();
+        let mut cmd = Command::new("x");
+        let mut add = |cmd: &mut Command, lon: f64| cmd.add_node(&mut ds, LatLon::from_degrees(0.0, lon));
+        let tree = add(&mut cmd, 0.001);
+        let gone = add(&mut cmd, 0.002);
+        add(&mut cmd, 1.0);
+        let line = vec![add(&mut cmd, 0.0), add(&mut cmd, 0.003)];
+        cmd.add_way(&mut ds, line);
+        cmd.push(ds.delete_edit(Prim::Node(gone)));
+        let mut shapes = Vec::new();
+        m.preview(&mut shapes, &ds, &cmd);
+        let mut marks: Vec<Pos2> = shapes.iter().filter_map(|s| if let Shape::Circle(c) = s { Some(c.center) } else { None }).collect();
+        marks.dedup();
+        assert_eq!(marks, [m.screen(&ds, tree)]);
+        assert!(shapes.iter().any(|s| matches!(s, Shape::Path(_) | Shape::LineSegment { .. })), "the line too");
     }
 
     #[test]

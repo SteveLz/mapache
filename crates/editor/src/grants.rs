@@ -1,6 +1,13 @@
 use serde_json::Value;
 
-use crate::{ActionCall, Editor};
+use crate::{ActionCall, Detached, Editor};
+
+fn attributed(action: &str, e: String) -> String {
+    match crate::actions::plugin_of(action) {
+        Some(plugin) => format!("from the plugin {plugin}, not from Mapache: {e}"),
+        None => e,
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Grants {
@@ -80,7 +87,13 @@ impl Editor {
         if let Some(why) = self.refusal(call, grants) {
             return Err(why);
         }
-        self.run(call)
+        self.run(call).map_err(|e| attributed(&call.action, e))
+    }
+
+    pub fn detached_with(&self, call: &ActionCall) -> Option<Detached> {
+        let work = self.detached(&call.action, &call.params)?;
+        let action = call.action.clone();
+        Some(Box::new(move || work().map_err(|e| attributed(&action, e))))
     }
 
     pub fn missing_access(&self, call: &ActionCall, grants: &Grants) -> Vec<String> {

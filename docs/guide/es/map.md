@@ -8,10 +8,11 @@ editas.
 
 ## Imágenes de fondo
 
-En **Capas → Añadir** tienes OpenStreetMap Carto, Esri World Imagery e
-**Imágenes para esta zona…** (las fotos aéreas y mapas que cubren el
-centro del mapa, ordenados de mayor a menor calidad). Puedes apilar
-varias capas de imágenes, cada una con su propia opacidad.
+El **+** de **Imágenes**, en **Capas**, abre **Añadir imágenes**: primero
+OpenStreetMap Carto y Esri World Imagery, y después las fotos aéreas y
+mapas que cubren el centro del mapa, ordenados de mayor a menor calidad.
+Las pestañas los filtran por tipo. Puedes apilar varias capas de imágenes,
+cada una con su propia opacidad.
 
 - **Orden**: pasa el puntero sobre una capa de imágenes y usa sus
   flechas para subirla o bajarla. Para alternar entre dos capas (por
@@ -28,7 +29,9 @@ varias capas de imágenes, cada una con su propia opacidad.
   60 %).
 - **Desfase**: si una imagen no coincide con las trazas GPS o con los
   datos existentes, haz clic en su capa para ver su desfase, de hasta
-  1000 m en cada sentido. Pulsa el botón de mover y arrastra la imagen
+  100 km en cada sentido. Los metros son los del terreno donde se puso
+  el desfase, y la imagen sigue igual de desplazada vayas donde vayas
+  en el mapa. Pulsa el botón de mover y arrastra la imagen
   en el mapa (tus datos no se mueven, y el botón derecho sigue moviendo
   el mapa): `Intro` la deja ahí y `Esc` la devuelve a su sitio. También
   puedes escribir los metros. El botón del marcador guarda el desfase
@@ -40,8 +43,20 @@ varias capas de imágenes, cada una con su propia opacidad.
 - **Claves de API**: Mapbox Satellite, Thunderforest, Bing Maps Aerial y
   Azure Maps requieren tu propia clave, que se configura en **Ajustes →
   Servicios → Claves de imágenes**.
-- **Desde una URL…**: añade imágenes propias (el vuelo de un dron o una
-  ortofoto municipal) a partir de una URL de teselas o WMS.
+- **Personalizadas**: esta pestaña de **Añadir imágenes** guarda las tuyas
+  (el vuelo de un dron o una ortofoto municipal). Añádelas por su dirección
+  de teselas o WMS con **Desde una URL…**.
+- **Conjuntos**: si mapeas en varios sitios, guarda las imágenes de cada uno
+  con un nombre. El botón del marcador de **Imágenes** guarda las capas que
+  se ven ahora, con su orden, opacidad y desplazamiento, y cuáles están
+  ocultas. Haz clic en un conjunto para usarlo en lugar de las imágenes que
+  se ven; pasa el puntero sobre él para actualizarlo, cambiarle el nombre o
+  eliminarlo.
+- **Fondo al abrir** (**Ajustes → Mapa**): con qué se abre Mapache, una sola
+  imagen o uno de tus conjuntos. **Usar las capas que se ven ahora** guarda
+  las imágenes de **Capas** como un conjunto y se abre con él. Las imágenes
+  de un país dejan vacío el resto del mundo, así que deja debajo un mapa
+  mundial.
 - **Sobrezoom**: si te acercas más allá del último nivel de zoom de una
   capa, Mapache amplía el nivel de zoom más cercano disponible.
 
@@ -99,6 +114,14 @@ menores. Un pueblo, una ruta larga o unos pocos objetos en
 completos a cualquier zoom. Los puntos siguen visibles en zonas poco
 densas para que no parezcan vacías.
 
+De cerca, los estilos Oscuro y Claro dibujan los puentes por encima de lo
+que cruzan, con un borde a cada lado, y los túneles atenuados y con trazo
+discontinuo. Un puente dibujado con sus carriles lleva una sombra en lugar
+del borde. Los muros de contención, murallas, bordillos, acantilados,
+taludes, terraplenes y presas de derivación llevan rayitas en su lado bajo,
+a la derecha del sentido de la vía: si están en el lado equivocado,
+invierte la vía.
+
 ![La pestaña Vista: qué se muestra en el mapa, iconos por tipo, niveles y filtros rápidos](images/map-view-tab.jpg)
 
 ## Estilos y ajustes
@@ -118,9 +141,17 @@ un ajuste por su nombre y abre su página:
 - **Servicios** (**Ajustes → Servicios**): gestiona tus cuentas de OSM,
   la instancia de Overpass y tus claves de imágenes.
 - **Estilo del mapa e iconos de puntos** (**Ajustes → Mapa**): elige el
-  estilo base (Oscuro, Claro, Wireframe o un archivo MapCSS propio), el
-  fondo inicial y configura **Iconos de puntos** para cambiar u ocultar
+  estilo base (Oscuro, Claro, Wireframe o un archivo MapCSS tuyo con
+  **Sustituir por un archivo…**, que cambia todo el estilo), el
+  **Fondo al abrir** y configura **Iconos de puntos** para cambiar u ocultar
   el icono de determinados puntos.
 - **Estilos de pintura de JOSM** (**Ajustes → Mapa → Obtener estilos de
   JOSM…**): instala estilos de JOSM sobre el estilo principal; actívalos
   y ordénalos en **Capas de estilo**.
+- **Tus propios estilos** (**Ajustes → Mapa → Añadir un archivo de
+  estilo…**): dibuja un estilo tuyo sobre el principal, como una más de
+  las **Capas de estilo**. Elige un archivo `.mapcss`, o un `.zip` con el
+  estilo y sus imágenes. Mapache guarda una copia, así que la capa sigue
+  ahí si mueves o borras el archivo, y vuelve a leer el archivo cada vez
+  que lo guardas: edita un estilo y míralo en el mapa. Si añades otra vez
+  el mismo archivo, se actualiza su capa.

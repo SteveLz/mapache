@@ -30,6 +30,7 @@ licenses; on macOS, in the Mapache menu).
 | Packs of `packs/` (catalog, default packs, examples) | compiled into the app | each one's own (its `catalog.json` entry and README); only licences that allow redistribution |
 | OpenSidewalkMap's pathway ontology (`pathways_oswm.owl`) | `packs/oswm/`, compiled into the app | MIT — © 2023 Kauê de Moraes Vestena (`packs/oswm/LICENSE`) |
 | libphonenumber's metadata (which phone numbers exist in each country, their types and formats) | built into the `phonenumber` crate | Apache-2.0 — © The Libphonenumber Authors (in `THIRD-PARTY-LICENSES.txt` with the crate) |
+| QuickJS-NG, rquickjs, componentize-qjs and wasi-libc (the engine that runs plugins written in JavaScript) | `crates/plugins/engine/engine.wasm`, compiled into the app | MIT and Apache-2.0 (`crates/plugins/engine/LICENSES.txt`) |
 | Rust crates (egui, wgpu, resvg, …) | linked into the binaries | their own licenses, all permissive (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode…); each one's text in `THIRD-PARTY-LICENSES.txt` |
 
 The point icon atlas is built by `scripts/make-poi-icons.sh` and lists its

@@ -1,0 +1,32 @@
+{
+  "format": "mapache-plugin/1",
+  "api": "0.1",
+  "id": "osmose",
+  "name": { "en": "Osmose issues", "es": "Problemas de Osmose" },
+  "description": {
+    "en": "Lists what Osmose, a quality checker of OpenStreetMap, found in the area you are looking at",
+    "es": "Lista lo que Osmose, un comprobador de calidad de OpenStreetMap, ha encontrado en la zona que estás viendo"
+  },
+  "version": "0.1.0",
+  "author": "Mapache contributors",
+  "licence": "CC0-1.0",
+  "homepage": "https://osmose.openstreetmap.fr",
+  "file": "plugin.js",
+  "network": [
+    {
+      "host": "osmose.openstreetmap.fr",
+      "reason": { "en": "to ask for the issues of the area in view", "es": "para pedir los problemas de la zona que estás viendo" }
+    }
+  ],
+  "actions": [
+    {
+      "id": "issues",
+      "name": { "en": "Osmose issues in view", "es": "Problemas de Osmose en la vista" },
+      "description": {
+        "en": "Asks Osmose for the issues of the area in view and lists them. They are of its last analysis, which may be older than your data",
+        "es": "Pide a Osmose los problemas de la zona que estás viendo y los lista. Son de su último análisis, que puede ser más antiguo que tus datos"
+      },
+      "icon": "radar"
+    }
+  ]
+}

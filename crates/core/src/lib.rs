@@ -1,3 +1,5 @@
+pub const LONGEST_TAG: usize = 255;
+
 pub mod borders;
 pub mod building;
 pub mod changes;

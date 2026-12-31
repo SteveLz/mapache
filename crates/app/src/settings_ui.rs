@@ -13,6 +13,7 @@ enum Section {
     Keyboard,
     Tagging,
     Modules,
+    Plugins,
     Module(&'static str),
     Validation,
     Packs,
@@ -50,7 +51,9 @@ pub struct SettingsWindow {
     pack_confirm: Option<String>,
     pack_url: String,
     pack_licence: Option<(String, String, String)>,
+    pub said: Option<(&'static str, String)>,
     focus_module: Option<String>,
+    plugin_removing: Option<String>,
 }
 
 const MODULE_PAGES: [&str; 2] = ["lanes", "sidewalks"];
@@ -82,6 +85,7 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
         (Section::Map, "Map style"),
         (Section::Map, "Style layers"),
         (Section::Map, "Get JOSM styles…"),
+        (Section::Map, "Add a style file…"),
         (Section::Map, "Background at start"),
         (Section::Map, "Point icons"),
         (Section::Tagging, "Presets"),
@@ -93,6 +97,8 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
         (Section::Packs, "Packs"),
         (Section::Packs, "Other packs"),
         (Section::Packs, "Catalog"),
+        (Section::Plugins, "Plugins"),
+        (Section::Plugins, "Add from a folder…"),
         (Section::Automation, "Remote control"),
         (Section::Automation, "AI agents"),
     ]
@@ -108,7 +114,7 @@ fn search_index(st: &State) -> Vec<(Section, String)> {
 }
 
 fn modules_sorted(st: &State) -> Vec<(mapache_editor::module::ModuleInfo, bool)> {
-    let mut all: Vec<_> = st.editor.modules().collect();
+    let mut all: Vec<_> = st.editor.modules().filter(|(m, _)| !st.editor.module_only_by_user(m.id)).collect();
     all.sort_by_cached_key(|(m, _)| (m.early, mapache_core::text::fold(tr(m.name))));
     all
 }
@@ -116,6 +122,7 @@ fn modules_sorted(st: &State) -> Vec<(mapache_editor::module::ModuleInfo, bool)>
 #[allow(clippy::enum_variant_names)]
 pub enum Out {
     Agents(crate::agents_ui::Out),
+    Plugins(crate::plugins_ui::Out),
     Call(ActionCall),
     App(&'static str),
     KeymapChanged,
@@ -155,6 +162,10 @@ pub enum Out {
     SetPanoramaxServer(String),
     SetPanoramaxToken(String),
     SetStartImagery(Option<String>),
+    StartWithDefault,
+    StartWithSet(usize),
+    StartWithShown,
+    SetSetLayers(usize, Vec<crate::session::ImageryEntry>),
     SetStartLayer(bool),
     SetStartWindow(bool),
     SetImageryKey(String, String),
@@ -194,6 +205,8 @@ pub struct LanesOptions {
 
 pub struct State<'a> {
     pub editor: &'a Editor,
+    pub plugins: &'a mapache_plugins::Plugins,
+    pub plugin_asked: Option<&'a mapache_plugins::Candidate>,
     pub icon_rules: &'a [mapache_editor::config::IconRule],
     pub style_layers: &'a [mapache_editor::config::StyleLayer],
     pub style_stats: &'a rustc_hash::FxHashMap<String, (usize, usize)>,
@@ -215,7 +228,10 @@ pub struct State<'a> {
     pub overpass: &'a str,
     pub overpass_fallback: bool,
     pub start_imagery: Option<String>,
+    pub start_imagery_chosen: bool,
     pub imagery_offered: Vec<std::sync::Arc<crate::imagery::Source>>,
+    pub imagery_sets: &'a crate::imagery_sets::Sets,
+    pub imagery_shown: bool,
     pub start_layer: bool,
     pub start_window: bool,
     pub imagery_keys: &'a std::collections::BTreeMap<String, String>,
@@ -234,6 +250,13 @@ pub struct State<'a> {
     pub agents: crate::agents_ui::State,
 }
 
+fn recorded_key(events: &[Event]) -> Option<(Key, egui::Modifiers)> {
+    events.iter().find_map(|e| match e {
+        Event::Key { key, pressed: true, modifiers, .. } if !keymap::is_modifier(*key) => Some((*key, *modifiers)),
+        _ => None,
+    })
+}
+
 impl SettingsWindow {
     pub fn show(&mut self) {
         self.open = true;
@@ -243,6 +266,10 @@ impl SettingsWindow {
     pub fn ask_licence(&mut self, url: String, id: String, licence: String) {
         self.pack_licence = Some((url, id, licence));
         self.show_section("packs");
+    }
+
+    pub fn say(&mut self, page: &'static str, text: String) {
+        self.said = Some((page, text));
     }
 
     pub fn show_section(&mut self, name: &str) {
@@ -263,6 +290,7 @@ impl SettingsWindow {
             "packs" | "ontology" => Section::Packs,
             "services" | "account" => Section::Services,
             "automation" => Section::Automation,
+            "plugins" => Section::Plugins,
             _ => Section::General,
         });
     }
@@ -294,10 +322,7 @@ impl SettingsWindow {
         }
         if let Some(id) = self.capturing.clone() {
             let pressed = ctx.input_mut(|i| {
-                let found = i.events.iter().find_map(|e| match e {
-                    Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
-                    _ => None,
-                });
+                let found = recorded_key(&i.events);
                 if found.is_some() {
                     i.events.retain(|e| !matches!(e, Event::Key { .. } | Event::Text(_)));
                 }
@@ -339,6 +364,7 @@ impl SettingsWindow {
                             (Section::Packs, "package", tr("Packs")),
                             (Section::Automation, "bot", tr("Automation")),
                             (Section::Modules, "puzzle", tr("Modules")),
+                            (Section::Plugins, "plug", tr("Plugins")),
                         ];
                         let now = self.section.unwrap_or(Section::General);
                         let q = crate::i18n::Search::new(&self.find);
@@ -367,18 +393,22 @@ impl SettingsWindow {
                                 self.section = Some(s);
                                 self.capturing = None;
                             }
-                        }
-                        ui.spacing_mut().indent = crate::theme::space::L;
-                        ui.indent("module_pages", |ui| {
-                            for (info, _) in modules_sorted(st).into_iter().filter(|(m, on)| *on && MODULE_PAGES.contains(&m.id)) {
-                                let page = Section::Module(info.id);
-                                let on = self.section == Some(page);
-                                if crate::theme::list_row(ui, on, tr(info.name), !on).clicked() {
-                                    self.section = Some(page);
-                                    self.capturing = None;
-                                }
+                            let pages: Vec<_> = modules_sorted(st).into_iter().filter(|(m, on)| *on && MODULE_PAGES.contains(&m.id)).collect();
+                            if s != Section::Modules || pages.is_empty() {
+                                continue;
                             }
-                        });
+                            ui.spacing_mut().indent = crate::theme::space::L;
+                            ui.indent("module_pages", |ui| {
+                                for (info, _) in pages {
+                                    let page = Section::Module(info.id);
+                                    let on = self.section == Some(page);
+                                    if crate::theme::list_row(ui, on, tr(info.name), !on).clicked() {
+                                        self.section = Some(page);
+                                        self.capturing = None;
+                                    }
+                                }
+                            });
+                        }
                     });
                     let m = crate::theme::MARGIN;
                     let right = column.response.rect.right() + crate::theme::space::L;
@@ -397,7 +427,7 @@ impl SettingsWindow {
                         }
                         Section::Map => {
                             page().show(ui, |ui| {
-                                map(ui, st, &mut out);
+                                map(ui, st, &mut out, said(&self.said, "map"));
                                 crate::theme::group_gap(ui);
                                 self.icon_rules(ui, st, &mut out);
                             });
@@ -410,6 +440,13 @@ impl SettingsWindow {
                         }
                         Section::Modules => {
                             page().show(ui, |ui| modules(ui, st, &mut out, &mut self.focus_module, &mut self.section));
+                        }
+                        Section::Plugins => {
+                            page().show(ui, |ui| {
+                                let mut asked = Vec::new();
+                                crate::plugins_ui::page(ui, st.plugins, st.plugin_asked, said(&self.said, "plugins"), &mut self.plugin_removing, &mut asked);
+                                out.extend(asked.into_iter().map(Out::Plugins));
+                            });
                         }
                         Section::Module(id) => {
                             page().show(ui, |ui| module_page(ui, id, st, &mut out));
@@ -425,7 +462,7 @@ impl SettingsWindow {
                             page().show(ui, |ui| self.validation(ui, st, &mut out));
                         }
                         Section::Packs => {
-                            page().show(ui, |ui| packs(ui, st, &mut out, &mut self.pack_confirm, &mut self.pack_url, &mut self.pack_licence));
+                            page().show(ui, |ui| packs(ui, st, &mut out, &mut self.pack_confirm, &mut self.pack_url, &mut self.pack_licence, said(&self.said, "packs")));
                         }
                         Section::Services => {
                             page().show(ui, |ui| {
@@ -492,7 +529,7 @@ impl SettingsWindow {
     }
 
     fn imagery_keys(&mut self, ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
-        crate::theme::group_title(ui, tr("Imagery keys"), Some(tr("Some imagery needs a key of yours. With one, it shows in Layers → Add → Imagery for this area. Keys stay in your settings on this computer.")));
+        crate::theme::group_title(ui, tr("Imagery keys"), Some(tr("Some imagery needs a key of yours. With one, it can be added in Layers → Imagery. Keys stay in your settings on this computer.")));
         let typed = self.imagery_keys.get_or_insert_with(|| st.imagery_keys.clone());
         crate::ui::FormGrid::new("imagery_keys").columns(3).show(ui, |ui| {
             for (id, label, link) in crate::imagery::KEY_PROVIDERS {
@@ -758,6 +795,7 @@ impl SettingsWindow {
         if !any {
             crate::ui::empty_state(ui, tr("No pack turned on has rules."));
         }
+        self.add_in_packs(ui);
         crate::theme::group_gap(ui);
         crate::theme::group_title(ui, tr("My rules"), Some(tr("Rules of your own, saying which objects (a search, as in the search box) and what to say of them. They are a pack, My rules, in Settings → Packs.")));
         let lang = mapache_packs::manage::language();
@@ -1409,6 +1447,13 @@ fn remote_control(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
 }
 
 impl SettingsWindow {
+    fn add_in_packs(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(crate::theme::space::S);
+        if ui.button(icons::with("package", tr("Add in Packs…"))).on_hover_text(tr("Opens Settings → Packs, where preset files (.xml) and rule files (.mapcss) are added, turned off and removed")).clicked() {
+            self.section = Some(Section::Packs);
+        }
+    }
+
     fn presets(&mut self, ui: &mut egui::Ui, st: &State) {
         crate::theme::group_title(ui, tr("Presets"), Some(tr("The feature types offered when tagging, from the packs turned on in Settings → Packs. A JOSM presets file (.xml, like those on the JOSM wiki) is added there, as a pack.")));
         if !st.editor.presets.packs().any(|(p, on)| on && !p.presets.is_empty()) {
@@ -1420,6 +1465,7 @@ impl SettingsWindow {
                 ui.label(crate::theme::hint(crate::i18n::trn("{n} preset", "{n} presets", pack.presets.len())));
             });
         }
+        self.add_in_packs(ui);
     }
 }
 
@@ -1487,6 +1533,7 @@ fn module_page(ui: &mut egui::Ui, id: &str, st: &State, out: &mut Vec<Out>) {
             road_widths(ui, st, out);
         }
         "lanes" => {
+            lanes_caution(ui);
             driving_side(ui, st, out);
             centre_colour(ui, st, out);
             lanes_drawing(ui, st, out);
@@ -1497,7 +1544,7 @@ fn module_page(ui: &mut egui::Ui, id: &str, st: &State, out: &mut Vec<Out>) {
 
 const SHOW_PACK_FOLDERS: bool = false;
 
-fn packs(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, confirm: &mut Option<String>, url: &mut String, asked: &mut Option<(String, String, String)>) {
+fn packs(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, confirm: &mut Option<String>, url: &mut String, asked: &mut Option<(String, String, String)>, said: Option<&str>) {
     use mapache_packs::{catalog, manage};
     let listed = manage::listed();
     let mut packs: Vec<&manage::Listed> = listed.iter().collect();
@@ -1578,6 +1625,9 @@ fn packs(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, confirm: &mut Option
                 }
             }
         });
+        if let Some(text) = said {
+            crate::ui::notice_raw(ui, crate::ui::Status::Warning, text);
+        }
     });
     ui.add_space(crate::theme::space::S);
     crate::theme::section_title(ui, tr("Installed packs"), None, |_| {});
@@ -1780,6 +1830,15 @@ fn packs(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, confirm: &mut Option
     }
 }
 
+fn lanes_caution(ui: &mut egui::Ui) {
+    crate::ui::alert_card(ui, crate::ui::Status::Warning, |ui| {
+        ui.label(crate::theme::strong(icons::with("triangle-alert", tr("The drawing is not reality")), crate::theme::size::SECTION));
+        ui.label(tr("Lanes are drawn from the tags, approximately, and the drawing can have mistakes. It helps you see whether the tagging may be right or wrong, but it isn't the truth."));
+        ui.label(tr("Don't change tags to make the drawing look better: tag what is really on the road."));
+    });
+    ui.add_space(crate::theme::space::M);
+}
+
 fn driving_side(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
     crate::ui::setting_row(ui, tr("Traffic drives on"), None, |ui| {
         if let Some(v) = crate::ui::segmented_pick(ui, st.driving_side, &[("", tr("Side of the place")), ("right", tr("Right")), ("left", tr("Left"))]) {
@@ -1895,7 +1954,11 @@ fn mouse(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
     }
 }
 
-fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
+fn said<'a>(said: &'a Option<(&'static str, String)>, page: &str) -> Option<&'a str> {
+    said.as_ref().filter(|(p, _)| *p == page).map(|(_, text)| text.as_str())
+}
+
+fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>, said: Option<&str>) {
     crate::theme::group_title(ui, tr("Map style"), Some(tr("Styles are MapCSS, as JOSM's. They support node/way/area/relation selectors with tag conditions (also regexes, numbers, classes, zoom ranges, parent > child, the style's options); color, width, z-index (draw layer 0–9), casings, dashes, fills, symbol shapes and outlines, icons, text labels, visibility. Rules Mapache can't draw yet are left out. The canvas block sets the background and selection colors.")));
     let style = st.editor.view.style.as_str();
     let mut styles: Vec<(Option<&str>, String)> = [("dark", "moon", "Dark"), ("light", "sun", "Light"), ("wireframe", "scan", "Wireframe")].into_iter().map(|(id, icon, label)| (Some(id), icons::with(icon, tr(label)))).collect();
@@ -1903,7 +1966,7 @@ fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
         let name = std::path::Path::new(style).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
         styles.push((Some(style), icons::with("file-code", &name)));
     }
-    styles.push((None, icons::with("file-code", tr("MapCSS file…"))));
+    styles.push((None, icons::with("file-code", tr("Replace with a file…"))));
     match crate::ui::segmented_pick(ui, Some(style), &styles) {
         Some(Some(id)) => out.push(Out::Call(ActionCall::new("map.style", json!({ "style": id })))),
         Some(None) => out.push(Out::App("app.open_style")),
@@ -1925,7 +1988,12 @@ fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
     let n = layers.len();
     for (i, l) in layers.iter_mut().enumerate() {
         ui.horizontal(|ui| {
-            changed |= ui.checkbox(&mut l.enabled, &l.title).changed();
+            let mut row = ui.checkbox(&mut l.enabled, &l.title);
+            changed |= row.changed();
+            if let Some(f) = &l.file {
+                row = row.on_hover_text(trf("From {file}, read again each time it is saved", &[("file", &f.path.display())]));
+            }
+            drop(row);
             if let Some((rules, skipped)) = st.style_stats.get(&l.id) {
                 ui.label(crate::theme::hint(if *skipped > 0 { crate::i18n::trnf("{n} rule ({m} not supported)", "{n} rules ({m} not supported)", *rules, &[("m", skipped)]) } else { crate::i18n::trn("{n} rule", "{n} rules", *rules) }));
             }
@@ -1956,15 +2024,87 @@ fn map(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
     if changed {
         out.push(Out::SetStyleLayers(layers));
     }
-    if ui.button(icons::with("palette", tr("Get JOSM styles…"))).clicked() {
-        out.push(Out::App("app.style_catalog"));
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(icons::with("file-plus", tr("Add a style file…"))).on_hover_text(tr("A MapCSS style (.mapcss), or a .zip with it and its images, drawn over the map style")).clicked() {
+            out.push(Out::App("app.add_style"));
+        }
+        if ui.button(icons::with("palette", tr("Get JOSM styles…"))).clicked() {
+            out.push(Out::App("app.style_catalog"));
+        }
+    });
+    if let Some(text) = said {
+        crate::ui::notice_raw(ui, crate::ui::Status::Warning, text);
     }
     crate::theme::group_gap(ui);
-    crate::theme::group_title(ui, tr("Background at start"), Some(tr("Shown when Mapache opens; more imagery is in Layers → Add.")));
-    let mut imagery: Vec<(Option<&str>, String)> = vec![(None, tr("None").to_string())];
-    imagery.extend(st.imagery_offered.iter().map(|s| (Some(s.id.as_str()), icons::with("image", &s.name))));
-    if let Some(id) = crate::ui::segmented_pick(ui, st.start_imagery.as_deref(), &imagery) {
-        out.push(Out::SetStartImagery(id.map(str::to_string)));
+    start_imagery(ui, st, out);
+}
+
+fn start_imagery(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Start<'a> {
+        Source(Option<&'a str>),
+        Set(usize),
+    }
+    crate::theme::group_title(ui, tr("Background at start"), Some(tr("What Mapache opens with: one source, or a set of your imagery layers. Your sets are also in Layers → Imagery, under the bookmark.")));
+    let sets = &st.imagery_sets.list;
+    let chosen = st.imagery_sets.start();
+    let mut options = vec![(Start::Source(None), tr("None").to_string())];
+    options.extend(st.imagery_offered.iter().map(|s| (Start::Source(Some(s.id.as_str())), icons::with("image", &s.name))));
+    options.extend(sets.iter().enumerate().map(|(i, s)| (Start::Set(i), icons::with("bookmark", &s.name))));
+    match crate::ui::segmented_pick(ui, chosen.map_or(Start::Source(st.start_imagery.as_deref()), Start::Set), &options) {
+        Some(Start::Source(id)) => out.push(Out::SetStartImagery(id.map(str::to_string))),
+        Some(Start::Set(i)) => out.push(Out::StartWithSet(i)),
+        None => {}
+    }
+    if let Some(i) = chosen {
+        set_layers(ui, i, crate::session::imagery_entries(&sets[i].layers), out);
+    }
+    let label = chosen.map_or_else(|| tr("Use the layers shown now").to_string(), |i| trf("Update {name} with the layers shown now", &[("name", &sets[i].name)]));
+    let tip = tr("The imagery in Layers as it is now: its order, opacity and offset, and which of it is hidden");
+    ui.horizontal_wrapped(|ui| {
+        if ui.add_enabled(st.imagery_shown, egui::Button::new(icons::with("layers", &label))).on_hover_text(tip).on_disabled_hover_text(tr("Add imagery in Layers first")).clicked() {
+            out.push(Out::StartWithShown);
+        }
+        if st.start_imagery_chosen && ui.button(icons::with("rotate-ccw", tr("Back to default"))).clicked() {
+            out.push(Out::StartWithDefault);
+        }
+    });
+    ui.label(crate::theme::hint(tr("Imagery of one country leaves the rest of the world empty: keep a world map under it.")));
+}
+
+fn set_layers(ui: &mut egui::Ui, set: usize, mut layers: Vec<crate::session::ImageryEntry>, out: &mut Vec<Out>) {
+    let (mut changed, mut remove, mut swap) = (false, None, None);
+    let n = layers.len();
+    if n == 0 {
+        ui.label(crate::theme::hint(tr("None: Mapache opens without a background")));
+    }
+    for (i, l) in layers.iter_mut().enumerate().rev() {
+        ui.horizontal(|ui| {
+            changed |= ui.checkbox(&mut l.visible, &l.name).on_hover_text(tr("Shown when Mapache opens (else in the list, hidden)")).changed();
+            if l.opacity < 1.0 {
+                ui.label(crate::theme::hint(format!("{:.0} %", l.opacity * 100.0)));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::theme::icon_button(ui, "trash-2").on_hover_text(tr("Remove from this list")).clicked() {
+                    remove = Some(i);
+                }
+                if crate::theme::icon_button_if(ui, i > 0, "chevron-down").on_hover_text(tr("Move down")).clicked() {
+                    swap = Some((i, i - 1));
+                }
+                if crate::theme::icon_button_if(ui, i + 1 < n, "chevron-up").on_hover_text(tr("Move up")).clicked() {
+                    swap = Some((i, i + 1));
+                }
+            });
+        });
+    }
+    if let Some((a, b)) = swap {
+        layers.swap(a, b);
+    }
+    if let Some(i) = remove {
+        layers.remove(i);
+    }
+    if changed || swap.is_some() || remove.is_some() {
+        out.push(Out::SetSetLayers(set, layers));
     }
 }
 
@@ -2121,5 +2261,29 @@ fn sev_label(s: &str) -> &'static str {
         "error" => tr("Error"),
         "info" => tr("Info"),
         _ => tr("Warning"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::Modifiers;
+
+    fn key(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
+        Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers }
+    }
+
+    #[test]
+    fn a_shortcut_is_recorded_without_its_modifier_keys() {
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        assert_eq!(recorded_key(&[key(Key::ControlLeft, true, ctrl)]), None, "Ctrl alone: still waiting");
+        let events = [key(Key::ControlLeft, true, ctrl), key(Key::K, true, ctrl)];
+        let (k, m) = recorded_key(&events).unwrap();
+        assert_eq!((k, m), (Key::K, ctrl));
+        let both = ctrl | Modifiers::SHIFT;
+        let events = [key(Key::ControlLeft, true, ctrl), key(Key::ShiftRight, true, both), key(Key::AltLeft, false, both), key(Key::K, true, both)];
+        assert_eq!(recorded_key(&events), Some((Key::K, both)));
+        assert_eq!(recorded_key(&[key(Key::SuperLeft, true, Modifiers::NONE)]), None);
+        assert_eq!(keymap::format(both, Key::K), if cfg!(target_os = "macos") { "Cmd+Control+Shift+K" } else { "Cmd+Shift+K" });
     }
 }

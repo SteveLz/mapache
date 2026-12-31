@@ -607,18 +607,53 @@ pub struct ImageryLayer {
     pub visible: bool,
     pub opacity: f32,
     pub offset: [f64; 2],
-    moving: Option<[f64; 2]>,
+    pub offset_lat: Option<f64>,
+    moving: Option<([f64; 2], Option<f64>)>,
 }
 
-pub const MAX_OFFSET: f64 = 1000.0;
+pub const MAX_OFFSET: f64 = 100_000.0;
 
 impl ImageryLayer {
     pub fn is_moving(&self) -> bool {
         self.moving.is_some()
     }
 
-    pub fn shift(&mut self, [east, north]: [f64; 2]) {
+    pub fn set_offset(&mut self, offset: [f64; 2], lat: f64) {
+        self.offset = offset.map(|m| m.clamp(-MAX_OFFSET, MAX_OFFSET));
+        self.offset_lat = Some(lat);
+    }
+
+    pub fn clear_offset(&mut self) {
+        self.offset = [0.0, 0.0];
+        self.offset_lat = None;
+    }
+
+    pub fn world_offset(&self, view_lat: f64) -> [f64; 2] {
+        let (east, north) = mapache_core::geodesy::mercator_scales(self.offset_lat.unwrap_or(view_lat));
+        [self.offset[0] / east.max(1e-6), self.offset[1] / north.max(1e-6)]
+    }
+
+    pub fn offset_at(&self, lat: f64) -> [f64; 2] {
+        let (east, north) = mapache_core::geodesy::mercator_scales(lat);
+        let w = self.world_offset(lat);
+        [w[0] * east, w[1] * north]
+    }
+
+    fn place_offset(&mut self, view_lat: f64) {
+        if self.offset == [0.0, 0.0] {
+            self.offset_lat = None;
+        } else if self.offset_lat.is_none() {
+            self.offset_lat = Some(view_lat);
+        }
+    }
+
+    pub fn shift(&mut self, [east, north]: [f64; 2], lat: f64) {
+        let at = self.offset_lat.unwrap_or(lat);
+        let (e0, n0) = mapache_core::geodesy::mercator_scales(lat);
+        let (e1, n1) = mapache_core::geodesy::mercator_scales(at);
+        let (east, north) = (east / e0.max(1e-6) * e1, north / n0.max(1e-6) * n1);
         self.offset = [(self.offset[0] + east).clamp(-MAX_OFFSET, MAX_OFFSET), (self.offset[1] + north).clamp(-MAX_OFFSET, MAX_OFFSET)];
+        self.offset_lat = Some(at);
     }
 
     pub fn settle(&mut self) {
@@ -663,7 +698,7 @@ pub fn saved_offsets_menu(ui: &mut egui::Ui, layer: &mut ImageryLayer, saved: &m
                 let o = &saved[i];
                 ui.horizontal(|ui| {
                     if ui.button(tr("Use")).clicked() {
-                        layer.offset = o.offset.map(|m| m.clamp(-MAX_OFFSET, MAX_OFFSET));
+                        layer.set_offset(o.offset, o.lat);
                         ui.close();
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -698,7 +733,7 @@ pub fn saved_offsets_menu(ui: &mut egui::Ui, layer: &mut ImageryLayer, saved: &m
                 let taken = near.iter().any(|&(i, _)| saved.get(i).is_some_and(|o| o.name == typed));
                 let save = ui.add_enabled(!typed.is_empty(), egui::Button::new(if taken { tr("Replace") } else { tr("Save") }));
                 if !typed.is_empty() && (save.clicked() || enter) {
-                    save_offset(saved, SavedOffset { imagery: layer.source.id.clone(), name: typed.to_string(), offset: layer.offset, lat: at.lat(), lon: at.lon() });
+                    save_offset(saved, SavedOffset { imagery: layer.source.id.clone(), name: typed.to_string(), offset: layer.offset_at(at.lat()), lat: at.lat(), lon: at.lon() });
                     name.clear();
                     changed = true;
                     ui.close();
@@ -796,6 +831,7 @@ pub struct Imagery {
     pub keys: std::collections::BTreeMap<String, String>,
     pub custom: Vec<mapache_editor::config::CustomImagery>,
     pub saved_offsets: Vec<SavedOffset>,
+    pub sets: crate::imagery_sets::Sets,
     pub settings_changed: bool,
     pending: Vec<crate::loader::Pending<Result<Source, String>>>,
     world: String,
@@ -834,6 +870,7 @@ impl Imagery {
             keys: Default::default(),
             custom: Vec::new(),
             saved_offsets: Vec::new(),
+            sets: Default::default(),
             settings_changed: false,
             pending: Vec::new(),
             world: mapache_io::osm_auth::OSM_WORLD.into(),
@@ -1044,6 +1081,41 @@ impl Imagery {
         self.add_at(self.layers.len(), source);
     }
 
+    pub fn show_only(&mut self, entries: &[crate::session::ImageryEntry]) {
+        self.layers.clear();
+        let problems = self.restore(entries);
+        self.last_error = (!problems.is_empty()).then(|| problems.join(" · "));
+    }
+
+    pub fn entries(&self) -> Vec<crate::session::ImageryEntry> {
+        self.layers
+            .iter()
+            .map(|l| crate::session::ImageryEntry { source: l.source.entry(&self.keys), name: l.name.clone(), visible: l.visible, opacity: l.opacity, offset: l.offset, offset_lat: l.offset_lat })
+            .collect()
+    }
+
+    pub fn restore(&mut self, entries: &[crate::session::ImageryEntry]) -> Vec<String> {
+        let mut problems = Vec::new();
+        for e in entries {
+            let source = match Source::from_entry(&e.source, &self.keys) {
+                Ok(s) => s,
+                Err(err) => {
+                    problems.push(err);
+                    continue;
+                }
+            };
+            let before = self.layers.len();
+            self.add(Arc::new(source));
+            if let Some(l) = self.layers.get_mut(before) {
+                l.name = e.name.clone();
+                l.visible = e.visible;
+                l.opacity = e.opacity;
+                (l.offset, l.offset_lat) = (e.offset, e.offset_lat);
+            }
+        }
+        problems
+    }
+
     pub fn add_at(&mut self, i: usize, source: Arc<Source>) {
         if !self.of_this_map(&source) {
             if module_world(&source.id).is_none() {
@@ -1051,7 +1123,7 @@ impl Imagery {
             }
             return;
         }
-        self.layers.insert(i.min(self.layers.len()), ImageryLayer { name: source.name.clone(), source, visible: true, opacity: 1.0, offset: [0.0, 0.0], moving: None });
+        self.layers.insert(i.min(self.layers.len()), ImageryLayer { name: source.name.clone(), source, visible: true, opacity: 1.0, offset: [0.0, 0.0], offset_lat: None, moving: None });
     }
 
     pub fn moving(&mut self) -> Option<&mut ImageryLayer> {
@@ -1062,14 +1134,14 @@ impl Imagery {
         self.stop_moving(true);
         if let Some(l) = self.layers.get_mut(i) {
             l.visible = true;
-            l.moving = Some(l.offset);
+            l.moving = Some((l.offset, l.offset_lat));
         }
     }
 
     pub fn stop_moving(&mut self, keep: bool) -> bool {
         let Some(l) = self.moving() else { return false };
-        if let Some(before) = l.moving.take().filter(|_| !keep) {
-            l.offset = before;
+        if let Some((offset, lat)) = l.moving.take().filter(|_| !keep) {
+            (l.offset, l.offset_lat) = (offset, lat);
         }
         true
     }
@@ -1186,10 +1258,12 @@ impl Imagery {
     ) {
         self.receive(painter.ctx());
         self.seen.clear();
-        let visible: Vec<(Arc<Source>, f32, [f64; 2])> = self.layers.iter().filter(|l| l.visible).map(|l| (l.source.clone(), l.opacity, l.offset)).collect();
-        let (east, north) = mapache_core::geodesy::mercator_scales(mapache_core::geo::unproject(to_world(rect.center())).0);
+        let view_lat = mapache_core::geo::unproject(to_world(rect.center())).0;
+        for l in &mut self.layers {
+            l.place_offset(view_lat);
+        }
+        let visible: Vec<(Arc<Source>, f32, [f64; 2])> = self.layers.iter().filter(|l| l.visible).map(|l| (l.source.clone(), l.opacity, l.world_offset(view_lat))).collect();
         for (source, opacity, off) in &visible {
-            let off = [off[0] / east.max(1e-6), off[1] / north.max(1e-6)];
             let tw = |p: Pos2| {
                 let e = to_world(p);
                 EastNorth::new(e.x - off[0], e.y - off[1])
@@ -1203,9 +1277,11 @@ impl Imagery {
         self.seen_3d.clear();
     }
 
-    pub fn ground(&mut self, tl: EastNorth, br: EastNorth, mpp: f64) -> Option<(Vec<GroundTile>, [f64; 2])> {
+    pub fn ground(&mut self, tl: EastNorth, br: EastNorth, mpp: f64, lat: f64) -> Option<(Vec<GroundTile>, [f64; 2])> {
         let layer = self.layers.iter().rev().find(|l| l.visible)?;
-        let (src, offset) = (layer.source.clone(), layer.offset);
+        let (src, offset) = (layer.source.clone(), layer.offset_at(lat));
+        let w = layer.world_offset(lat);
+        let (tl, br) = (EastNorth::new(tl.x - w[0], tl.y - w[1]), EastNorth::new(br.x - w[0], br.y - w[1]));
         let si = src.key();
         let z_ideal = mapache_core::geo::zoom_at(mpp).round();
         let (z, x0, x1, y0, y1) = tile_range(src.min_zoom, src.max_zoom, z_ideal, tl, br)?;
@@ -1390,18 +1466,20 @@ const CATEGORIES: &[(&str, &str, &[&str])] = &[
     ("Maps", "map", &["map", "osmbasedmap"]),
     ("Historic", "history", &["historicphoto", "historicmap"]),
     ("Other", "layers", &["elevation", "other", "qa"]),
+    ("Custom", "link", &[]),
 ];
+const CUSTOM: &str = "Custom";
 
 impl Imagery {
     pub fn browser_ui(&mut self, ctx: &egui::Context, center: Option<LatLon>) {
         if !self.browser.open {
             return;
         }
-        let catalog = self.catalog(ctx).cloned();
+        let catalog = if self.earth { self.catalog(ctx).cloned() } else { Some(Ok(Default::default())) };
         let mut open = true;
         let mut add = None;
-        crate::theme::window(ctx, "layers", tr("Imagery for this area"), egui::Id::unique("imagery_browser_window")).open(&mut open).default_size([480.0, 520.0]).collapsible(false).show(ctx, |ui| {
-            ui.horizontal(|ui| {
+        crate::theme::window(ctx, "layers", tr("Add imagery"), egui::Id::unique("imagery_browser_window")).open(&mut open).default_size([660.0, 520.0]).collapsible(false).show(ctx, |ui| {
+            ui.horizontal_wrapped(|ui| {
                 crate::ui::search_field(ui, &mut self.browser.search, tr("Search"), 180.0);
                 for (label, icon, _) in CATEGORIES {
                     let on = self.browser.category == Some(*label);
@@ -1411,38 +1489,45 @@ impl Imagery {
                 }
             });
             ui.add_space(crate::theme::space::S);
-            let list = match &catalog {
-                None => {
-                    crate::ui::loading_row(ui, tr("Loading the imagery index…"));
-                    return;
-                }
+            let q = crate::i18n::Search::new(&self.browser.search);
+            if self.browser.category == Some(CUSTOM) {
+                self.custom_ui(ui, &q);
+                return;
+            }
+            let cats: Option<&[&str]> = self.browser.category.and_then(|c| CATEGORIES.iter().find(|x| x.0 == c)).map(|x| x.2);
+            let asked = |s: &Arc<Source>| q.finds(&s.name) && cats.is_none_or(|c| c.contains(&s.category.as_str()));
+            let mut list: Vec<Arc<Source>> = self.offered();
+            list.extend(self.custom.iter().map(|c| Arc::new(Source::custom(c))));
+            list.retain(asked);
+            if !self.earth {
+                ui.label(crate::theme::hint(tr("Imagery of real places isn't offered, because this map's places aren't on Earth.")));
+            }
+            match &catalog {
+                None => crate::ui::loading_row(ui, tr("Loading the imagery index…")),
                 Some(Err(e)) => {
                     crate::ui::notice(ui, crate::ui::Status::Warning, e);
-                    return;
                 }
-                Some(Ok(l)) => l.clone(),
-            };
-            let q = crate::i18n::Search::new(&self.browser.search);
-            let cats: Option<&[&str]> = self.browser.category.and_then(|c| CATEGORIES.iter().find(|x| x.0 == c)).map(|x| x.2);
-            let mut here: Vec<&Arc<Source>> = list
-                .iter()
-                .filter(|s| center.is_none_or(|c| s.covers(c)))
-                .filter(|s| q.finds(&s.name))
-                .filter(|s| cats.is_none_or(|c| c.contains(&s.category.as_str())))
-                .collect();
-            here.sort_by_key(|s| (!s.best, s.bbox.is_none(), s.category != "photo", s.name.to_lowercase()));
-            ui.label(crate::theme::hint(crate::i18n::trn("{n} source covers this place · from the editor-layer-index", "{n} sources cover this place · from the editor-layer-index", here.len())));
+                Some(Ok(all)) => {
+                    let first: Vec<String> = self.offered().iter().map(|s| s.id.clone()).collect();
+                    let mut here: Vec<&Arc<Source>> = all.iter().filter(|s| center.is_none_or(|c| s.covers(c)) && !first.contains(&s.id) && asked(s)).collect();
+                    here.sort_by_key(|s| (!s.best, s.bbox.is_none(), s.category != "photo", s.name.to_lowercase()));
+                    if self.earth {
+                        ui.label(crate::theme::hint(crate::i18n::trn("{n} source covers this place · from the editor-layer-index", "{n} sources cover this place · from the editor-layer-index", here.len())));
+                    }
+                    list.extend(here.into_iter().cloned());
+                }
+            }
             if let Some(n) = &self.browser.note {
                 crate::ui::notice_small(ui, crate::ui::Status::Warning, n);
             }
-            crate::ui::Scroll::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, here.len(), |ui, range| {
-                for s in &here[range] {
+            crate::ui::Scroll::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, list.len(), |ui, range| {
+                for s in &list[range] {
                     ui.horizontal(|ui| {
                         ui.set_min_height(26.0);
                         let keyed = s.needs_key.as_ref().is_none_or(|p| self.keys.get(p).is_some_and(|k| !k.trim().is_empty()));
                         let tip = if keyed { tr("Add as a background layer") } else { tr("Needs a key of yours, in Settings → Services") };
                         if ui.button(crate::icons::icon(if keyed { "plus" } else { "key-round" })).on_hover_text(tip).clicked() {
-                            add = Some((*s).clone());
+                            add = Some(s.clone());
                         }
                         if s.best {
                             ui.label(RichText::new(crate::icons::icon("star")).color(crate::theme::warning(ui))).on_hover_text(tr("Best imagery for this area"));
@@ -1457,6 +1542,48 @@ impl Imagery {
             self.browser.note = self.add_catalog(&s, ctx).err();
         }
         self.browser.open = open;
+    }
+
+    fn custom_ui(&mut self, ui: &mut egui::Ui, q: &crate::i18n::Search) {
+        if ui.button(crate::icons::with("link", tr("From an address…"))).on_hover_text(tr("Tiles or a WMS of your own, by their address")).clicked() {
+            self.address = AddressForm { open: true, ..Default::default() };
+        }
+        ui.add_space(crate::theme::space::S);
+        if self.custom.is_empty() {
+            crate::ui::empty_state(ui, tr("The imagery you add by its address is kept here"));
+            return;
+        }
+        let (mut add, mut edit, mut forget) = (None, None, None);
+        crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            for (i, c) in self.custom.iter().enumerate().filter(|(_, c)| q.finds(&c.name)) {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(26.0);
+                    if ui.button(crate::icons::icon("plus")).on_hover_text(tr("Add as a background layer")).clicked() {
+                        add = Some(i);
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if crate::theme::icon_button(ui, "trash-2").on_hover_text(tr("Forget this imagery")).clicked() {
+                            forget = Some(i);
+                        }
+                        if crate::theme::icon_button(ui, "pencil").on_hover_text(tr("Edit this imagery")).clicked() {
+                            edit = Some(i);
+                        }
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.add(egui::Label::new(&c.name).truncate()).on_hover_text(&c.url);
+                        });
+                    });
+                });
+            }
+        });
+        if let Some(c) = add.and_then(|i| self.custom.get(i)) {
+            self.add(Arc::new(Source::custom(c)));
+        }
+        if let Some(i) = edit {
+            self.edit_custom(i);
+        }
+        if let Some(i) = forget {
+            self.forget_custom(i);
+        }
     }
 
     pub fn ask_offsets(&mut self, i: usize, ctx: &egui::Context) {
@@ -1504,7 +1631,7 @@ impl Imagery {
                                 let shift = trf("Shift this imagery {e} m east, {n} m north", &[("e", &format!("{e:.1}")), ("n", &format!("{n:.1}"))]);
                                 let too_far = trf("Farther than an offset can be ({n} m)", &[("n", &MAX_OFFSET)]);
                                 if ui.add_enabled(fits, egui::Button::new(tr("Use"))).on_hover_text(shift).on_disabled_hover_text(too_far).clicked() {
-                                    apply = Some([e, n]);
+                                    apply = Some(([e, n], o.lat));
                                 }
                                 ui.vertical(|ui| {
                                     let title = if o.description.is_empty() { tr("(no description)").to_string() } else { o.description.clone() };
@@ -1526,8 +1653,8 @@ impl Imagery {
                 }
             }
         });
-        if let (Some(off), Some(l)) = (apply, self.layers.get_mut(w.layer)) {
-            l.offset = off;
+        if let (Some((off, lat)), Some(l)) = (apply, self.layers.get_mut(w.layer)) {
+            l.set_offset(off, lat);
         }
         if !open || apply.is_some() {
             self.offsets = None;
@@ -1648,6 +1775,48 @@ mod tests {
     }
 
     #[test]
+    fn an_offset_shifts_the_imagery_as_much_wherever_the_view_is() {
+        let mut im = Imagery::new(egui::Context::default());
+        im.add(Arc::new(Source::simple("a", "a", "https://example.org/{zoom}/{x}/{y}.png", 19, "", "other")));
+        let l = &mut im.layers[0];
+        l.set_offset([50_000.0, -20_000.0], 40.0);
+        let (here, north) = (l.world_offset(40.0), l.world_offset(40.45));
+        assert!((here[0] - north[0]).abs() < 1e-6 && (here[1] - north[1]).abs() < 1e-6, "{here:?} {north:?}");
+        assert!((l.offset_at(40.0)[0] - 50_000.0).abs() < 1e-6);
+        let east = |lat: f64| mapache_core::geodesy::mercator_scales(lat).0;
+        let there = l.offset_at(60.0);
+        assert!((there[0] - 50_000.0 * east(60.0) / east(40.0)).abs() < 1e-6, "{there:?}");
+        l.shift([100.0, 0.0], 60.0);
+        let moved = l.offset[0] - 50_000.0;
+        assert!((moved - 100.0 * east(40.0) / east(60.0)).abs() < 1e-6, "{moved}");
+        assert_eq!(l.offset_lat, Some(40.0));
+        l.clear_offset();
+        l.offset = [10.0, 0.0];
+        l.place_offset(12.0);
+        assert_eq!(l.offset_lat, Some(12.0));
+        l.place_offset(30.0);
+        assert_eq!(l.offset_lat, Some(12.0), "placed once");
+        l.offset = [0.0, 0.0];
+        l.place_offset(30.0);
+        assert_eq!(l.offset_lat, None);
+    }
+
+    #[test]
+    fn the_ground_asks_for_the_tiles_the_offset_brings() {
+        let mut im = Imagery::new(egui::Context::default());
+        im.add(Arc::new(Source::simple("a", "a", "https://example.org/{zoom}/{x}/{y}.png", 19, "", "other")));
+        im.layers[0].set_offset([50_000.0, 0.0], 0.0);
+        let (tl, br) = (EastNorth::new(-500.0, 500.0), EastNorth::new(500.0, -500.0));
+        im.ground(tl, br, 10.0, 0.0);
+        let x_mid = |im: &Imagery| {
+            let xs: Vec<u32> = im.seen_3d.iter().map(|k| k.2).collect();
+            let z = im.seen_3d.iter().next().unwrap().1;
+            (xs.iter().min().copied().unwrap() + xs.iter().max().copied().unwrap()) as f64 / 2.0 * (2.0 * 20_037_508.34 / f64::from(1u32 << z)) - 20_037_508.34
+        };
+        assert!((x_mid(&im) + 50_000.0).abs() < 3_000.0, "tiles 50 km west: {}", x_mid(&im));
+    }
+
+    #[test]
     fn a_layer_dragged_keeps_its_offset_or_gets_it_back() {
         let mut im = Imagery::new(egui::Context::default());
         for id in ["a", "b"] {
@@ -1656,13 +1825,13 @@ mod tests {
         assert!(im.moving().is_none() && !im.stop_moving(false));
         im.layers[0].offset = [3.0, -2.0];
         im.start_moving(0);
-        im.moving().unwrap().shift([10.004, 700.0]);
+        im.moving().unwrap().shift([10.004, 700.0], 0.0);
         im.moving().unwrap().settle();
         assert_eq!(im.layers[0].offset, [13.0, 698.0]);
         assert!(im.stop_moving(false));
         assert_eq!(im.layers[0].offset, [3.0, -2.0]);
         im.start_moving(0);
-        im.moving().unwrap().shift([-5000.0, 1.0]);
+        im.moving().unwrap().shift([-200_000.0, 1.0], 0.0);
         im.start_moving(1);
         assert_eq!(im.layers[0].offset, [-MAX_OFFSET, -1.0]);
         im.move_layer(1, 0);
@@ -1752,6 +1921,30 @@ mod tests {
         im.tiles.insert((si, 17, x >> 3, y >> 3), Tile::Ready(ctx.load_texture("t", picture, egui::TextureOptions::LINEAR)));
         let (_, uv) = im.stand_in(&src, (si, 20, x, y)).unwrap();
         assert_eq!(uv, [[0.0, 0.0], [0.125, 0.125]]);
+    }
+
+    #[test]
+    fn layers_come_back_as_they_were() {
+        let ctx = egui::Context::default();
+        let mine = |name: &str| mapache_editor::config::CustomImagery { name: name.into(), url: format!("https://{name}.example/{{z}}/{{x}}/{{y}}.png"), wms: false, max_zoom: 19, headers: Default::default() };
+        let mut im = Imagery::new(ctx.clone());
+        im.add(Arc::new(Source::custom(&mine("base"))));
+        im.add(own().into_iter().find(|s| s.id == "EsriWorldImagery").unwrap());
+        im.add(Arc::new(Source::custom(&mine("top"))));
+        im.layers[1].name = "Photos".into();
+        im.layers[1].opacity = 0.4;
+        im.layers[2].visible = false;
+        let kept = serde_json::to_string(&im.entries()).unwrap();
+        let kept: Vec<crate::session::ImageryEntry> = serde_json::from_str(&kept).unwrap();
+        let looks = |im: &Imagery| im.layers.iter().map(|l| (l.name.clone(), l.visible, l.opacity)).collect::<Vec<_>>();
+        let mut back = Imagery::new(ctx.clone());
+        assert!(back.restore(&kept).is_empty());
+        assert_eq!(looks(&back), [("base".to_string(), true, 1.0), ("Photos".into(), true, 0.4), ("top".into(), false, 1.0)]);
+        let mut elsewhere = Imagery::new(ctx);
+        elsewhere.set_world("fic", false, Vec::new());
+        assert!(elsewhere.restore(&kept).is_empty());
+        assert_eq!(looks(&elsewhere), [("base".to_string(), true, 1.0), ("top".into(), false, 1.0)]);
+        assert_eq!(elsewhere.refused, ["Esri World Imagery"]);
     }
 
     #[test]
