@@ -508,6 +508,7 @@ pub mod idschema;
 pub mod languages;
 pub mod josm;
 pub mod sides;
+pub mod structure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PresetRef {
@@ -620,6 +621,10 @@ impl PresetIndex {
     pub fn value_field(&self, key: &str) -> Option<&Field> {
         let get = |k: &str| self.value_fields.get(k).and_then(|(pi, id)| self.packs[*pi].0.fields.get(id));
         get(key).or_else(|| get(numbered_base(key)?).filter(|f| f.numbered))
+    }
+
+    pub fn field(&self, id: &str) -> Option<&Field> {
+        self.packs.iter().filter(|(_, enabled)| *enabled).find_map(|(p, _)| p.fields.get(id))
     }
 
     pub fn value_fields(&self) -> impl Iterator<Item = &Field> {
@@ -1135,6 +1140,10 @@ mod tests {
         let structure = fields.iter().find(|f| f.kind == FieldKind::Structure).unwrap();
         assert!(structure.keys.contains(&"bridge".to_string()) && structure.keys.contains(&"tunnel".to_string()));
         assert_eq!(structure.option_label("bridge"), "Bridge");
+        for (id, label) in [("bridge", "Type"), ("tunnel", "Type"), ("layer", "Layer")] {
+            assert_eq!(idx.field(id).map(|f| (f.key.as_str(), f.label.as_str())), Some((id, label)));
+        }
+        assert!(idx.field("bridge").unwrap().options.contains(&"viaduct".to_string()));
         let access = fields.iter().find(|f| f.kind == FieldKind::Access).expect("an access field");
         assert_eq!(access.keys, ["access", "foot", "motor_vehicle", "bicycle", "horse"]);
         assert_eq!(access.key_labels.get("bicycle").map(String::as_str), Some("Bicycles"));

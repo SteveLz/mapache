@@ -340,6 +340,16 @@ pub fn download_latest(server: &Server, ids: &[mapache_core::OsmId], progress: &
     Ok((ds, gone))
 }
 
+pub(crate) fn download_by_id(server: &Server, ids: &[mapache_core::OsmId], progress: &Arc<Progress>) -> Result<(DataSet, Vec<mapache_core::OsmId>), String> {
+    let mut ds = DataSet::new();
+    let mut never = Vec::new();
+    for kind in [mapache_core::OsmType::Node, mapache_core::OsmType::Way, mapache_core::OsmType::Relation] {
+        let of: Vec<i64> = ids.iter().filter(|i| i.kind == kind).map(|i| i.id).collect();
+        never.extend(fetch_many(&server.api(), kind, &of, &mut ds, progress)?);
+    }
+    Ok((ds, never))
+}
+
 pub fn download_referrers(server: &Server, ids: &[mapache_core::OsmId], progress: &Arc<Progress>) -> Result<DataSet, String> {
     use mapache_core::OsmType;
     let api = server.api();

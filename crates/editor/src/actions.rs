@@ -105,6 +105,7 @@ pub fn param_schema(action: &str, name: &str) -> Option<Value> {
         ("pack.duplicate" | "pack.extend", "new_id") => json!({ "type": "string", "description": "letters, digits, - and _" }),
         ("analysis.export", "format") => one_of(&["json", "csv", "geojson"]),
         ("osm.download_object", "members" | "referrers") => t("boolean"),
+        ("data.copy_tags", "keys") => json!({ "type": "array", "items": { "type": "string" } }),
         ("relation.add_member", "connect") => t("boolean"),
         ("relation.add_member", "roles") => json!({ "type": "array", "items": { "type": "string" } }),
         ("relation.toggle_member" | "edit.merge_into", "target") => id(),
@@ -372,7 +373,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("edit.paste_tags", "Paste tags", "Edit", "Set tags from text (key=value per line) on the selection", None, &[("text", "key=value lines", true), ("ids", IDS, false)], true),
         spec("data.copy", "Copy", "Edit", "Copy the selected objects (ways with their nodes, relations with their members) to paste them in any layer", None, &[], true),
         spec("edit.paste", "Paste", "Edit", "Paste the copied objects as new ones into the active layer, centered on a point or where they were", None, &[("at", "[lat, lon] to center them on; default: where they were", false)], true),
-        spec("data.copy_tags", "Copy tags", "Edit", "The selection's shared tags as key=value lines", None, &[], false),
+        spec("data.copy_tags", "Copy tags", "Edit", "The selection's shared tags as key=value lines", None, &[("keys", "only the tags with these keys", false)], false),
         spec("draw.way", "Add way", "Draw", "Create a way from existing nodes or coordinates", None, &[("nodes", "list of ids or [lat, lon]", true), ("closed", "close the way", false), ("tags", "object {key: value}", false)], true),
         spec("selection.set", "Select", "Selection", "Replace the selection", None, &[("ids", "list of ids", true)], true),
         spec("selection.add", "Add to selection", "Selection", "Add to the selection", None, &[("ids", "list of ids", true)], true),
@@ -1795,9 +1796,14 @@ impl Editor {
                 let l = self.layer().ok_or("no layer")?;
                 let sel = &l.selection;
                 let first = sel.first().ok_or("nothing selected")?;
+                let keys: Option<Vec<&str>> = match p.get("keys").filter(|v| !v.is_null()) {
+                    Some(v) => Some(v.as_array().and_then(|a| a.iter().map(Value::as_str).collect()).ok_or("\"keys\" must be a list of keys")?),
+                    None => None,
+                };
                 let lines: Vec<String> = l
                     .ds
                     .tag_pairs(*first)
+                    .filter(|(k, _)| keys.as_ref().is_none_or(|w| w.contains(k)))
                     .filter(|(k, v)| sel.iter().all(|&q| l.ds.tag(q, k) == Some(v)))
                     .map(|(k, v)| format!("{k}={v}"))
                     .collect();
@@ -4322,6 +4328,9 @@ mod tests {
         e.run_id("edit.paste_tags", json!({"text": "building=house\nbuilding:levels=2\n"})).unwrap();
         let copied = e.run_id("data.copy_tags", Value::Null).unwrap();
         assert_eq!(copied["text"], "building=house\nbuilding:levels=2");
+        let some = e.run_id("data.copy_tags", json!({"keys": ["building:levels", "name"]})).unwrap();
+        assert_eq!((some["text"].as_str(), some["count"].as_u64()), (Some("building:levels=2"), Some(1)));
+        assert!(e.run_id("data.copy_tags", json!({"keys": "building"})).is_err());
         assert!(e.run_id("edit.paste_tags", json!({"text": "nonsense"})).is_err());
     }
 

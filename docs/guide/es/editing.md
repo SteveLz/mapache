@@ -36,7 +36,15 @@ conectadas de verdad (compartiendo nodos), no solo tocándose.
   una consulta de etiquetas (`?-name`, `?maxspeed>100`): muestra cuántos
   objetos la cumplen y permite seleccionarlos, ocultarlos, atenuarlos o
   mostrar solo esos, o descargarlos con Overpass. **Edición > Buscar**
-  (`Ctrl+F` / `⌘F`) la abre con el `?` ya escrito.
+  (`Ctrl+F` / `⌘F`) la abre con el `?` ya escrito y muestra las últimas
+  consultas que has usado y tus favoritas (haz clic en la estrella de una
+  consulta para añadirla). Elige una con las flechas e `Intro` para
+  escribirla, cámbiala si quieres y pulsa `Intro` otra vez para seleccionar
+  lo que cumpla: `Ctrl+F`, `Intro`, `Intro` repite la última.
+  Mientras escribes, propone cómo terminar la palabra: las claves y los
+  valores de los datos que tienes cargados, los más usados primero, y
+  palabras como `untagged`. `Tab` escribe la primera propuesta, o la que
+  hayas elegido con las flechas.
 
 ### Consultas de etiquetas
 

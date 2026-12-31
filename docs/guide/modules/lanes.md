@@ -58,7 +58,9 @@ its direction arrows on the map):
   mark it as a bus lane, set additional vehicle access, enter its width,
   or allow lane changes **To the left** or **To the right**. Click
   **Whole road** (or click the lane again) to return to road-level
-  fields.
+  fields. A road that says it once for all its lanes (`change=no`, or
+  `change:forward` and `change:backward`) keeps it so until you make one
+  lane different: then it is written lane by lane (`change:lanes`).
 - **Roads only for buses**: where the road's own tags close it to general
   traffic and let buses in (`access=no` or `motor_vehicle=no` with
   `bus` or `psv`), or it is a `highway=busway`, all its lanes are shown

@@ -418,6 +418,7 @@ pub struct Lanes {
     pub reversible: bool,
     pub embedded_rails: bool,
     pub divider: Option<String>,
+    pub change: [&'static str; 2],
     pub markings: Option<bool>,
     pub other_keys: Vec<String>,
     pub sum_off: i32,
@@ -513,6 +514,22 @@ impl Lanes {
     }
     pub fn dir_mut(&mut self, d: &str) -> &mut Vec<Lane> {
         if d == "backward" { &mut self.backward } else { &mut self.forward }
+    }
+    fn way_change(&self, d: &str) -> &'static str {
+        self.change[usize::from(d == "backward")]
+    }
+    pub fn change_of<'a>(&self, d: &str, lane: &'a Lane) -> &'a str {
+        if lane.change.is_empty() { self.way_change(d) } else { &lane.change }
+    }
+    fn changes_differ(&self, d: &str) -> bool {
+        let or_yes = |v: &'static str| if v.is_empty() { "yes" } else { v };
+        self.dir(d).iter().any(|l| !l.change.is_empty() && l.change != or_yes(self.way_change(d)))
+    }
+    fn join_changes(&self, d: &str) -> Option<String> {
+        if !self.way_change(d).is_empty() && !self.changes_differ(d) {
+            return None;
+        }
+        join_by(self.dir(d), |l| self.change_of(d, l), "yes")
     }
     pub fn has_contraflow(&self) -> bool {
         self.oneway != 0 && !self.dir(if self.oneway > 0 { "backward" } else { "forward" }).is_empty()
@@ -783,8 +800,10 @@ pub fn join_widths(lanes: &[Lane]) -> Option<String> {
     join_by(lanes, |l| &l.width, "")
 }
 
-pub fn join_changes(lanes: &[Lane]) -> Option<String> {
-    join_by(lanes, |l| &l.change, "yes")
+fn read_way_changes(ds: &DataSet, p: Prim) -> [&'static str; 2] {
+    let said = |key: &str| ds.tag(p, key).and_then(|v| CHANGES.iter().copied().find(|c| *c == v));
+    let plain = said("change");
+    ["change:forward", "change:backward"].map(|k| said(k).or(plain).filter(|v| *v != "yes").unwrap_or(""))
 }
 
 pub fn join_access(lanes: &[Lane], m: usize) -> Option<String> {
@@ -943,6 +962,7 @@ fn read_road(ds: &DataSet, w: WayIdx) -> Lanes {
         embedded_rails,
         markings,
         divider: ds.tag(p, "divider").map(str::to_string),
+        change: read_way_changes(ds, p),
         ..Default::default()
     };
     if oneway != 0 && !contraflow(ds, w) {
@@ -1060,7 +1080,15 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
                 put(&format!("{mode}:lanes"), join_access(lanes, m));
             }
             put("width:lanes", join_widths(lanes));
-            put("change:lanes", join_changes(lanes));
+            let dir = if l.oneway > 0 { "forward" } else { "backward" };
+            put("change:lanes", l.join_changes(dir));
+            if l.changes_differ(dir) {
+                put("change", None);
+                put(&format!("change:{dir}"), None);
+            }
+            if !plain_count {
+                put(if l.oneway > 0 { "change:backward" } else { "change:forward" }, None);
+            }
             for (k, v) in others(lanes) {
                 put(&format!("{k}:lanes"), v);
             }
@@ -1093,8 +1121,19 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
             }
             put("width:lanes:forward", join_widths(&l.forward));
             put("width:lanes:backward", join_widths(&l.backward));
-            put("change:lanes:forward", join_changes(&l.forward));
-            put("change:lanes:backward", join_changes(&l.backward));
+            let differ = [l.changes_differ("forward"), l.changes_differ("backward")];
+            for (d, differs) in ["forward", "backward"].into_iter().zip(differ) {
+                put(&format!("change:lanes:{d}"), l.join_changes(d));
+                let whole = l.way_change(d);
+                if differs {
+                    put(&format!("change:{d}"), None);
+                } else if differ.contains(&true) && !whole.is_empty() && !l.dir(d).is_empty() {
+                    put(&format!("change:{d}"), Some(whole.to_string()));
+                }
+            }
+            if differ.contains(&true) {
+                put("change", None);
+            }
             for (dir, lanes) in [("forward", &l.forward), ("backward", &l.backward)] {
                 for (k, v) in others(lanes) {
                     put(&format!("{k}:lanes:{dir}"), v);

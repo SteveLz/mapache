@@ -54,6 +54,13 @@ Form fields make common tagging patterns quick and consistent:
   road, left and right as the way is drawn. They understand the different
   ways of tagging it (`sidewalk:left`, `sidewalk:both`, `sidewalk=left`)
   and write `:both` when the two sides are the same.
+- **Structure** says whether a road, a railway or a stream is on a
+  bridge, in a tunnel, on an embankment… with one click; another click
+  takes it off. Under a bridge or a tunnel are its **Type** and its
+  **Layer**. A bridge gets `layer=1` and a tunnel `layer=-1` when there
+  was no layer, and they go when you take it off; a layer you set
+  yourself stays. On waterways they start as `bridge=aqueduct` and
+  `tunnel=culvert`, which you can change in **Type**.
 - **Addresses** have the parts, in the order, used in the object's
   country: prefecture, ward and block in Japan, street, number and unit in
   Spain, both house numbers in Czechia and Slovakia. A part the object
@@ -125,6 +132,12 @@ file, and you can toggle or remove it there like any other pack.
   Tags header) to copy and paste tags as `key=value` lines. You can also
   switch the Tags table to **Edit as text** to edit raw `key=value`
   lines directly.
+- **Several tags at once**: in the Tags table, `Ctrl` + click (`⌘` +
+  click on macOS) marks a row, or unmarks it, and `⇧` + click marks all
+  the rows from the last one you clicked to that one. While rows are
+  marked, copying tags copies only those, and `Delete` (or the trash
+  button in the Tags header) deletes those tags, not the object. `Esc`, or
+  a plain click on a tag, unmarks them.
 - **Session diff colors**: tags added in this session appear in green
   and modified values appear in orange; hover over a changed row to see
   its previous value.

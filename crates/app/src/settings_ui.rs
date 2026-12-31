@@ -2137,29 +2137,37 @@ fn at_start(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
 }
 
 fn style_options_ui(ui: &mut egui::Ui, id: &str, title: &str, opts: &[mapache_render::mapcss::StyleSetting], values: &mut std::collections::BTreeMap<String, bool>) -> bool {
-    let mut changed = false;
-    if crate::theme::collapsible_with(ui, id, trf("{style}: options", &[("style", &title)]), Some(opts.len()), false, |_| {}) {
-        let mut group: Option<&str> = None;
-        for o in opts {
-            if o.group.as_deref() != group {
-                group = o.group.as_deref();
-                if let Some(g) = group {
-                    ui.add_space(crate::theme::space::XS);
-                    ui.label(crate::theme::hint(g));
+    ui.scope(|ui| {
+        ui.spacing_mut().indent = crate::theme::space::XL;
+        ui.indent(id, |ui| {
+            if !crate::theme::collapsible_with(ui, id, trf("{style}: options", &[("style", &title)]), Some(opts.len()), false, |_| {}) {
+                return false;
+            }
+            let mut changed = false;
+            let mut group: Option<&str> = None;
+            for o in opts {
+                if o.group.as_deref() != group {
+                    group = o.group.as_deref();
+                    if let Some(g) = group {
+                        ui.add_space(crate::theme::space::XS);
+                        ui.label(crate::theme::hint(g));
+                    }
+                }
+                let mut on = values.get(&o.name).copied().unwrap_or(o.default);
+                if ui.checkbox(&mut on, &o.label).changed() {
+                    if on == o.default {
+                        values.remove(&o.name);
+                    } else {
+                        values.insert(o.name.clone(), on);
+                    }
+                    changed = true;
                 }
             }
-            let mut on = values.get(&o.name).copied().unwrap_or(o.default);
-            if ui.checkbox(&mut on, &o.label).changed() {
-                if on == o.default {
-                    values.remove(&o.name);
-                } else {
-                    values.insert(o.name.clone(), on);
-                }
-                changed = true;
-            }
-        }
-    }
-    changed
+            changed
+        })
+        .inner
+    })
+    .inner
 }
 
 struct RuleForm {

@@ -64,7 +64,10 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   flechas de giro, marcarlo como carril bus, indicar qué otros vehículos
   pueden usarlo, fijar su anchura o permitir cambios de carril **A la
   izquierda** o **A la derecha**. Haz clic en **Toda la vía** (o de
-  nuevo en el carril) para volver a los campos de la calle completa.
+  nuevo en el carril) para volver a los campos de la calle completa. Si
+  la calle lo indica una sola vez para todos sus carriles (`change=no`, o
+  `change:forward` y `change:backward`), se queda así hasta que cambies
+  un carril: entonces se escribe carril a carril (`change:lanes`).
 - **Calles solo para autobuses**: si las etiquetas de la calle la cierran
   al tráfico general y dejan pasar a los autobuses (`access=no` o
   `motor_vehicle=no` con `bus` o `psv`), o es una `highway=busway`, todos

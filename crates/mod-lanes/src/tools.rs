@@ -985,6 +985,49 @@ mod tests {
     }
 
     #[test]
+    fn lane_changes_said_of_the_whole_road() {
+        let changes = |ds: &DataSet, w| {
+            let mut t: Vec<(String, String)> = ds.tag_vec(Prim::Way(w)).into_iter().filter(|(k, _)| k.starts_with("change")).map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            t.sort();
+            t.into_iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ")
+        };
+        let of = |ds: &DataSet, w, d: &str| {
+            let l = tags::read(ds, w);
+            l.dir(d).iter().map(|x| l.change_of(d, x).to_string()).collect::<Vec<_>>().join("|")
+        };
+        let one_way = [("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("change", "no")];
+        let (mut ds, w) = road(&one_way);
+        assert_eq!(of(&ds, w, "forward"), "no|no");
+        set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "3.5" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "3" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 1, "value": "no" })).unwrap();
+        assert_eq!((changes(&ds, w).as_str(), of(&ds, w, "forward").as_str()), ("change=no", "no|no|no"));
+        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "yes" })).unwrap();
+        assert_eq!(changes(&ds, w), "change:lanes=yes|no|no");
+        for i in [1, 2] {
+            set(&mut ds, json!({ "way": "w100", "key": "change", "lane": i, "value": "yes" })).unwrap();
+        }
+        assert_eq!(changes(&ds, w), "");
+
+        let two_way = |more: &[(&'static str, &'static str)]| road(&[&[("highway", "primary"), ("lanes", "4")], more].concat());
+        let (ds, w) = two_way(&[("change", "no"), ("change:forward", "not_left"), ("change:lanes:backward", "yes|not_right")]);
+        assert_eq!((of(&ds, w, "forward"), of(&ds, w, "backward")), ("not_left|not_left".into(), "yes|not_right".into()));
+        let (ds, w) = two_way(&[("change", "no"), ("change:forward", "yes"), ("change:backward", "maybe")]);
+        assert_eq!((of(&ds, w, "forward"), of(&ds, w, "backward")), ("|".into(), "no|no".into()));
+
+        let (mut ds, w) = two_way(&[("change", "no")]);
+        set(&mut ds, json!({ "way": "w100", "key": "width", "direction": "backward", "lane": 0, "value": "3" })).unwrap();
+        assert_eq!(changes(&ds, w), "change=no");
+        set(&mut ds, json!({ "way": "w100", "key": "change", "direction": "forward", "lane": 1, "value": "not_left" })).unwrap();
+        assert_eq!(changes(&ds, w), "change:backward=no change:lanes:forward=no|not_left");
+        assert_eq!((of(&ds, w, "forward"), of(&ds, w, "backward")), ("no|not_left".into(), "no|no".into()));
+
+        let (mut ds, w) = two_way(&[("change:forward", "no"), ("change:backward", "not_left")]);
+        set(&mut ds, json!({ "way": "w100", "key": "oneway", "value": "yes" })).unwrap();
+        assert_eq!((changes(&ds, w).as_str(), of(&ds, w, "forward").as_str()), ("change:forward=no", "no|no|no|no"));
+    }
+
+    #[test]
     fn bus_and_bike_lanes() {
         let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
         set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 1, "value": "yes" })).unwrap();

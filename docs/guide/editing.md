@@ -32,7 +32,14 @@ shared nodes, rather than merely touching.
   with it). Start with `?` to write a tag query (`?-name`,
   `?maxspeed>100`): it shows how many objects match, and selects them,
   hides, dims or shows only them, or downloads them with Overpass.
-  **Edit > Find** (`Ctrl+F` / `⌘F`) opens it with the `?` typed.
+  **Edit > Find** (`Ctrl+F` / `⌘F`) opens it with the `?` typed and lists
+  the queries you used last, and your favorites (click a query's star to
+  make it one). Pick one with the arrows and `Enter` to write it in, change
+  it if you like, and press `Enter` again to select what it matches:
+  `Ctrl+F`, `Enter`, `Enter` repeats the last one. As you type, it
+  offers ways to finish the word: the keys and values in the data you have
+  loaded, the most used first, and words such as `untagged`. `Tab` writes
+  in the first one, or the one you reached with the arrows.
 
 ### Tag queries
 

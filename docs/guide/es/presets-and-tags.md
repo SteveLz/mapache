@@ -59,6 +59,12 @@ Los campos del formulario agilizan los casos de etiquetado más comunes:
   vía. Entienden las distintas formas de etiquetarlo (`sidewalk:left`,
   `sidewalk:both`, `sidewalk=left`) y escriben `:both` cuando los dos
   lados son iguales.
+- **Estructura** dice con un clic si una calle, una vía de tren o un arroyo
+  va por un puente, un túnel, un terraplén… Con otro clic se quita. Debajo
+  de un puente o un túnel están su **Tipo** y su **Capa**. Un puente recibe
+  `layer=1` y un túnel `layer=-1` si no había capa, y se van al quitarlo;
+  una capa que hayas puesto tú se queda. En los cursos de agua empiezan
+  como `bridge=aqueduct` y `tunnel=culvert`, que puedes cambiar en **Tipo**.
 - **Direcciones** con las partes y el orden que se usan en el país del
   objeto: prefectura, distrito urbano y manzana en Japón; calle, número y
   unidad en España; los dos números de la casa en Chequia y Eslovaquia.
@@ -134,6 +140,13 @@ cualquier otro pack.
   copiar y pegar etiquetas como líneas `clave=valor`. También puedes
   activar **Editar como texto** para editar líneas `clave=valor`
   directamente.
+- **Varias etiquetas a la vez**: en la tabla de Etiquetas, `Ctrl` + clic
+  (`⌘` + clic en macOS) marca una fila, o la desmarca, y `⇧` + clic marca
+  todas las filas desde la última en la que hiciste clic hasta esa.
+  Mientras haya filas marcadas, copiar etiquetas copia solo esas, y
+  `Supr` (o el botón de la papelera en la cabecera de Etiquetas) elimina
+  esas etiquetas, no el objeto. `Esc`, o un clic normal en una etiqueta,
+  las desmarca.
 - **Colores de cambios de la sesión**: las etiquetas añadidas en esta
   sesión aparecen en verde y los valores modificados en naranja; pasa el
   puntero sobre una fila modificada para ver su valor anterior.

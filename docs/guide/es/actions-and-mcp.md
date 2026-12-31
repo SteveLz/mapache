@@ -131,7 +131,7 @@ acciones especializadas que aportan los módulos activados.
 | Pegar etiquetas | `edit.paste_tags` | `text` [`ids`] |  |
 | Copiar | `data.copy` |  |  |
 | Pegar | `edit.paste` | [`at`] |  |
-| Copiar etiquetas | `data.copy_tags` |  |  |
+| Copiar etiquetas | `data.copy_tags` | [`keys`] |  |
 | Añadir a relación | `relation.add_member` | `relation` [`ids`] [`role`] [`roles`] [`index`] [`connect`] |  |
 | Quitar miembro de relación | `relation.remove_member` | `relation` `index` |  |
 | Cambiar rol de miembro | `relation.set_role` | `relation` `index` `role` |  |

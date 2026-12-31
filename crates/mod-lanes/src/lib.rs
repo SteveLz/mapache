@@ -83,7 +83,7 @@ fn panel(road: &tags::Lanes, dir: &str) -> Vec<PanelLane> {
             hgv_no: l.hgv_no,
             closed_gore: l.closed_gore,
             width: l.said_metres(),
-            change: l.change.clone(),
+            change: road.change_of(dir, l).to_string(),
             access: l.access.to_vec(),
             cycle: l.cycle,
             uncounted: l.uncounted,

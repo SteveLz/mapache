@@ -424,7 +424,7 @@ fn built_messages(c: &mut Collector) {
         for (msg, file) in issue_texts(src).into_iter().map(|m| (m, rel(path))) {
             c.add(None, &msg, None, Some(&file), None);
         }
-        let of_upload: &[&str] = if path.ends_with("io/src/upload.rs") { &["=> \"", "=> format!(\"", "|e| format!(\"", "|_| \"", "Unsure(format!(\""] } else { &[] };
+        let of_upload: &[&str] = if path.ends_with("io/src/upload.rs") { &["=> \"", "=> format!(\"", "|e| format!(\"", "|_| \"", "Unsure(format!(\"", "why: format!(\""] } else { &[] };
         for start in ["Command::new(format!(\"", "Command::new(\"", "Event::Message(format!(\"", "Some(format!(\"", "Err(format!(\"", "Err(\"", "detail: format!(\"", "detail: \"", ".ok_or(\"", "401, \"", "403, \"", "404, \"", "409, \"", "410, \""].iter().chain(of_upload) {
             for chunk in src.split(start).skip(1) {
                 let lit = template_of(&literal(chunk).0);

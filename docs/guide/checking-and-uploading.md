@@ -165,12 +165,29 @@ filled in until you pick one.
 
 ### Upload conflicts
 
-If someone else modified an object on the server after you downloaded
-it, the upload stops and opens the **Conflicts** resolver. For each
+If someone else modified or deleted an object on the server after you
+downloaded it, the upload stops and opens the **Conflicts** resolver. For each
 conflicting object, Mapache compares your version against the server's
 latest version — tags, geometry, and relation members — so you can keep
 your version, keep the server's version, or pick individual changes
 before retrying the upload.
+
+### When the server doesn't take an upload
+
+Before sending anything, Mapache asks the server whether the objects you
+edited are still as you downloaded them, and whether the ones your edits
+use are still there. If something doesn't fit, nothing is uploaded and
+no empty changeset is left behind. The review window says why, and what
+you can do:
+
+- **Your edits use something deleted on the server**, such as a node in
+  a way you drew: **Select them** shows where it is, so that you can take
+  it out or put another in its place.
+- **Something you deleted is still in use on the server**, by a way or a
+  relation you haven't downloaded: **Download what uses it** brings it
+  in. The issue it leaves has a button to take the deleted object out.
+
+Your edits stay in the layer, ready to upload again.
 
 ![Review changes: three new objects, no problems found, the suggested changeset comment](images/review.jpg)
 

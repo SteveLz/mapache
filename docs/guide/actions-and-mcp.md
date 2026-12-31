@@ -126,7 +126,7 @@ enabled modules.
 | Paste tags | `edit.paste_tags` | `text` [`ids`] |  |
 | Copy | `data.copy` |  |  |
 | Paste | `edit.paste` | [`at`] |  |
-| Copy tags | `data.copy_tags` |  |  |
+| Copy tags | `data.copy_tags` | [`keys`] |  |
 | Add to relation | `relation.add_member` | `relation` [`ids`] [`role`] [`roles`] [`index`] [`connect`] |  |
 | Remove relation member | `relation.remove_member` | `relation` `index` |  |
 | Set member role | `relation.set_role` | `relation` `index` `role` |  |

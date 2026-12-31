@@ -143,6 +143,10 @@ pub mod color {
         if ui.visuals().dark_mode { Color32::from_rgb(31, 31, 35) } else { Color32::from_rgb(244, 244, 246) }
     }
 
+    pub fn row_marked(ui: &egui::Ui) -> Color32 {
+        indicator(ui).gamma_multiply(if ui.visuals().dark_mode { 0.24 } else { 0.18 })
+    }
+
     pub fn ink_on_accent(ui: &egui::Ui) -> Color32 {
         ink_on(ui.visuals().selection.bg_fill)
     }

@@ -178,12 +178,29 @@ hasta que eliges uno.
 
 ### Conflictos al subir
 
-Si otra persona modificó un objeto en el servidor después de que tú lo
-descargaras, la subida se detiene y se abre el gestor de **Conflictos**.
+Si otra persona modificó o borró un objeto en el servidor después de que
+tú lo descargaras, la subida se detiene y se abre el gestor de **Conflictos**.
 Para cada objeto en conflicto, Mapache compara tu versión con la última
 versión del servidor —etiquetas, geometría y miembros de relación— para
 que elijas conservar tu versión, quedarte con la del servidor o combinar
 cambios concretos antes de reintentar la subida.
+
+### Cuando el servidor no acepta una subida
+
+Antes de enviar nada, Mapache pregunta al servidor si los objetos que has
+editado siguen como los descargaste, y si los que usan tus ediciones
+siguen ahí. Si algo no encaja, no se sube nada ni queda un conjunto de
+cambios vacío. La ventana de revisión dice por qué y qué puedes hacer:
+
+- **Tus ediciones usan algo borrado en el servidor**, como un nodo de una
+  vía que has dibujado: **Seleccionarlos** muestra dónde está, para que
+  lo quites o pongas otro en su lugar.
+- **Algo que has borrado se sigue usando en el servidor**, en una vía o
+  una relación que no has descargado: **Descargar lo que lo usa** lo trae
+  a la capa. El problema que deja tiene un botón para quitar de ahí el
+  objeto borrado.
+
+Tus ediciones siguen en la capa, listas para volver a subirlas.
 
 ![Revisar cambios: tres objetos nuevos, ningún problema detectado y el comentario propuesto para el conjunto de cambios](images/review.jpg)
 

@@ -7,6 +7,8 @@ use mapache_editor::{ActionCall, Editor};
 use mapache_presets::fold;
 use serde_json::{json, Value};
 use crate::i18n::{tr, trf, trn};
+use crate::kept_queries::KeptQueries;
+use crate::query_complete::{complete, About, Completion};
 
 pub struct AppCommand {
     pub id: &'static str,
@@ -103,6 +105,8 @@ enum PickKind {
     Objects(String),
     Query(String),
     Prefix(&'static str),
+    Kept(String),
+    Complete(String),
 }
 
 type PlaceResult = Result<Vec<Place>, String>;
@@ -115,9 +119,11 @@ pub struct Palette {
     just_opened: bool,
     places: Option<(String, PlaceResult)>,
     searching: Option<(String, crate::loader::Pending<PlaceResult>)>,
-    keys: Option<((u64, u64), std::collections::HashSet<String>)>,
+    keys: Option<((u64, u64), std::collections::HashMap<String, usize>)>,
+    completions: Option<((Option<(u64, u64)>, String), Vec<Completion>)>,
     count: Option<((u64, u64, String), Option<usize>)>,
     to_end: bool,
+    kept: KeptQueries,
 }
 
 fn around(p: LatLon) -> BBox {
@@ -134,14 +140,46 @@ impl Palette {
         self.query.clear();
         self.cursor = 0;
         self.just_opened = self.open;
+        self.kept = KeptQueries::load();
     }
 
     pub fn open_with(&mut self, q: &str) {
         self.open = true;
+        self.kept = KeptQueries::load();
+        self.write(q);
+    }
+
+    fn write(&mut self, q: &str) {
         self.query = q.to_string();
         self.cursor = 0;
         self.just_opened = true;
         self.to_end = true;
+    }
+
+    fn keep_query(&mut self, pick: &PickKind) {
+        let query = match pick {
+            PickKind::Action(c) if matches!(c.action.as_str(), "selection.query" | "filter.add") => c.params["query"].as_str(),
+            PickKind::Query(q) => Some(q.as_str()),
+            _ => None,
+        };
+        if let Some(q) = query {
+            self.kept.use_query(q);
+            self.kept.save();
+        }
+    }
+
+    fn complete_query(&mut self, editor: &Editor) {
+        let Some(q) = self.query.trim_start().strip_prefix('?') else {
+            self.completions = None;
+            return;
+        };
+        let at = (self.keys.as_ref().map(|(k, _)| *k), q.to_string());
+        if self.completions.as_ref().is_some_and(|(k, _)| *k == at) {
+            return;
+        }
+        let keys = self.keys.iter().flat_map(|(_, ks)| ks.iter().map(|(k, n)| (k.clone(), *n)));
+        let found = complete(q.trim_start(), keys, |key| editor.layer().map_or_else(Vec::new, |l| l.ds.value_counts(key)));
+        self.completions = Some((at, found));
     }
 
     pub fn searching(&self) -> bool {
@@ -152,8 +190,14 @@ impl Palette {
         let item = |icon: &str, label: String, detail: String, disabled: Option<String>, pick: PickKind| Item { icon: icon.into(), label, detail, shortcut: None, disabled, pick };
         let syntax = tr("key · key=value · key~text · -key · name:* · type:way · n123 · modified · new · a | b").to_string();
         let reference = || item("circle-help", tr("Tag query reference").into(), String::new(), None, PickKind::App("app.query_help"));
+        let kept = |q: &str| {
+            let (icon, kind) = if self.kept.is_favorite(q) { ("bookmark", tr("Favorites")) } else { ("history", tr("Recent")) };
+            item(icon, q.to_string(), kind.into(), None, PickKind::Kept(q.to_string()))
+        };
         if q.is_empty() {
-            return vec![item("circle-help", syntax, String::new(), None, PickKind::App("app.query_help"))];
+            let mut items: Vec<Item> = self.kept.list().into_iter().map(kept).collect();
+            items.push(item("circle-help", syntax, String::new(), None, PickKind::App("app.query_help")));
+            return items;
         }
         let bad = Query::parse(q).err();
         let count = self.count.as_ref().filter(|((.., t), _)| t == q).and_then(|(_, n)| *n);
@@ -174,6 +218,17 @@ impl Palette {
         let overpass = mapache_io::overpass::ql_text(q).err().map(|e| crate::i18n::tr_msg(&e));
         items.push(item("cloud-download", tr("Download with a query (Overpass)…").into(), String::new(), overpass, PickKind::Query(q.to_string())));
         items.sort_by_key(|i| i.disabled.is_some());
+        let own = self.kept.matching(q);
+        let found = self.completions.iter().flat_map(|(_, c)| c).filter(|c| !own.contains(&c.query.as_str()));
+        let completed = found.enumerate().map(|(i, c)| {
+            let about = match c.about {
+                About::Used(n) => trn("{n} object", "{n} objects", n),
+                About::Says(s) => tr(s).to_string(),
+            };
+            let shortcut = (i == 0).then(|| "Tab".to_string());
+            Item { shortcut, ..item("text-cursor-input", c.word.clone(), about, None, PickKind::Complete(c.query.clone())) }
+        });
+        items.splice(1..1, own.iter().copied().map(kept).chain(completed));
         items.push(reference());
         items
     }
@@ -259,8 +314,8 @@ impl Palette {
         }
         let keys = self.keys.as_ref().map(|(_, ks)| ks);
         let word = !q.is_empty() && !q.contains(char::is_whitespace) && !Query::looks_like_query(q);
-        let bare_key = word && keys.is_some_and(|ks| ks.contains(q));
-        let key_start = word && q.len() > 1 && q.ends_with(':') && keys.is_some_and(|ks| ks.iter().any(|k| k.starts_with(q)));
+        let bare_key = word && keys.is_some_and(|ks| ks.contains_key(q));
+        let key_start = word && q.len() > 1 && q.ends_with(':') && keys.is_some_and(|ks| ks.keys().any(|k| k.starts_with(q)));
         let tq = if key_start { format!("{q}*") } else { q.to_string() };
         let tag_query = (Query::looks_like_query(q) || bare_key || key_start).then(|| Item {
             icon: "search".into(),
@@ -398,11 +453,12 @@ impl Palette {
             Some(l) => {
                 let at = (l.uid, l.ds.generation());
                 if self.keys.as_ref().is_none_or(|(k, _)| *k != at) {
-                    self.keys = Some((at, l.ds.key_counts().into_iter().map(|(k, _)| k).collect()));
+                    self.keys = Some((at, l.ds.key_counts().into_iter().collect()));
                 }
             }
             None => self.keys = None,
         }
+        self.complete_query(editor);
         match (editor.layer(), self.query.trim().strip_prefix('?')) {
             (Some(l), Some(t)) => {
                 let at = (l.uid, l.ds.generation(), t.trim().to_string());
@@ -426,6 +482,11 @@ impl Palette {
         }
         let mut follow = up || down;
         let mut picked: Option<usize> = None;
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab)) {
+            let pointed = items.get(self.cursor).is_some_and(|i| matches!(i.pick, PickKind::Kept(_) | PickKind::Complete(_)));
+            picked = if pointed { Some(self.cursor) } else { items.iter().position(|i| matches!(i.pick, PickKind::Complete(_))) };
+        }
+        let mut starred: Option<String> = None;
         let mut hovered_tool = None;
         let modal = crate::theme::modal(ctx, "palette", |ui| {
             ui.set_width(crate::ui::width::MODAL_LG);
@@ -465,6 +526,17 @@ impl Palette {
                     };
                     let pad = crate::theme::space::M;
                     let mut right = rect.right() - pad;
+                    if let PickKind::Kept(q) = &it.pick {
+                        let favorite = self.kept.is_favorite(q);
+                        let place = egui::Rect::from_min_max(egui::pos2(rect.right() - rect.height(), rect.top()), rect.max);
+                        let star = ui.interact(place, resp.id.with("star"), egui::Sense::click()).on_hover_text(if favorite { tr("Remove from favorites") } else { tr("Add to favorites") });
+                        let color = if favorite { crate::theme::warning(ui) } else { weak };
+                        crate::ui::paint_star(ui, place.center(), color, favorite);
+                        if star.clicked() {
+                            starred = Some(q.clone());
+                        }
+                        right = place.left();
+                    }
                     if let Some(s) = &it.shortcut {
                         let g = ui.painter().layout_no_wrap(crate::icons::shortcut(s), egui::FontId::proportional(crate::theme::size::BODY), weak);
                         right -= g.size().x;
@@ -511,6 +583,12 @@ impl Palette {
         if enter && !items.is_empty() {
             picked = Some(self.cursor);
         }
+        if let Some(q) = starred {
+            self.kept.toggle_favorite(&q);
+            self.kept.save();
+            self.just_opened = true;
+            self.to_end = true;
+        }
         if esc || modal.should_close() {
             self.open = false;
         }
@@ -521,6 +599,7 @@ impl Palette {
                     Pick::Refused(why)
                 });
             }
+            self.keep_query(&it.pick);
             match it.pick {
                 PickKind::SearchPlaces(q) => {
                     let query = q.clone();
@@ -548,10 +627,11 @@ impl Palette {
                     Some(Pick::Query(t))
                 }
                 PickKind::Prefix(p) => {
-                    self.query = p.to_string();
-                    self.cursor = 0;
-                    self.just_opened = true;
-                    self.to_end = true;
+                    self.write(p);
+                    None
+                }
+                PickKind::Kept(q) | PickKind::Complete(q) => {
+                    self.write(&format!("?{q}"));
                     None
                 }
             }
@@ -576,5 +656,23 @@ mod tests {
         assert!(overpass("a |").is_some());
         assert!(overpass("n123").is_none(), "an object by its id (issue #67)");
         assert!(overpass("n-1").is_some(), "one not uploaded yet");
+    }
+
+    #[test]
+    fn queries_used_are_offered_again() {
+        crate::i18n::set("en");
+        let editor = Editor::new();
+        let mut p = Palette::default();
+        let labels = |p: &Palette, q: &str| p.query_items(q, &editor).into_iter().map(|i| i.label).collect::<Vec<_>>();
+        assert_eq!(labels(&p, "").len(), 1, "none yet: how they are written");
+        for (action, params) in [("selection.query", json!({ "query": "untagged new" })), ("filter.add", json!({ "query": "building", "mode": "dim" })), ("edit.undo", Value::Null)] {
+            p.keep_query(&PickKind::Action(ActionCall::new(action, params)));
+        }
+        p.keep_query(&PickKind::Query("shop".into()));
+        assert_eq!(labels(&p, "")[..3], ["shop", "building", "untagged new"]);
+        let typed = p.query_items("unt", &editor);
+        assert!(matches!(&typed[1].pick, PickKind::Kept(q) if q == "untagged new"));
+        assert!(!matches!(typed[0].pick, PickKind::Kept(_)));
+        assert!(!labels(&p, "surface").iter().any(|l| l == "untagged new"));
     }
 }

@@ -120,6 +120,10 @@ pub fn take_undo_or_redo(i: &mut InputState, keys: &[(KeyboardShortcut, String)]
     keys.iter().filter(|(_, id)| is_undo_or_redo(id)).find(|(k, _)| consume_without_extra_alt(i, k)).map(|(_, id)| id.clone())
 }
 
+pub fn take_paste_tags(i: &mut InputState, keys: &[(KeyboardShortcut, String)]) -> Option<String> {
+    keys.iter().filter(|(k, id)| id == "app.paste_tags" && k.modifiers.command).find(|(k, _)| consume_without_extra_alt(i, k)).map(|(_, id)| id.clone())
+}
+
 pub fn take_while_drawing(i: &mut InputState, keys: &[(KeyboardShortcut, String)], reserved: impl Fn(&KeyboardShortcut) -> bool) -> Option<String> {
     let pressed = |(k, id): &&(KeyboardShortcut, String)| {
         if !MAC && is_undo_or_redo(id) {
@@ -413,6 +417,17 @@ mod tests {
         }
         let own = [(parse("Cmd+Alt+Z").unwrap(), "edit.undo".to_string())];
         assert_eq!(take_undo_or_redo(&mut pressed("Cmd+Alt+Z"), &own).as_deref(), Some("edit.undo"));
+    }
+
+    #[test]
+    fn paste_tags_is_taken_with_ctrl_only() {
+        let keys = all("mapache").key_bindings(&[]);
+        assert_eq!(take_paste_tags(&mut pressed("Cmd+Shift+V"), &keys).as_deref(), Some("app.paste_tags"));
+        for s in ["Cmd+Alt+Shift+V", "Cmd+Shift+C", "V"] {
+            assert_eq!(take_paste_tags(&mut pressed(s), &keys), None, "{s}");
+        }
+        let own = [(parse("Shift+V").unwrap(), "app.paste_tags".to_string())];
+        assert_eq!(take_paste_tags(&mut pressed("Shift+V"), &own), None, "typed");
     }
 
     #[test]

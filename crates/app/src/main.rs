@@ -32,6 +32,7 @@ mod log_ui;
 #[cfg(target_os = "macos")]
 mod macos_open;
 mod map;
+mod kept_queries;
 mod members_list;
 mod menus;
 mod agents_ui;
@@ -44,6 +45,7 @@ mod reference_doc;
 mod key_layout;
 mod keymap;
 mod licenses_ui;
+mod query_complete;
 mod query_help;
 mod notes_ui;
 mod object_menu;
@@ -68,6 +70,7 @@ mod review;
 mod session;
 mod settings_ui;
 mod tag_hints;
+mod tag_rows;
 mod tools_ui;
 mod junction_ui;
 mod connections_ui;
@@ -946,6 +949,15 @@ impl App {
         r
     }
 
+    fn upload_refused(&mut self, target: Option<u64>, msg: String, refusal: mapache_io::upload::Refusal) {
+        if refusal.is_conflict() {
+            self.check_conflicts_of(target);
+        } else if let Some((uid, generation)) = target.and_then(|uid| self.editor.with_layer(uid, |ed| ed.layer().map(|l| (uid, l.ds.generation())))).flatten() {
+            self.review.refused = Some(review::Refused { layer: uid, generation, msg: msg.trim_start_matches("⚠ ").to_string(), refusal });
+        }
+        self.set_status(msg);
+    }
+
     fn start_upload(&mut self) {
         if self.loading.is_some() || !self.open_queue.is_empty() {
             self.set_status(tr("⚠ Wait for the download or task in progress to finish before uploading").into());
@@ -969,7 +981,10 @@ impl App {
             p["account"] = json!(u);
         }
         match self.editor.plan_upload(&p) {
-            Ok(u) => self.queue_job(Job::Upload(u)),
+            Ok(u) => {
+                self.review.refused = None;
+                self.queue_job(Job::Upload(u));
+            }
             Err(e) => self.set_status(trf("⚠ Can't upload: {why}", &[("why", &i18n::tr_msg(&e))])),
         }
     }
@@ -1613,13 +1628,11 @@ impl App {
                     self.save_settings();
                     match outcome.error {
                         None => self.review.uploaded(),
-                        Some(e) => {
+                        Some(refusal) => {
                             self.handle_events();
-                            let msg = i18n::trnf("⚠ Uploaded {n} change, then the upload stopped ({e}). The rest is still to upload.", "⚠ Uploaded {n} changes, then the upload stopped ({e}). The rest is still to upload.", outcome.uploaded, &[("e", &i18n::tr_msg(&e))]);
-                            if e.starts_with("conflict") {
-                                self.check_conflicts_of(target);
-                            }
-                            self.set_status(msg);
+                            let e = &refusal.why;
+                            let msg = i18n::trnf("⚠ Uploaded {n} change, then the upload stopped ({e}). The rest is still to upload.", "⚠ Uploaded {n} changes, then the upload stopped ({e}). The rest is still to upload.", outcome.uploaded, &[("e", &i18n::tr_msg(e))]);
+                            self.upload_refused(target, msg, refusal);
                         }
                     }
                 } else if let Some(u) = unsure
@@ -1627,6 +1640,10 @@ impl App {
                 {
                     self.set_status(trf("⚠ settings not saved ({e})", &[("e", &e)]));
                 }
+            }
+            Ok(loader::Done::Refused(refusal)) => {
+                let msg = trf("⚠ Can't upload: {why}", &[("why", &i18n::tr_msg(&refusal.why))]);
+                self.upload_refused(target, msg, refusal);
             }
             Ok(loader::Done::Imported(path)) => self.open_file(path),
             Ok(loader::Done::StyleInstalled { id, title, url }) => {
@@ -1657,10 +1674,6 @@ impl App {
                     self.review.open();
                     self.show_right = true;
                 }
-            }
-            Err(e) if e.starts_with("conflict") => {
-                self.warn(e);
-                self.check_conflicts_of(target);
             }
             Err(e) if e == "cancelled" => self.set_status(tr("Cancelled").into()),
             Err(e) => self.warn(e),
@@ -2514,7 +2527,7 @@ impl App {
     }
 
     fn copy_selection(&mut self, ctx: &egui::Context) {
-        if self.copy_tags(ctx) == 0 {
+        if self.copy_tags(ctx, None) == 0 {
             self.tag_clipboard = None;
             ctx.copy_text(String::new());
         }
@@ -2537,8 +2550,9 @@ impl App {
         true
     }
 
-    fn copy_tags(&mut self, ctx: &egui::Context) -> usize {
-        let Ok(v) = self.editor.run_id("data.copy_tags", Value::Null) else { return 0 };
+    fn copy_tags(&mut self, ctx: &egui::Context, keys: Option<Vec<String>>) -> usize {
+        let params = keys.map_or(Value::Null, |k| json!({ "keys": k }));
+        let Ok(v) = self.editor.run_id("data.copy_tags", params) else { return 0 };
         let text = v["text"].as_str().unwrap_or("").to_string();
         if text.is_empty() {
             return 0;
@@ -2952,7 +2966,10 @@ impl App {
             }
             "app.copy_tags" => {
                 let ctx = self.ctx.clone();
-                match self.copy_tags(&ctx) {
+                let marked: Option<Vec<String>> = self.props.marked_tags(&ctx).map(|m| m.keys.iter().cloned().collect());
+                let some = marked.is_some();
+                match self.copy_tags(&ctx, marked) {
+                    0 if some => self.set_status(tr("The marked tags differ from one selected object to another").into()),
                     0 if self.editor.selection().len() == 1 => self.set_status(tr("The selected object has no tags").into()),
                     0 => self.set_status(tr("The selected objects share no tags").into()),
                     n => self.set_status(i18n::trn("{n} tag copied", "{n} tags copied", n)),
@@ -2961,6 +2978,7 @@ impl App {
             "app.paste_tags" => {
                 if let Some(text) = self.tag_clipboard.clone().filter(|_| !self.editor.selection().is_empty()) {
                     self.run(ActionCall::new("edit.paste_tags", json!({ "text": text })));
+                    self.props.close_type_search();
                 }
             }
             "app.paste" => self.paste_objects(true),
@@ -3277,6 +3295,13 @@ impl App {
                 return;
             }
         }
+        if !busy && self.props.in_empty_type_search(focused) {
+            let pressed = ctx.input_mut(|i| keymap::take_paste_tags(i, &self.keymap));
+            if let Some(id) = pressed {
+                self.dispatch(&id);
+                return;
+            }
+        }
         if busy || field {
             return;
         }
@@ -3331,6 +3356,10 @@ impl App {
             if self.under_pointer.close() {
                 return;
             }
+            if self.props.marked_tags(ctx).is_some() {
+                self.props.unmark_tags();
+                return;
+            }
             if self.last_tool.take().is_some() {
                 return;
             }
@@ -3344,6 +3373,12 @@ impl App {
             }
             if self.map.radial_at.take().is_none() && !self.editor.selection().is_empty() {
                 self.run(ActionCall::new("selection.clear", Value::Null));
+            }
+            return;
+        }
+        if self.props.marked_tags(ctx).is_some() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace)) {
+            if let Some(call) = self.props.delete_marked_tags() {
+                self.run(call);
             }
             return;
         }

@@ -162,7 +162,7 @@ msgstr "Um clique em um objeto o adiciona; em um membro, o remove"
 msgid "A closed sidewalk can't be split by facades"
 msgstr "Uma calçada fechada não pode ser dividida por fachadas"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A closed way"
 msgstr "Uma via fechada"
 
@@ -218,7 +218,7 @@ msgstr "Uma faixa que converte tem sua seta repetida ao longo da via, uniformeme
 msgid "A large area, so the query may take long or time out. Count first to see how much it brings."
 msgstr "Uma área grande, então a consulta pode demorar ou expirar. Conte primeiro para ver quanto ela traz."
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A member of a relation"
 msgstr "Um membro de uma relação"
 
@@ -246,7 +246,7 @@ msgstr ""
 msgid "A node in that many ways"
 msgstr ""
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "A node of a way"
 msgstr "Um nó de uma via"
 
@@ -706,7 +706,7 @@ msgstr "Adicionar esta chave e depois digitar seu valor"
 msgid "Add this tag"
 msgstr "Adicionar esta etiqueta"
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Add to favorites"
 msgstr "Adicionar aos favoritos"
 
@@ -1052,7 +1052,7 @@ msgstr ""
 msgid "Another type"
 msgstr "Outro tipo"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Another value, or no value"
 msgstr "Outro valor, ou nenhum valor"
 
@@ -1471,6 +1471,10 @@ msgstr "Tijolo"
 #: crates/mod-sidewalks/src/shift.rs
 msgid "Bring a sidewalk drawn as its own way to the same distance from the street beside it all along, that of its nearest point. Crossings and footways joined to it slide along (params: way)"
 msgstr "Levar uma calçada desenhada como via própria à mesma distância da rua ao lado ao longo de todo o trajeto, a do seu ponto mais próximo. Travessias e caminhos ligados a ela deslizam junto (parâmetros: way)"
+
+#: crates/app/src/review.rs
+msgid "Brings what still uses it into this layer. The issue it leaves here has a button to take the deleted object out"
+msgstr ""
 
 #: crates/validator/src/lib.rs
 msgid "Broken turn restriction"
@@ -2330,6 +2334,10 @@ msgstr "Copiar objetos (⌘C no mapa)"
 msgid "Copy tags"
 msgstr "Copiar etiquetas"
 
+#: crates/app/src/props.rs
+msgid "Copy the marked tags"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "Copy the selected objects (ways with their nodes, relations with their members) to paste them in any layer"
 msgstr "Copiar os objetos selecionados (vias com seus nós, relações com seus membros) para colá-los em qualquer camada"
@@ -2438,7 +2446,7 @@ msgstr ""
 msgid "Create sidewalk ways"
 msgstr "Criar vias de calçada"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Created here, not uploaded yet"
 msgstr "Criado aqui, ainda não enviado"
 
@@ -2577,6 +2585,10 @@ msgstr "Excluir"
 #: crates/app/src/props.rs
 msgid "Delete tag"
 msgstr "Excluir etiqueta"
+
+#: crates/app/src/props.rs
+msgid "Delete the marked tags"
+msgstr ""
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "Delete the selected autosaves for good"
@@ -2921,6 +2933,10 @@ msgstr "Baixar o wiki para uso offline"
 msgid "Download visible area"
 msgstr "Baixar área visível"
 
+#: crates/app/src/review.rs
+msgid "Download what uses it"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "Download what you see"
 msgstr "Baixar o que você vê"
@@ -3264,7 +3280,7 @@ msgstr ""
 msgid "Edited"
 msgstr "Editado"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Edited here (new, changed, or a way whose nodes moved)"
 msgstr "Editado aqui (novo, alterado, ou uma via cujos nós se moveram)"
 
@@ -3470,7 +3486,7 @@ msgstr "Mais longe"
 msgid "Farther than an offset can be ({n} m)"
 msgstr ""
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Favorites"
 msgstr "Favoritos"
 
@@ -4876,7 +4892,7 @@ msgstr "Chaves: expressão regular inválida ({why})"
 msgid "Kind"
 msgstr "Tipo"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Lacks the key"
 msgstr "Não tem a chave"
 
@@ -6378,7 +6394,7 @@ msgstr ""
 msgid "No such selection, or none of its objects are left"
 msgstr ""
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "No tags at all"
 msgstr "Nenhuma etiqueta"
 
@@ -6550,7 +6566,7 @@ msgstr "Não está neste mapa"
 msgid "Not signed in"
 msgstr "Não conectado"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Not so (also -in:relation…)"
 msgstr "O contrário (também -in:relation…)"
 
@@ -6732,7 +6748,7 @@ msgstr "Notas do OSM"
 msgid "Object history"
 msgstr "Histórico do objeto"
 
-#: crates/app/src/query_help.rs
+#: crates/app/src/query_complete.rs
 msgid "Object type (node, way, relation)"
 msgstr "Tipo de objeto (nó, via, relação)"
 
@@ -8042,7 +8058,7 @@ msgstr "Recebendo · {mb} MB"
 msgid "Receiving · {mb} MB from {host}"
 msgstr "Recebendo · {mb} MB de {host}"
 
-#: crates/app/src/props.rs crates/app/src/start_ui.rs crates/app/src/ui/forms.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs crates/app/src/start_ui.rs crates/app/src/ui/forms.rs
 msgid "Recent"
 msgstr "Recentes"
 
@@ -8188,7 +8204,7 @@ msgstr ""
 msgid "Remove divider"
 msgstr ""
 
-#: crates/app/src/props.rs
+#: crates/app/src/palette.rs crates/app/src/props.rs
 msgid "Remove from favorites"
 msgstr "Remover dos favoritos"
 
@@ -9339,7 +9355,7 @@ msgid_plural "Select the {n} connected pieces"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/app/src/analysis_ui.rs crates/app/src/props.rs crates/app/src/settings_ui.rs
+#: crates/app/src/analysis_ui.rs crates/app/src/props.rs crates/app/src/review.rs crates/app/src/settings_ui.rs
 msgid "Select them"
 msgstr "Selecioná-los"
 
@@ -10963,6 +10979,10 @@ msgstr "As imagens do mapa"
 #: crates/app/src/view3d.rs
 msgid "The map's top imagery under the 3D view, in place of the Ground and Water layers"
 msgstr "As imagens de topo do mapa sob a vista 3D, no lugar das camadas Solo e Água"
+
+#: crates/app/src/main.rs crates/app/src/props.rs
+msgid "The marked tags differ from one selected object to another"
+msgstr ""
 
 #: crates/app/src/translate_ui.rs
 msgid "The menu bar at the top of the screen isn't read: search for its texts in the whole list."
@@ -13172,7 +13192,15 @@ msgid "concrete plates"
 msgstr "placas de concreto"
 
 #: crates/io/src/upload.rs
+msgid "conflict: someone else changed or deleted {list} since you downloaded them; resolve the conflicts and upload again"
+msgstr ""
+
+#: crates/io/src/upload.rs
 msgid "conflict: someone else changed these objects since you downloaded them; resolve the conflicts and upload again. ({body})"
+msgstr ""
+
+#: crates/io/src/upload.rs
+msgid "conflict: someone else deleted these objects since you downloaded them; resolve the conflicts and upload again. ({body})"
 msgstr ""
 
 #: crates/mod-lanes/src/connectivity.rs
@@ -14250,6 +14278,10 @@ msgstr "entre no OpenStreetMap primeiro"
 msgid "some of the nodes of {id} weren't downloaded"
 msgstr ""
 
+#: crates/io/src/upload.rs
+msgid "something deleted here is still used on the server ({deleted}, by {list})"
+msgstr ""
+
 #: crates/mod-turns/src/tools.rs
 msgid "state must be no, only or allowed, not {state}"
 msgstr "state deve ser no, only ou allowed, não {state}"
@@ -14805,6 +14837,10 @@ msgstr "função errada"
 #: crates/packs/src/checks.rs
 msgid "yes or no"
 msgstr "sim ou não"
+
+#: crates/io/src/upload.rs
+msgid "your edits use objects that were deleted on the server ({list}); take them out or put others in their place, and upload again"
+msgstr ""
 
 #: crates/mod-analysis/src/grid.rs
 msgid "zoom is 15, 16 or 17"
@@ -15692,6 +15728,12 @@ msgid "{n} level below ground"
 msgid_plural "{n} levels below ground"
 msgstr[0] "{n} nível abaixo do solo"
 msgstr[1] "{n} níveis abaixo do solo"
+
+#: crates/app/src/props.rs
+msgid "{n} marked"
+msgid_plural "{n} marked"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/app/src/props.rs
 msgid "{n} member"

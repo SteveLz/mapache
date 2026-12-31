@@ -525,7 +525,7 @@ impl<'a> RoadPaint<'a> {
             let left_of_centre = matches!(b, Strip::Lane("both_ways", _));
             let shifts: Vec<(f64, bool)> = match kind {
                 Mark::Dashed | Mark::Yellow if l.markings == Some(false) => vec![],
-                Mark::Dashed => lanes_ui::change_lines(Some(a), Some(b), |d, i| l.dir(d).get(i).map(|x| x.change.as_str()), |d, i| !l.cycle_path && l.dir(d).get(i).is_some_and(|x| x.cycle)).into_iter().map(|(x, d)| (x as f64 * LINE_M * 1.3, d)).collect(),
+                Mark::Dashed => lanes_ui::change_lines(Some(a), Some(b), |d, i| l.dir(d).get(i).map(|x| l.change_of(d, x)), |d, i| !l.cycle_path && l.dir(d).get(i).is_some_and(|x| x.cycle)).into_iter().map(|(x, d)| (x as f64 * LINE_M * 1.3, d)).collect(),
                 Mark::Yellow if l.cycle_path && l.divider.is_none() => vec![(0.0, true)],
                 Mark::Yellow => lanes_ui::divider_lines(l.divider.as_deref(), l.both_ways > 0, left_of_centre).into_iter().map(|(x, d)| (x as f64 * LINE_M * 1.3, d)).collect(),
                 Mark::White if advisory_bike => vec![(0.0, true)],

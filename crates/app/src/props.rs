@@ -8,6 +8,7 @@ use mapache_presets::{geometries_for, geometry_of, FieldKind, PresetRef};
 use rustc_hash::FxHashMap;
 use serde_json::{json, Map, Value};
 use crate::i18n::{tr, tr_msg, trf, trn};
+use crate::tag_rows::Marked;
 
 const MIXED: &str = "‹mixed›";
 
@@ -99,6 +100,8 @@ pub struct Props {
     pub(crate) search: Option<String>,
     search_for: u64,
     focus_search: bool,
+    search_field: Option<egui::Id>,
+    search_left: bool,
     text_mode: bool,
     rows: FxHashMap<String, (String, String)>,
     new_row: (String, String),
@@ -126,6 +129,8 @@ pub struct Props {
     suggest: Option<(String, egui::Rect, egui::Id)>,
     suggest_sel: Option<usize>,
     tab_to: Option<usize>,
+    marked: Option<Marked>,
+    table_drawn: u64,
     boxes: Vec<egui::Id>,
     sides: Option<(SelKey, FxHashMap<String, [Side; 2]>)>,
     extra_fields: Option<ExtraFields>,
@@ -175,6 +180,27 @@ impl Props {
         self.search = Some(String::new());
         self.search_for = editor.layer().map_or(0, |l| l.selection_version());
         self.focus_search = true;
+        self.search_left = false;
+    }
+
+    pub fn marked_tags(&self, ctx: &egui::Context) -> Option<&Marked> {
+        self.marked.as_ref().filter(|_| ctx.cumulative_pass_nr() <= self.table_drawn + 1)
+    }
+
+    pub fn unmark_tags(&mut self) {
+        self.marked = None;
+    }
+
+    pub fn delete_marked_tags(&mut self) -> Option<ActionCall> {
+        set_tags(self.marked.take()?.keys.into_iter().map(|k| (k, Value::Null)).collect())
+    }
+
+    pub fn close_type_search(&mut self) {
+        self.search = None;
+    }
+
+    pub fn in_empty_type_search(&self, focused: Option<egui::Id>) -> bool {
+        focused.is_some() && focused == self.search_field && self.search.as_deref() == Some("")
     }
 
     pub fn note_used(&mut self, id: &str) {
@@ -623,6 +649,13 @@ impl Props {
         let table_top = ui.cursor().top();
         let table_bg = ui.painter().add(egui::Shape::Noop);
         let mut rows_at: Vec<egui::Rect> = Vec::new();
+        self.table_drawn = ui.ctx().cumulative_pass_nr();
+        if let Some(m) = &mut self.marked {
+            m.keys.retain(|k| tags.contains_key(k));
+        }
+        self.marked.take_if(|m| m.keys.is_empty());
+        let held = ui.input(|i| i.modifiers);
+        let mut typing = false;
         let mut outlines: Vec<(egui::Rect, egui::Stroke)> = Vec::new();
         ui.spacing_mut().item_spacing.y = 1.0;
         for (i, (k, v)) in tags.iter().enumerate() {
@@ -632,7 +665,9 @@ impl Props {
             let row_rect = egui::Rect::from_min_size(egui::pos2(left, ui.cursor().top()), egui::vec2(full, ROW));
             let pointed = ui.rect_contains_pointer(row_rect);
             let hover_fill = crate::ui::color::row_hover(ui);
-            if pointed {
+            if self.marked.as_ref().is_some_and(|m| m.keys.contains(k)) {
+                ui.painter().rect_filled(row_rect.shrink(1.0), 0.0, crate::ui::color::row_marked(ui));
+            } else if pointed {
                 ui.painter().rect_filled(row_rect.shrink(1.0), 0.0, hover_fill);
             }
             let row = ui.horizontal(|ui| {
@@ -678,6 +713,15 @@ impl Props {
             });
             let (kr, vr, del, info) = row.inner;
             rows_at.push(row.response.rect);
+            let in_text = kr.has_focus() || vr.has_focus();
+            if held.command || (held.shift && !in_text) {
+                let over = ui.interact(row.response.rect, ui.scope_id().with(("tag-row", k)), egui::Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::PointingHand);
+                if over.clicked() {
+                    let selection = editor.layer().map_or(0, |l| l.selection_version());
+                    self.marked.get_or_insert_with(|| Marked::new(selection)).click(k, held.shift, tags);
+                }
+            }
+            typing |= kr.gained_focus() || vr.gained_focus();
             if self.tab_to == Some(i) {
                 kr.request_focus();
                 self.tab_to = None;
@@ -791,6 +835,9 @@ impl Props {
         }
         if tab && kr.has_focus() {
             vr.request_focus();
+        }
+        if typing || kr.gained_focus() || vr.gained_focus() {
+            self.marked = None;
         }
         if kr.gained_focus() || (kr.has_focus() && kr.changed()) {
             self.suggest = Some(("k:new".into(), kr.rect, kr.id));
@@ -1124,6 +1171,54 @@ impl Props {
         (r, left)
     }
 
+    fn structure_input(&mut self, ui: &mut egui::Ui, editor: &Editor, ds: &DataSet, f: &mapache_presets::Field, tags: &BTreeMap<String, Option<String>>, out: &mut Vec<ActionCall>) {
+        use mapache_presets::structure;
+        let now = |k: &str| tags.get(k).cloned();
+        let write = |out: &mut Vec<ActionCall>, pick: Option<(&str, &str)>| {
+            out.extend(set_tags(structure::changes(&f.keys, pick, now).into_iter().map(|(k, v)| (k, v.map_or(Value::Null, Value::String))).collect()));
+        };
+        let mixed = f.keys.iter().any(|k| matches!(now(k), Some(None)));
+        let chosen = f.keys.iter().map(String::as_str).find(|k| !mixed && now(k).flatten().is_some_and(|v| v != "no"));
+        ui.vertical(|ui| {
+            crate::ui::segments(ui, |s| {
+                for k in f.keys.iter().map(String::as_str) {
+                    let on = chosen == Some(k);
+                    if s.add(on, f.option_label(k)).clicked() {
+                        let waterway = editor.selection().iter().all(|&p| ds.tag(p, "waterway").is_some());
+                        write(out, (!on).then(|| (k, structure::default_value(k, waterway))));
+                    }
+                }
+            });
+            let raised = chosen.filter(|k| matches!(*k, "bridge" | "tunnel"));
+            let kind = raised.and_then(|k| editor.presets.field(k));
+            let layer = editor.presets.field("layer").filter(|_| raised.is_some() || tags.contains_key("layer"));
+            let rows: Vec<&mapache_presets::Field> = kind.into_iter().chain(layer).collect();
+            if rows.is_empty() {
+                return;
+            }
+            let labels: Vec<&str> = rows.iter().map(|r| r.label.as_str()).collect();
+            crate::ui::FormGrid::new(("structure", &f.keys)).tight().label_width(crate::ui::col_width(ui, &labels, false)).show(ui, |ui| {
+                for row in rows {
+                    ui.label(&row.label).on_hover_text(&row.key);
+                    if row.key == "layer" {
+                        self.field_input(ui, editor, ds, row, tags, out);
+                    } else {
+                        let mut typed = tags.clone();
+                        if now(&row.key).flatten().as_deref() == Some("yes") {
+                            typed.remove(&row.key);
+                        }
+                        let mut set = Vec::new();
+                        self.field_input(ui, editor, ds, row, &typed, &mut set);
+                        if let Some(v) = set.first().and_then(|c| c.params["tags"].get(&row.key)) {
+                            write(out, Some((&row.key, v.as_str().unwrap_or("yes"))));
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+        });
+    }
+
     fn field_input(&mut self, ui: &mut egui::Ui, editor: &Editor, ds: &DataSet, f: &mapache_presets::Field, tags: &BTreeMap<String, Option<String>>, out: &mut Vec<ActionCall>) {
         let set = |out: &mut Vec<ActionCall>, key: &str, v: Option<&str>| {
             let mut m = Map::new();
@@ -1140,20 +1235,7 @@ impl Props {
                 let countries = self.shown.as_ref().map(|s| s.countries.clone()).unwrap_or_default();
                 self.address_input(ui, ds, editor.selection(), f, tags, &countries, out);
             }
-            FieldKind::Structure => {
-                let on = |k: &str| current(k).flatten().is_some_and(|v| v != "no");
-                let any_mixed = f.keys.iter().any(|k| matches!(current(k), Some(None)));
-                let now = if any_mixed { Some("") } else { f.keys.iter().find(|k| on(k)).map(String::as_str) };
-                let mut options: Vec<(Option<&str>, String)> = vec![(None, "—".to_string())];
-                options.extend(f.keys.iter().map(|k| (Some(k.as_str()), f.option_label(k).to_string())));
-                if let Some(pick) = crate::ui::segmented_pick(ui, now, &options) {
-                    let mut m: Map<String, Value> = f.keys.iter().filter(|o| Some(o.as_str()) != pick && current(o).is_some()).map(|o| (o.clone(), Value::Null)).collect();
-                    if let Some(k) = pick {
-                        m.insert(k.to_string(), json!("yes"));
-                    }
-                    out.extend(set_tags(m));
-                }
-            }
+            FieldKind::Structure => self.structure_input(ui, editor, ds, f, tags, out),
             FieldKind::Check | FieldKind::Radio if f.kind == FieldKind::Check || yes_or_no(&f.options) => {
                 let mut values = f.check_values();
                 if !shown.is_empty() && !values.contains(&shown.as_str()) {
@@ -1796,6 +1878,9 @@ impl Props {
         if self.search_for != l.selection_version() {
             self.search = None;
         }
+        if self.marked.as_ref().is_some_and(|m| m.selection != l.selection_version()) {
+            self.marked = None;
+        }
         if self.aiming.as_ref().is_some_and(|a| a.1 != *sel) {
             self.aiming = None;
         }
@@ -2080,6 +2165,7 @@ impl Props {
             self.search = if self.search.is_some() { None } else { Some(String::new()) };
             self.search_for = l.selection_version();
             search_opened = self.search.is_some();
+            self.search_left = false;
             self.suggest = None;
         }
         Head { preset, search_opened, search_button }
@@ -2125,6 +2211,7 @@ impl Props {
                 ui.scroll_to_cursor(Some(egui::Align::TOP));
             }
             let r = crate::ui::search_field(ui, q, tr("Search presets: building, bus stop, street…"), f32::INFINITY);
+            self.search_field = Some(r.id);
             if search_opened || std::mem::take(&mut self.focus_search) {
                 r.request_focus();
             }
@@ -2220,7 +2307,9 @@ impl Props {
             }
             let area = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), search_top..=ui.cursor().top()).intersect(ui.clip_rect());
             let outside = ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !area.contains(p) && !search_button.contains(p)));
-            if outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.search_left |= outside;
+            let let_go = self.search_left && ui.input(|i| i.pointer.any_released());
+            if let_go || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.search = None;
             }
         }
@@ -2389,12 +2478,27 @@ impl Props {
                         if ui.add_enabled(self.tags_copied, egui::Button::new(crate::icons::icon("clipboard-paste")).frame(false)).on_hover_text(paste).on_disabled_hover_text(none_copied).clicked() {
                             out.push(ActionCall::new("app.paste_tags", Value::Null));
                         }
-                        let copy = crate::keymap::with_key(tr("Copy tags"), "app.copy_tags");
-                        let none = if tags.is_empty() { tr("No tags to copy") } else { tr("The selected objects share no tags") };
-                        if ui.add_enabled(tags.values().any(Option::is_some), egui::Button::new(crate::icons::icon("copy")).frame(false)).on_hover_text(copy).on_disabled_hover_text(none).clicked() {
+                        let marked = self.marked.as_ref().map(|m| &m.keys);
+                        let copy = crate::keymap::with_key(if marked.is_some() { tr("Copy the marked tags") } else { tr("Copy tags") }, "app.copy_tags");
+                        let none = match marked {
+                            Some(_) => tr("The marked tags differ from one selected object to another"),
+                            None if tags.is_empty() => tr("No tags to copy"),
+                            None => tr("The selected objects share no tags"),
+                        };
+                        let any = tags.iter().any(|(k, v)| v.is_some() && marked.is_none_or(|m| m.contains(k)));
+                        if ui.add_enabled(any, egui::Button::new(crate::icons::icon("copy")).frame(false)).on_hover_text(copy).on_disabled_hover_text(none).clicked() {
                             out.push(ActionCall::new("app.copy_tags", Value::Null));
                         }
+                        if let Some(n) = marked.map(|m| m.len()) {
+                            if ui.add(egui::Button::new(crate::icons::icon("trash-2")).frame(false)).on_hover_text(tr("Delete the marked tags")).clicked() {
+                                out.extend(self.delete_marked_tags());
+                            }
+                            ui.label(crate::theme::hint(trn("{n} marked", "{n} marked", n)));
+                        }
                     });
+                    if !tags_open || self.text_mode {
+                        self.marked = None;
+                    }
                     if tags_open {
                         if self.text_mode {
                             self.tags_text_ui(ui, &tags, out);
@@ -5020,6 +5124,120 @@ mod tests {
         editor.set_selection(vec![c]);
         frame(&mut props, &editor);
         assert_eq!(props.search, None);
+    }
+
+    #[test]
+    fn a_click_under_the_type_search_is_not_lost() {
+        crate::i18n::set("en");
+        let mut b = mapache_core::testkit::Builder::new();
+        let (p, q) = (b.point(0.0, 0.0), b.point(0.0, 0.001));
+        let way = Prim::Way(b.way(&[p, q], &[]));
+        let mut editor = Editor::new();
+        for pack in mapache_packs::manage::bundled_presets("en") {
+            editor.presets.add_pack(pack);
+        }
+        editor.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+        editor.set_selection(vec![way]);
+        let mut props = Props { tags_copied: true, recent: vec!["highway/residential".into(), "highway/service".into(), "barrier/hedge".into()], ..Default::default() };
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        fn find(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let frame = |props: &mut Props, events: Vec<egui::Event>, text: &str| {
+            let input = egui::RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(380.0, 900.0))), ..Default::default() };
+            let mut calls = Vec::new();
+            let mut out = ctx.run_ui(input, |ui| calls = props.ui(ui, &editor));
+            out.textures_delta.clear();
+            (out.shapes.iter().find_map(|s| find(&s.shape, text)), calls.into_iter().map(|c| c.action).collect::<Vec<_>>())
+        };
+        let click = |props: &mut Props, text: &str| {
+            let at = (0..4).map(|_| frame(props, vec![], text).0).last().flatten().unwrap_or_else(|| panic!("no {text:?}"));
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            let mut ran = Vec::new();
+            for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![], vec![button(false)], vec![]] {
+                ran.extend(frame(props, events, text).1);
+            }
+            ran
+        };
+        let paste = crate::icons::icon("clipboard-paste");
+        props.open_type_search(&editor);
+        assert_eq!(click(&mut props, &paste), ["app.paste_tags"]);
+        assert_eq!(props.search, None, "and it closes");
+        props.open_type_search(&editor);
+        click(&mut props, "Recent");
+        assert!(props.search.is_some(), "a click in the list");
+        assert!(props.in_empty_type_search(props.search_field) && !props.in_empty_type_search(None));
+        props.search = Some("ro".into());
+        assert!(!props.in_empty_type_search(props.search_field), "typed in");
+    }
+
+    #[test]
+    fn rows_of_the_tags_table_are_marked() {
+        crate::i18n::set("en");
+        let mut b = mapache_core::testkit::Builder::new();
+        let node = Prim::Node(b.node(0.0, 0.0, &[("addr:city", "Lugo"), ("addr:postcode", "27001"), ("addr:street", "Rúa Nova"), ("height", "3")]));
+        let other = Prim::Node(b.node(0.0, 0.001, &[]));
+        let mut editor = Editor::new();
+        editor.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+        editor.set_selection(vec![node]);
+        let mut props = Props::default();
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        fn find(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let frame = |props: &mut Props, editor: &Editor, modifiers: egui::Modifiers, mut events: Vec<egui::Event>, text: &str| {
+            events.insert(0, egui::Event::ModifiersChanged(modifiers));
+            let input = egui::RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(380.0, 900.0))), ..Default::default() };
+            let mut calls = Vec::new();
+            let mut out = ctx.run_ui(input, |ui| calls = props.ui(ui, editor));
+            out.textures_delta.clear();
+            (out.shapes.iter().find_map(|s| find(&s.shape, text)), calls)
+        };
+        let click = |props: &mut Props, editor: &Editor, modifiers: egui::Modifiers, text: &str| {
+            let at = (0..4).map(|_| frame(props, editor, modifiers, vec![], text).0).last().flatten().unwrap_or_else(|| panic!("no {text:?}"));
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers };
+            let mut calls = Vec::new();
+            for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![], vec![button(false)], vec![]] {
+                calls.extend(frame(props, editor, modifiers, events, text).1);
+            }
+            calls
+        };
+        let marked = |props: &Props| props.marked_tags(&ctx).map(|m| m.keys.iter().cloned().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+        let (plain, ctrl, shift) = (egui::Modifiers::NONE, egui::Modifiers::COMMAND, egui::Modifiers::SHIFT);
+
+        click(&mut props, &editor, ctrl, "addr:city");
+        click(&mut props, &editor, ctrl, "Rúa Nova");
+        assert_eq!(marked(&props), "addr:city addr:street");
+        assert!(ctx.memory(|m| m.focused()).is_none(), "nothing typed in: the shortcuts work");
+        click(&mut props, &editor, ctrl, "addr:city");
+        assert_eq!(marked(&props), "addr:street");
+        click(&mut props, &editor, shift, "Rúa Nova");
+        assert_eq!(marked(&props), "addr:city addr:postcode addr:street");
+        assert!(frame(&mut props, &editor, plain, vec![], "3 marked").0.is_some());
+        let calls = click(&mut props, &editor, plain, &crate::icons::icon("trash-2"));
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].params, json!({ "tags": { "addr:city": null, "addr:postcode": null, "addr:street": null } }));
+        assert_eq!(marked(&props), "");
+
+        click(&mut props, &editor, ctrl, "height");
+        assert_eq!(marked(&props), "height");
+        click(&mut props, &editor, plain, "Lugo");
+        assert_eq!(marked(&props), "");
+        assert!(ctx.memory(|m| m.focused()).is_some());
+        click(&mut props, &editor, ctrl, "height");
+        editor.set_selection(vec![other]);
+        frame(&mut props, &editor, plain, vec![], "");
+        assert_eq!(marked(&props), "");
     }
 
     struct RoadForm {
